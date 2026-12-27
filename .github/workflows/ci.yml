@@ -20,6 +20,10 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --config Release --parallel 4
       - run: ctest --test-dir build -C Release --output-on-failure
+      - run: cmake --install build --config Release --prefix prefix
+      - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
+      - run: cmake --build consumer --config Release
+      - run: ctest --test-dir consumer -C Release --output-on-failure
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -44,4 +48,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install numpy==2.3.5
       - run: python tests/motion.py
+      - run: python tests/standalone.py
       - run: python bench/report.py docs --check

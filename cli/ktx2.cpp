@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#ifndef GLINTBAKE_MEMORY_ONLY
 #include <fstream>
+#endif
 #include <stdexcept>
 #include <string>
 
@@ -40,12 +42,19 @@ Bytes descriptor() {
     return d;
 }
 
-Bytes header(std::span<const Level> levels) {
+struct Size {
+    unsigned width, height;
+    std::uint64_t bytes(unsigned layers) const { return std::uint64_t(width) * height * 4 * layers; }
+};
+
+Bytes header(std::span<const Size> levels, unsigned layers) {
     Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
     const auto count = std::uint32_t(levels.size());
     const Bytes dfd = descriptor();
-    const std::string writer = std::string("KTXwriter") + '\0' + "GlintBake " GLINTBAKE_VERSION;
+    std::string writer = std::string("KTXwriter") + '\0' + "GlintBake " GLINTBAKE_VERSION;
     Bytes metadata;
+    if (layers == 2)
+        writer += " (dual-xy-r-weight-v1)";
     u32(metadata, std::uint32_t(writer.size() + 1));
     metadata.insert(metadata.end(), writer.begin(), writer.end());
     metadata.push_back(0);
@@ -57,7 +66,7 @@ Bytes header(std::span<const Level> levels) {
     u32(out, levels.front().width);
     u32(out, levels.front().height);
     u32(out, 0);
-    u32(out, 0);
+    u32(out, layers == 1 ? 0 : layers);
     u32(out, 1);
     u32(out, count);
     u32(out, 0);
@@ -71,9 +80,9 @@ Bytes header(std::span<const Level> levels) {
     // Index from largest to smallest, payloads in reverse order.
     std::uint64_t end = kvStart + metadata.size();
     for (const auto& level : levels)
-        end += level.pixels.size() * 4ull;
+        end += level.bytes(layers);
     for (const auto& level : levels) {
-        const auto size = level.pixels.size() * 4ull;
+        const auto size = level.bytes(layers);
         end -= size;
         u64(out, end);
         u64(out, size);
@@ -87,28 +96,36 @@ Bytes header(std::span<const Level> levels) {
 unsigned char byte(float v) {
     return static_cast<unsigned char>(std::lround(std::clamp(v, 0.f, 1.f) * 255.f));
 }
-} // namespace
 
-void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
-    const auto prefix = header(levels);
+template <class Get>
+void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get pixel) {
+    const auto prefix = header(levels, layers);
+    sink(prefix);
+    for (std::size_t lod = levels.size(); lod-- > 0;) {
+        const auto [w, h] = levels[lod];
+        Bytes row(std::size_t(w) * 4);
+        for (unsigned layer = 0; layer < layers; ++layer)
+            for (unsigned y = 0; y < h; ++y) {
+                for (unsigned x = 0; x < w; ++x) {
+                    const auto value = pixel(lod, std::size_t(y) * w + x, layer);
+                    std::copy(value.begin(), value.end(), &row[std::size_t(x) * 4]);
+                }
+                sink(row);
+            }
+    }
+}
+
+#ifndef GLINTBAKE_MEMORY_ONLY
+template <class Levels> void toFile(const std::filesystem::path& path, const Levels& levels) {
     std::ofstream file;
     file.exceptions(std::ios::failbit | std::ios::badbit);
     file.open(path, std::ios::binary | std::ios::out | std::ios::noreplace);
     try {
-        file.write(reinterpret_cast<const char*>(prefix.data()), std::streamsize(prefix.size()));
-        for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
-            Bytes row(it->width * 4ull);
-            for (std::size_t y = 0; y < it->height; ++y) {
-                for (std::size_t x = 0; x < it->width; ++x) {
-                    const auto p = it->pixels[y * it->width + x];
-                    row[4 * x] = byte(p.x * .5f + .5f);
-                    row[4 * x + 1] = byte(p.y * .5f + .5f);
-                    row[4 * x + 2] = byte(p.z * .5f + .5f);
-                    row[4 * x + 3] = byte(p.roughness);
-                }
-                file.write(reinterpret_cast<const char*>(row.data()), std::streamsize(row.size()));
-            }
-        }
+        emit_ktx2(
+            [&](std::span<const unsigned char> data) {
+                file.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+            },
+            levels);
         file.close();
     } catch (...) {
         file.exceptions(std::ios::goodbit);
@@ -119,4 +136,37 @@ void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels
     }
 }
 
+#endif
+} // namespace
+
+void emit_ktx2(const Sink& sink, std::span<const Level> levels) {
+    std::vector<Size> sizes;
+    for (const auto& l : levels)
+        sizes.push_back({l.width, l.height});
+    write(sink, sizes, 1, [&](std::size_t lod, std::size_t i, unsigned) {
+        const auto p = levels[lod].pixels[i];
+        return std::array{byte(p.x * .5f + .5f), byte(p.y * .5f + .5f), byte(p.z * .5f + .5f),
+                          byte(p.roughness)};
+    });
+}
+
+void emit_ktx2(const Sink& sink, const DualChain& chain) {
+    std::vector<Size> sizes{{chain.base.width, chain.base.height}};
+    for (const auto& l : chain.mips)
+        sizes.push_back({l.width, l.height});
+    write(sink, sizes, 2, [&](std::size_t lod, std::size_t i, unsigned layer) {
+        if (lod)
+            return packDual(chain.mips[lod - 1].pixels[i])[layer];
+        const auto p = chain.base.pixels[i];
+        return packDual({p, p})[layer];
+    });
+}
+#ifndef GLINTBAKE_MEMORY_ONLY
+void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
+    toFile(path, levels);
+}
+void write_ktx2(const std::filesystem::path& path, const DualChain& chain) {
+    toFile(path, chain);
+}
+#endif
 } // namespace glintbake::cli

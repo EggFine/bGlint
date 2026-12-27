@@ -32,3 +32,7 @@ The optional bEngine interoperability test uses a user-supplied checkout of [bEn
 The optional glTF test compiles the local engine loader with GLM, stb_image, cgltf and meshoptimizer. See the [pinned versions](docs/bengine.md). All of these stay outside the standalone core and CLI.
 
 The [camera comparison](docs/motion.md) uses CC0 normal and roughness maps from [Poly Haven](https://polyhaven.com/license). The [manifest](bench/polyhaven.txt) records their download URLs and SHA-256 values. Asset downloads are opt-in. Source textures are excluded from the repository. The analysis scripts optionally use NumPy, Pillow, FFmpeg and Noto Sans CJK fonts.
+
+The optional [WebAssembly build](web/build.py) uses the same LodePNG revision, WASI SDK 35 and its [runtime components](web/NOTICES.md). The generated HTML includes the dependency notices. Browser tests use the optional Python Playwright package and a local Chromium installation.
+
+The standalone benchmark uses the same initial set of Poly Haven CC0 assets and [six additional pairs](bench/holdout.txt). These images are downloaded only on request. The examples bundled with Studio are generated procedurally.

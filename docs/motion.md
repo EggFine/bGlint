@@ -94,3 +94,7 @@ python3 bench/film.py out/run out/film
 ```
 
 下载仅在显式指定 `--download` 时发生。已有文件均会核对摘要。`--linear` 保存 30 个 float32 数组，形状为 `[96, 5, 96, 112]`，第二维顺序为参考、原生、vMF、拟合和自动。完整复现约需 1 GiB 空间。可用 `--stills` 仅生成对比静帧，可用 `--fonts` 指定含有 NotoSansCJK Regular 和 Bold 两个 TTC 文件的目录。
+
+## 可选视频的交付检查（0.3 起）
+
+默认分享静态 PNG 和离线预览。确需视频时，当前脚本以 1152 × 720、24 帧每秒、H.264 Baseline L3.1、8 位 yuv420p、MP4 快速启动方式输出，保留原尺寸静态图。编码峰值目标为 4 Mbps。对最终文件运行 `python3 tests/playback.py out/film/motion.mp4`。该检查需要 ffprobe、ffmpeg、Python Playwright 和支持 H.264 的 Chromium。检查文件结构和编码参数后，先完整解码，再离线播放到结尾。未通过时使用静态图。单台设备的播放检查不能覆盖所有客户端和下载限制。

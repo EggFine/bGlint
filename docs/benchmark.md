@@ -20,7 +20,7 @@ The [checked-in results](response.csv) were recorded on Linux x86-64 with GCC 14
 3. For the fit, align the view with the average normal. Evaluate 41 light directions using half-vector tilts of 0°, 2°, 5°, 10°, 18° and 30°. Each nonzero ring has eight azimuths. Average *linear* GGX responses inside each footprint, apply log(1 + response), then average by ring. Each ring has equal weight.
 4. A single isotropic candidate has constant response within a ring. Minimizing squared distance to those six ring means has the same optimum as comparing all directions with equal total weight per ring. Search perceptual roughness codes 19 through 255. GGX uses a perceptual roughness floor of 0.075, α = r², unit Fresnel, height-correlated Smith masking and the incidence cosine. Flat, constant material bypasses fitting.
 
-One output normal and one roughness cannot encode an arbitrary distribution. This is especially visible with two distinct slopes. Exact source integration costs O(width × height × level count) work with a substantial constant. The returned mip chain requires O(width × height) memory.
+The optional dual method clusters by normal and roughness, fits both groups, then compares the packed two-lobe response against a single lobe stored in the same layout. The default split requires a relative reduction above 10% and an absolute reduction of at least 0.005. See [the format and texture readback tests](dual.md). Exact source integration costs O(width × height × level count) work with a substantial constant. The returned mip chain requires O(width × height) memory.
 
 ## Held-out evaluation
 
@@ -29,15 +29,15 @@ The [benchmark](../bench/response.cpp) computes reference radiance from the 64 i
 - **log_rmse** is the root mean square of log(1 + predicted radiance) minus log(1 + reference radiance).
 - **sweep_delta_rmse** is the root mean square change of that residual between adjacent lighting directions. Each view has 240 steps at 0.18° increments in half-vector inclination. It measures angular response. Camera motion is evaluated separately.
 
-| Synthetic footprint | Box | vMF | Fit |
-| --- | ---: | ---: | ---: |
-| Flat | 0.000000 | 0.000000 | 0.000000 |
-| Sand | 0.678901 | 0.429881 | 0.087009 |
-| Twin slopes | 1.122649 | 0.894854 | 0.398722 |
-| Mixed gloss | 0.801714 | 0.801714 | 0.318716 |
-| Matte | 0.015176 | 0.011745 | 0.004927 |
+| Synthetic footprint | Box | vMF | Fit | Dual |
+| --- | ---: | ---: | ---: | ---: |
+| Flat | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+| Sand | 0.678901 | 0.429881 | 0.087009 | 0.087009 |
+| Twin slopes | 1.122649 | 0.894854 | 0.398722 | 0.001365 |
+| Mixed gloss | 0.801714 | 0.801714 | 0.318716 | 0.001829 |
+| Matte | 0.015176 | 0.011745 | 0.004927 | 0.004927 |
 
-These five fixtures have limited diversity. See [real materials after compression](motion.md) for camera sweeps, oblique views, mip transitions and observed regressions.
+The table reports log_rmse for floating-point lobes with the dual weight fixed to its 8-bit code. It precedes final normal packing and texture interpolation. The [standalone results](standalone.csv) include both effects on real materials. Run `python3 bench/compare.py docs` to compare scores by group and see how much any one material changes the result.
 
 ## CPU cost
 

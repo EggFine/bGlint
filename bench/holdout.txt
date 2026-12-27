@@ -1,0 +1,12 @@
+fabric_pattern_07_Rough.png d959f5b3aae7a6742e8a8425a513bba7691fc28c8b5779cf8e7f143d97be64fe https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/fabric_pattern_07/fabric_pattern_07_rough_1k.png
+fabric_pattern_07_nor_gl.png 435850363209f9b5185a3b15af56868e21a099d4e8974c852a5d60386c693a2e https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/fabric_pattern_07/fabric_pattern_07_nor_gl_1k.png
+metal_plate_02_Rough.png feb85c25248a91f45dceefad846df61f10e246c14009014bcf7be5ce68e32ddd https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/metal_plate_02/metal_plate_02_rough_1k.png
+metal_plate_02_nor_gl.png a39eee156a992afef4f1453010f2f2ff3c01cd6b5e0ce408259954ce25dd049f https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/metal_plate_02/metal_plate_02_nor_gl_1k.png
+red_brick_Rough.png 77bc9bc6897e0ddf1d2264a04eba4962dff5b0c0bec6279cc1fb715b5f1adbf7 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/red_brick/red_brick_rough_1k.png
+red_brick_nor_gl.png e1116366df05651cb54edea4977563a4c0d4ee7a523be61a51fb895c279fa9a8 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/red_brick/red_brick_nor_gl_1k.png
+rusty_metal_Rough.png c487a41b2d9d337b5f2a5e1ce5d38a7f2d3d3c2681ea92af87fb4c084768e626 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rusty_metal/rusty_metal_rough_1k.png
+rusty_metal_nor_gl.png 985d2eb75d63fc8723834f488734a999300d7ef5457aaea9b403da911427d903 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rusty_metal/rusty_metal_nor_gl_1k.png
+square_floor_Rough.png afc85766529b091405e4a3407690742b330e45d482dbffc69cad263f3d1bfd08 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/square_floor/square_floor_rough_1k.png
+square_floor_nor_gl.png 45a3ac0a8b68bfdebb06a5acb25254775e7aea8a4514a8438f7ed34b7c06aee9 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/square_floor/square_floor_nor_gl_1k.png
+wood_table_001_Rough.png 951718ffcbfcc51610a8e89c56d5b9c0008c803c45e910f1dac396bc176c4876 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_table_001/wood_table_001_rough_1k.png
+wood_table_001_nor_gl.png 3d1dc2cc14cd9a3d2bc0035560aa715f4f8786902b4b72e78135f1d097428f98 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_table_001/wood_table_001_nor_gl_1k.png

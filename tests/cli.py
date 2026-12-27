@@ -1,4 +1,5 @@
 """Independent PNG input and KTX2 byte-level checks using only the Python standard library."""
+import json
 import shutil
 import struct
 import subprocess
@@ -26,19 +27,20 @@ def run(*args, ok=True):
     return result.stdout
 
 
-def read_levels(path, w, h):
+def read_levels(path, w, h, layers=1):
     buf = path.read_bytes()
     assert buf[:12] == b"\xabKTX 20\xbb\r\n\x1a\n"
     count = max(w, h).bit_length()
-    assert struct.unpack_from("<9I", buf, 12) == (37, 1, w, h, 0, 0, 1, count, 0)
+    assert struct.unpack_from("<9I", buf, 12) == (37, 1, w, h, 0, layers if layers > 1 else 0, 1, count, 0)
     dfd, dsize, kvd, ksize = struct.unpack_from("<4I", buf, 48)
     assert dfd == 80 + 24 * count and dsize == 92 and kvd == dfd + dsize
     assert b"KTXwriter\0GlintBake " in buf[kvd:kvd+ksize]
+    assert (b"dual-xy-r-weight-v1" in buf[kvd:kvd+ksize]) == (layers == 2)
     end = len(buf)
     levels = []
     for i in range(count):
         offset, size, raw = struct.unpack_from("<3Q", buf, 80+24*i)
-        assert raw == size == 4*w*h and offset+size == end and offset % 4 == 0
+        assert raw == size == 4*w*h*layers and offset+size == end and offset % 4 == 0
         levels.append(buf[offset:end])
         end = offset
         w, h = max(1, w//2), max(1, h//2)
@@ -74,12 +76,45 @@ with tempfile.TemporaryDirectory() as folder:
         assert levels[0][1] < 128 and levels[0][3] == 50
         assert levels[-1][3] > 50
 
+    dual = root / "dual.ktx2"
+    result = json.loads(run(n, r, "--method", "dual", "--json", "-o", dual))
+    assert result["layers"] == 2 and result["levels"] == 5
+    assert result["bytes"] == dual.stat().st_size and result["method"] == "dual"
+    assert len(result["mips"]) == 4
+    for mip in result["mips"]:
+        assert mip["stored_probe_rmse"] <= mip["single_probe_rmse"]
+    layers = read_levels(dual, 16, 8, 2)
+    for data in layers:
+        half = len(data)//2
+        for i in range(0, half, 4):
+            assert data[i+3]+data[i+half+3] == 255
+    assert layers[0][2] == 50 and layers[0][:3] == layers[0][256:259]
+    assert layers[-1][0] != layers[-1][4] and result["mips"][-1]["split"] == 1
+    merged = root / "merged.ktx2"
+    info = json.loads(run(n, r, "--method", "dual", "--min-improvement", "1",
+                          "--json", "-o", merged))
+    assert all(m["split"] == 0 for m in info["mips"])
+    for data in read_levels(merged, 16, 8, 2):
+        half = len(data)//2
+        assert all(data[i:i+3] == data[i+half:i+half+3] for i in range(0, half, 4))
+
+    info = json.loads(run(n, r, "--method", "dual", "--min-error-drop", "5",
+                          "--json", "-o", root / "drop.ktx2"))
+    assert all(m["split"] == 0 for m in info["mips"])
     bad = root / "bad.ktx2"
     for opt in (("--threads", "-1"), ("--threads", "2x"), ("--method", "foo"),
-                ("--channel", "z"), ("--unknown", "1")):
+                ("--channel", "z"), ("--unknown", "1"), ("--min-improvement", "0"),
+                ("--method", "dual", "--min-improvement", "nan"),
+                ("--method", "dual", "--min-improvement", "-1"),
+                ("--method", "dual", "--min-error-drop", "nan"),
+                ("--method", "dual", "--min-error-drop", "-0.25")):
         run(n, r, "-o", bad, *opt, ok=False)
     png(r, 1, 1, lambda x, y: (5, 5, 5, 255))
     run(n, r, "-o", bad, ok=False)
+    png(n, 1, 1, lambda x, y: (128, 128, 255, 255))
+    tiny = root / "tiny.ktx2"
+    assert json.loads(run(n, r, "-o", tiny, "--method", "dual", "--json"))["mips"] == []
+    assert len(read_levels(tiny, 1, 1, 2)[0]) == 8
     png(n, 1, 1, lambda x, y: (127, 127, 1, 255))
     run(n, r, "-o", bad, ok=False)
     # Values share high bytes. A truncated 8-bit decoder would return 0 and 0.

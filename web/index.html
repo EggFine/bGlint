@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>GlintBake · 材质烘焙台</title>
+<style>@@style.css@@</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="arrow" viewBox="0 0 20 20"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></symbol>
+</svg>
+<header><div class="wrap">
+<div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z"/></svg>GlintBake<span>@@version@@</span></div>
+<div class="topright"><span class="local"><i></i>本地运行</span><button id="info">使用说明</button></div>
+</div></header>
+<main class="wrap">
+<aside>
+<h2>输入材质</h2>
+<div class="preset" role="group" aria-label="内置示例">
+<button data-demo="0">弧面刻纹</button><button data-demo="1">混合光泽</button><button data-demo="2">交错波纹</button>
+</div>
+<label class="file" id="slot0"><input type="file" id="file0" accept="image/png,.png">
+<img alt="" id="thumb0"><span>法线贴图<small id="name0">选择 PNG</small></span><svg><use href="#plus"/></svg></label>
+<label class="file" id="slot1"><input type="file" id="file1" accept="image/png,.png">
+<img alt="" id="thumb1"><span>粗糙度贴图<small id="name1">选择 PNG</small></span><svg><use href="#plus"/></svg></label>
+<div class="setting"><label for="channel">粗糙度通道</label>
+<select id="channel"><option value="0">红色 R</option><option value="1">绿色 G</option><option value="2">蓝色 B</option><option value="3">透明度 A</option></select></div>
+<label class="setting">翻转法线 Y 轴<input type="checkbox" id="flip"></label>
+<details id="advanced"><summary>双峰筛选参数</summary>
+<label class="setting">最低相对改善 <input id="minGain" type="number" min="0" max="1" step="0.01" value="0.10"></label>
+<label class="setting">最低误差降幅 <input id="minDrop" type="number" min="0" max="10" step="0.001" value="0.005"></label>
+<small>候选需同时达到两个阈值。相对改善 0.10 代表 10%。</small></details>
+<button id="bake" class="action">烘焙两种方案</button>
+<div role="status" id="status" aria-live="polite">读取预设…</div>
+<section id="exports">
+<h2>导出纹理</h2>
+<a id="save0" download><svg><use href="#arrow"/></svg>单峰 KTX2 <small></small></a>
+<a id="save1" download><svg><use href="#arrow"/></svg>双峰 KTX2 <small></small></a>
+<small>双峰使用两层 RGBA8 纹理数组，需配套着色器。输入文件仅在此设备上处理。</small>
+</section>
+</aside>
+<article>
+<div class="title"><div><h1 id="title">弧面刻纹</h1><span id="meta"></span></div>
+<div class="toggle" role="group" aria-label="显示方式"><button id="light" aria-pressed="true">高光</button><button id="error" aria-pressed="false">绝对误差</button></div>
+</div>
+<div class="images">
+<figure><figcaption>参考积分<span id="refTag">原图</span></figcaption>
+<div class="view"><canvas id="p0" aria-label="参考积分，点击选点"></canvas><i></i></div></figure>
+<figure><figcaption>单峰拟合<span id="score0" class="orange"></span></figcaption>
+<div class="view"><canvas id="p1" aria-label="单峰拟合，点击选点"></canvas><i></i></div></figure>
+<figure><figcaption>双峰拟合<span id="score1" class="lime"></span></figcaption>
+<div class="view"><canvas id="p2" aria-label="双峰拟合，点击选点"></canvas><i></i></div></figure>
+</div>
+<div class="key"><span id="hint">点击任一画面选点</span><span id="measure">对数均方根误差 · 越低越好</span></div>
+<div class="sliders">
+<label>纹理层级 <output id="lv" for="lod"></output><input type="range" id="lod" min="0" max="8" step="1" value="2"></label>
+<label>光源角度 <output id="deg" for="angle"></output><input type="range" id="angle" min="-55" max="55" step="1" value="0"></label>
+<label>曝光 <output id="ev" for="gain"></output><input type="range" id="gain" min="-5" max="5" step="0.25" value="0"></label>
+</div>
+<section class="plotbox">
+<div class="plothead"><h2>选点高光曲线</h2>
+<div class="legend"><span>参考</span><span class="orange">单峰</span><span class="lime">双峰</span></div></div>
+<canvas id="plot" aria-label="不同光源角度下的对数亮度，可点击改变光源角度"></canvas>
+<div class="key"><span id="where"></span><span id="split"></span></div>
+</section>
+</article>
+</main>
+<footer class="wrap"><span>GlintBake　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
+<dialog id="help">
+<form method="dialog"><button aria-label="关闭" class="close">×</button></form>
+<h2>怎样比较两种烘焙结果</h2>
+<p>选择内置示例，或把两张相同尺寸的 8 位或 16 位 PNG 分别拖入左侧。法线为切线空间 RGB，Z 朝向正半球。粗糙度贴图默认为红色通道，使用 glTF 素材时可改为绿色。每个文件最多 32 MiB，解码后最多 4,194,304 个像素。大图请优先使用原生 CLI。</p>
+<p>点“烘焙两种方案”后，两个结果分别保存成线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
+<h3>预览如何计算</h3>
+<p>参考图在第零级逐纹素计算 GGX 直射镜面项，再按精确面积缩小。视线沿 +Z，光源在 XZ 平面内移动。所有面板采用同一曝光。误差为两者 log(1 + 高光) 之差的均方根。误差图越亮代表差异越大，参考图保持原样。</p>
+<p>预览显示整数层级，不做跨级插值。单峰用 RGB 法线，双峰从 XY 重建 Z。选点曲线的横轴为光源角度，纵轴为 log(1 + 高光)。较大覆盖区域会使用分层采样估算曲线。数字来自当前层级全部纹素，曲线只反映选点。</p>
+<p>单峰的 A 为感知粗糙度。双峰使用两层 RGBA8 数组，各层为法线 XY、粗糙度和权重。按权重混合两次反射。两个文件都要禁用 sRGB 转换和透明度预乘，保留全部 Mipmap。</p>
+<details><summary>第三方软件声明</summary><pre>@@notice@@</pre></details>
+</dialog>
+<script id="runtime" type="text/plain">@@worker.js@@</script>
+<script>const assets=@@assets@@;</script>
+<script>@@preview.js@@</script>
+<script>@@app.js@@</script>
+</body></html>

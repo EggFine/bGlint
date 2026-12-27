@@ -1,10 +1,13 @@
 #include "ktx2.hpp"
+#include "png.hpp"
 #include <lodepng.h>
 
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -16,7 +19,10 @@ using namespace glintbake;
 constexpr auto usage = R"(GlintBake v)" GLINTBAKE_VERSION R"(  |  GGX material mipmaps
 Usage: glintbake normal.png roughness.png --output material.ktx2 [options]
 
-  --method fit|vmf|box      Fit reflected light (default), variance, or box filter
+  --method fit|vmf|box|dual Fit GGX (default), variance, box, or two GGX lobes
+  --min-improvement X       Dual only, minimum relative RMS gain [0,1] (default 0.1)
+  --min-error-drop X        Dual only, minimum absolute log RMS gain (default 0.005)
+  --json                    Write machine-readable statistics to stdout
   --channel r|g|b|a         Roughness source channel (default r, glTF uses g)
   --flip-y                  Invert the input tangent-space normal Y component
   --threads N               Worker limit from 1 to 64 (default automatic)
@@ -25,13 +31,16 @@ Usage: glintbake normal.png roughness.png --output material.ktx2 [options]
 
 Inputs must be aligned, equal-size 8- or 16-bit PNGs. RGB is the tangent normal in [0,1].
 Output is a new linear RGBA8 KTX2 file. RGB = normal, A = perceptual roughness.
+Dual creates a 2-layer KTX2 array. Each layer stores XY, roughness and weight.
 )";
 
 struct Args {
     std::string normal, roughness, output;
     Options options;
     unsigned channel = 0;
-    bool flip = false;
+    bool flip = false, json = false, thresholdSet = false;
+    std::string_view method = "fit";
+    DualOptions dual;
 };
 
 Args parse(int argc, char** argv) {
@@ -42,6 +51,10 @@ Args parse(int argc, char** argv) {
     a.roughness = argv[2];
     for (int i = 3; i < argc; ++i) {
         const std::string key = argv[i];
+        if (key == "--json") {
+            a.json = true;
+            continue;
+        }
         if (key == "--flip-y") {
             a.flip = true;
             continue;
@@ -52,14 +65,23 @@ Args parse(int argc, char** argv) {
         if (key == "--output" || key == "-o")
             a.output = v;
         else if (key == "--method") {
-            if (v == "fit")
+            a.method = v;
+            if (v == "fit" || v == "dual")
                 a.options.method = Method::fit;
             else if (v == "vmf")
                 a.options.method = Method::vmf;
             else if (v == "box")
                 a.options.method = Method::box;
             else
-                throw std::invalid_argument("Expected --method fit, vmf or box");
+                throw std::invalid_argument("Expected --method fit, vmf, box or dual");
+        } else if (key == "--min-improvement" || key == "--min-error-drop") {
+            a.thresholdSet = true;
+            const auto end = v.data() + v.size();
+            auto& value = key == "--min-improvement" ? a.dual.minImprovement : a.dual.minErrorDrop;
+            const auto [ptr, err] = std::from_chars(v.data(), end, value);
+            if (err != std::errc{} || ptr != end || !std::isfinite(value) || value < 0 ||
+                (key == "--min-improvement" && value > 1))
+                throw std::invalid_argument("Invalid value for " + key);
         } else if (key == "--channel") {
             const auto pos = std::string_view("rgba").find(v);
             if (v.size() != 1 || pos > 3)
@@ -74,64 +96,59 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
+    if (a.thresholdSet && a.method != "dual")
+        throw std::invalid_argument("Split thresholds require --method dual");
     if (a.output.empty())
         throw std::invalid_argument("Use --output FILE.ktx2");
     if (std::filesystem::exists(a.output))
         throw std::runtime_error("Output already exists: " + a.output);
+    a.dual.threads = a.options.threads;
     return a;
 }
 
-struct Image {
-    unsigned w{}, h{}, depth{};
-    std::vector<unsigned char> pixels;
-
-    unsigned maxCode() const { return (1u << depth) - 1; }
-    unsigned code(std::size_t pixel, unsigned channel) const {
-        const auto k = 4 * pixel + channel;
-        // LodePNG's 16-bit output is big endian, including on little-endian hosts.
-        return depth == 8 ? pixels[k] : (unsigned(pixels[2 * k]) << 8) | pixels[2 * k + 1];
-    }
-    float unit(std::size_t pixel, unsigned channel) const {
-        return float(code(pixel, channel)) / maxCode();
-    }
-};
-Image read(const std::string& path) {
-    std::vector<unsigned char> bytes;
-    auto check = [&](unsigned error) {
-        if (error)
-            throw std::runtime_error(path + ": " + lodepng_error_text(error));
-    };
-    check(lodepng::load_file(bytes, path));
-    lodepng::State state;
-    Image img;
-    check(lodepng_inspect(&img.w, &img.h, &state, bytes.data(), bytes.size()));
-    if (std::uint64_t(img.w) * img.h > 8192ull * 8192)
-        throw std::runtime_error(path + ": PNG exceeds 64 Mi pixels");
-    img.depth = state.info_png.color.bitdepth;
-    if (img.depth != 8 && img.depth != 16)
-        throw std::runtime_error(path + ": use 8- or 16-bit PNG channels");
-    check(lodepng::decode(img.pixels, img.w, img.h, bytes, LCT_RGBA, img.depth));
-    return img;
+std::vector<unsigned char> read(const std::string& path) {
+    std::vector<unsigned char> data;
+    if (const auto error = lodepng::load_file(data, path))
+        throw std::runtime_error(path + ": " + lodepng_error_text(error));
+    return data;
 }
 
-Level load(const Args& a) {
-    auto n = read(a.normal), r = read(a.roughness);
-    if (n.w != r.w || n.h != r.h)
-        throw std::invalid_argument("Input image dimensions differ");
-    Level src{n.w, n.h, {}};
-    const auto count = std::size_t(n.w) * n.h;
-    src.pixels.reserve(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto x = 2 * n.unit(i, 0) - 1, y = 2 * n.unit(i, 1) - 1;
-        if (n.code(i, 2) < n.maxCode() / 2)
-            throw std::invalid_argument(
-                "Normal map contains negative Z. Expected RGB tangent normals.");
-        const auto z = std::max(0.f, 2 * n.unit(i, 2) - 1);
-        src.pixels.push_back({x, a.flip ? -y : y, z, r.unit(i, a.channel)});
+void report(const Args& a, const Level& src, std::size_t levels, double ms,
+            const DualChain* dual = nullptr) {
+    const auto layers = dual ? 2 : 1;
+    if (!a.json) {
+        std::cout << a.output << "  " << src.width << 'x' << src.height << "  " << levels
+                  << " levels  RGBA8_UNORM" << (dual ? " x 2 (XY, roughness, weight)" : "") << "  bake "
+                  << ms << " ms\n";
+        return;
     }
-    return src;
+    std::cout << std::setprecision(9) << "{\"schema\":1,\"method\":\"" << a.method
+              << "\",\"width\":" << src.width << ",\"height\":" << src.height
+              << ",\"levels\":" << levels << ",\"layers\":" << layers
+              << ",\"bytes\":" << std::filesystem::file_size(a.output) << ",\"bake_ms\":" << ms;
+    if (dual) {
+        std::cout << ",\"min_improvement\":" << a.dual.minImprovement
+                  << ",\"min_error_drop\":" << a.dual.minErrorDrop << ",\"mips\":[";
+        unsigned index = 0;
+        for (const auto& l : dual->mips) {
+            std::size_t split = 0;
+            double before = 0, after = 0;
+            for (const auto& p : l.pixels) {
+                split += p.split();
+                before += double(p.singleError) * p.singleError;
+                after += double(p.storedError) * p.storedError;
+            }
+            if (index)
+                std::cout << ',';
+            std::cout << "{\"lod\":" << ++index << ",\"width\":" << l.width
+                      << ",\"height\":" << l.height << ",\"split\":" << split
+                      << ",\"single_probe_rmse\":" << std::sqrt(before / l.pixels.size())
+                      << ",\"stored_probe_rmse\":" << std::sqrt(after / l.pixels.size()) << '}';
+        }
+        std::cout << ']';
+    }
+    std::cout << "}\n";
 }
-
 } // namespace
 
 int main(int argc, char** argv) try {
@@ -144,13 +161,23 @@ int main(int argc, char** argv) try {
         return 0;
     }
     auto args = parse(argc, argv);
-    const auto src = load(args);
+    const auto src = cli::decode(read(args.normal), read(args.roughness), args.channel, args.flip);
     const auto start = std::chrono::steady_clock::now();
-    const auto levels = glintbake::bake(src.pixels, src.width, src.height, args.options);
-    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start);
-    glintbake::cli::write_ktx2(args.output, levels);
-    std::cout << args.output << "  " << src.width << 'x' << src.height << "  " << levels.size()
-              << " levels  RGBA8_UNORM  bake " << ms.count() << " ms\n";
+    const auto elapsed = [&] {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+            .count();
+    };
+    if (args.method == "dual") {
+        const auto chain = glintbake::bakeDual(src.pixels, src.width, src.height, args.dual);
+        const double ms = elapsed();
+        glintbake::cli::write_ktx2(args.output, chain);
+        report(args, src, chain.mips.size() + 1, ms, &chain);
+    } else {
+        const auto levels = glintbake::bake(src.pixels, src.width, src.height, args.options);
+        const double ms = elapsed();
+        glintbake::cli::write_ktx2(args.output, levels);
+        report(args, src, levels.size(), ms);
+    }
 } catch (const std::exception& e) {
     std::cerr << "glintbake: " << e.what() << '\n';
     return 1;

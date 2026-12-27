@@ -143,7 +143,9 @@ def main():
         movie = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-n", "-f", "rawvideo",
                                   "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "24", "-i", "-",
                                   "-an", "-c:v", "libx264", "-threads", "4", "-preset", "fast",
-                                  "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                                  "-vf", "scale=1152:720:flags=lanczos", "-profile:v", "baseline",
+                                  "-level:v", "3.1", "-crf", "20", "-maxrate", "4M", "-bufsize", "8M",
+                                  "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                                   str(args.out / "motion.mp4")], stdin=subprocess.PIPE)
     try:
         for j, (name, _, track) in enumerate(SCENES):

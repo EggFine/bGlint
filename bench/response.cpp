@@ -1,6 +1,6 @@
 // This executable calls only the public library. Its evaluator uses a
 // separate Smith G2 formulation and light/view sets excluded from the fit.
-#include <glintbake/bake.hpp>
+#include <glintbake/dual.hpp>
 
 #include <algorithm>
 #include <array>
@@ -79,19 +79,21 @@ Case material(std::string_view name) {
     return {name, out};
 }
 
-double residual(const Probe& probe, const Level& base, Texel reduced) {
+double response(const Probe& probe, DualTexel reduced) {
+    return reduced.weight * probe.radiance(reduced.first) +
+           (1 - double(reduced.weight)) * probe.radiance(reduced.second);
+}
+
+double residual(const Probe& probe, const Level& base, DualTexel reduced) {
     double exact = 0;
     for (auto p : base.pixels)
         exact += probe.radiance(p);
-    return std::log1p(probe.radiance(reduced)) - std::log1p(exact / double(base.pixels.size()));
+    return std::log1p(response(probe, reduced)) - std::log1p(exact / double(base.pixels.size()));
 }
 struct Score {
     double spatial, sweep;
 };
-Score measure(const Case& c, Method method) {
-    const auto chain = bake(c.samples, 8, 8, {method, 1});
-    const auto& base = chain.front();
-    const auto t = chain.back().pixels[0];
+Score measure(const Level& base, DualTexel t) {
     double spatial = 0, sweep = 0;
     unsigned probes = 0, steps = 0;
     for (auto view : {polar(11 * degree, 24 * degree), polar(42 * degree, 65 * degree)}) {
@@ -114,14 +116,26 @@ Score measure(const Case& c, Method method) {
     }
     return {std::sqrt(spatial / probes), std::sqrt(sweep / steps)};
 }
+Score measure(const Case& c, Method method) {
+    const auto chain = bake(c.samples, 8, 8, {method, 1});
+    const auto t = chain.back().pixels[0];
+    return measure(chain.front(), {t, t});
+}
+
+Score measureDual(const Case& c) {
+    const auto chain = bakeDual(c.samples, 8, 8, {1});
+    return measure(chain.base, chain.mips.back().pixels[0]);
+}
+
 // A separate face-on light sweep for the README. Keep linear values in the CSV.
 void profiles() {
-    std::cout << "surface,light_deg,reference,box,vmf,fit\n" << std::setprecision(10);
+    std::cout << "surface,light_deg,reference,box,vmf,fit,dual\n" << std::setprecision(10);
     for (auto name : {"sand", "grooves"}) {
         const auto mat = material(name);
         const auto box = bake(mat.samples, 8, 8, {Method::box, 1});
         const auto vmf = bake(mat.samples, 8, 8, {Method::vmf, 1});
         const auto fitted = bake(mat.samples, 8, 8, {Method::fit, 1});
+        const auto dual = bakeDual(mat.samples, 8, 8, {1});
         for (int i = -200; i <= 200; ++i) {
             const Probe p({0, 0, 1}, i * .1 * degree, 0);
             double exact = 0;
@@ -130,7 +144,7 @@ void profiles() {
             std::cout << name << ',' << i * .2 << ',' << exact / 64;
             for (const auto* chain : {&box, &vmf, &fitted})
                 std::cout << ',' << p.radiance(chain->back().pixels[0]);
-            std::cout << '\n';
+            std::cout << ',' << response(p, dual.mips.back().pixels[0]) << '\n';
         }
     }
 }
@@ -148,9 +162,9 @@ int main(int argc, char** argv) try {
     for (auto name : {"flat", "sand", "grooves", "mixed-gloss", "matte"}) {
         const auto mat = material(name);
         const std::array scores{measure(mat, Method::box), measure(mat, Method::vmf),
-                                measure(mat, Method::fit)};
+                                measure(mat, Method::fit), measureDual(mat)};
         unsigned idx = 0;
-        for (auto method : {"box", "vmf", "fit"}) {
+        for (auto method : {"box", "vmf", "fit", "dual"}) {
             auto [spatial, sweep] = scores[idx++];
             if (!std::isfinite(spatial) || !std::isfinite(sweep))
                 throw std::runtime_error("Invalid score");
@@ -158,6 +172,9 @@ int main(int argc, char** argv) try {
             if (check && mat.name == "flat" && (spatial > 1e-6 || sweep > 1e-6))
                 throw std::runtime_error("A constant surface must be preserved");
         }
+        if (check && (mat.name == "grooves" || mat.name == "mixed-gloss") &&
+            !(scores[3].spatial < .025 * scores[2].spatial && scores[3].sweep < .025 * scores[2].sweep))
+            throw std::runtime_error("Lost two-component response");
         if (check && mat.name == "sand" &&
             !(scores[2].spatial < scores[1].spatial && scores[2].spatial < scores[0].spatial &&
               scores[2].sweep < scores[0].sweep))
