@@ -1,0 +1,30 @@
+# Third-party software
+
+The optional CLI uses the PNG decoder from [LodePNG](https://github.com/lvandeve/lodepng/tree/e0ef5da96da641549292b5087f085d358c62f3bf). Its source is fetched by CMake. The notice below is from the pinned header.
+
+```text
+LodePNG version 20261207
+
+Copyright (c) 2005-2026 Lode Vandevenne
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+    1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software. If you use this software
+    in a product, an acknowledgment in the product documentation would be
+    appreciated but is not required.
+
+    2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+
+    3. This notice may not be removed or altered from any source
+    distribution.
+```
+
+The optional bEngine interoperability test uses a user-supplied checkout of [bEngine](https://github.com/EggFine/bEngine) and [GLM](https://github.com/g-truc/glm). Their source and compiled code are excluded from the standard CLI and core. Check the [bEngine license](https://github.com/EggFine/bEngine/blob/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6/LICENSE) before distributing a combined executable.

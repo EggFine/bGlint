@@ -1,0 +1,10 @@
+/build*/
+/out/
+.cache/
+.vs/
+.idea/
+CMakeUserPresets.json
+compile_commands.json
+*.ktx2
+.DS_Store
+__pycache__/

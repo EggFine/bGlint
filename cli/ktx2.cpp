@@ -1,0 +1,122 @@
+#include "ktx2.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+
+namespace glintbake::cli {
+namespace {
+using Bytes = std::vector<unsigned char>;
+void u32(Bytes& out, std::uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        out.push_back(static_cast<unsigned char>(v >> (i * 8)));
+}
+void u64(Bytes& out, std::uint64_t v) {
+    u32(out, std::uint32_t(v));
+    u32(out, std::uint32_t(v >> 32));
+}
+
+// KTX 2.0 basic data format descriptor, one linear RGBSDA block per texel.
+// Keep the serializer deliberately restricted to VK_FORMAT_R8G8B8A8_UNORM.
+Bytes descriptor() {
+    Bytes d;
+    u32(d, 92);
+    u32(d, 0);
+    u32(d, 2 | (88u << 16)); // size, Khronos basic, version + block size
+    u32(d, 1 | (1u << 16));  // RGBSDA, unspecified primaries, linear, straight alpha
+    u32(d, 0);
+    u32(d, 4);
+    u32(d, 0); // 1x1x1x1, 4 bytes in plane 0
+    for (unsigned c = 0; c < 4; ++c) {
+        const unsigned channel = c == 3 ? 15 : c;
+        u32(d, c * 8 | (7u << 16) | (channel << 24));
+        u32(d, 0);
+        u32(d, 0);
+        u32(d, 255); // sample position and UNORM range
+    }
+    return d;
+}
+
+Bytes header(std::span<const Level> levels) {
+    Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
+    const auto count = std::uint32_t(levels.size());
+    const Bytes dfd = descriptor();
+    const std::string writer = std::string("KTXwriter") + '\0' + "GlintBake " GLINTBAKE_VERSION;
+    Bytes metadata;
+    u32(metadata, std::uint32_t(writer.size() + 1));
+    metadata.insert(metadata.end(), writer.begin(), writer.end());
+    metadata.push_back(0);
+    while (metadata.size() % 4)
+        metadata.push_back(0);
+    const std::uint32_t dfdStart = 80 + 24 * count, kvStart = dfdStart + std::uint32_t(dfd.size());
+    u32(out, 37);
+    u32(out, 1);
+    u32(out, levels.front().width);
+    u32(out, levels.front().height);
+    u32(out, 0);
+    u32(out, 0);
+    u32(out, 1);
+    u32(out, count);
+    u32(out, 0);
+    u32(out, dfdStart);
+    u32(out, std::uint32_t(dfd.size()));
+    u32(out, kvStart);
+    u32(out, std::uint32_t(metadata.size()));
+    u64(out, 0);
+    u64(out, 0);
+
+    // Index from largest to smallest, payloads in reverse order.
+    std::uint64_t end = kvStart + metadata.size();
+    for (const auto& level : levels)
+        end += level.pixels.size() * 4ull;
+    for (const auto& level : levels) {
+        const auto size = level.pixels.size() * 4ull;
+        end -= size;
+        u64(out, end);
+        u64(out, size);
+        u64(out, size);
+    }
+    out.insert(out.end(), dfd.begin(), dfd.end());
+    out.insert(out.end(), metadata.begin(), metadata.end());
+    return out;
+}
+
+unsigned char byte(float v) {
+    return static_cast<unsigned char>(std::lround(std::clamp(v, 0.f, 1.f) * 255.f));
+}
+} // namespace
+
+void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
+    const auto prefix = header(levels);
+    std::ofstream file;
+    file.exceptions(std::ios::failbit | std::ios::badbit);
+    file.open(path, std::ios::binary | std::ios::out | std::ios::noreplace);
+    try {
+        file.write(reinterpret_cast<const char*>(prefix.data()), std::streamsize(prefix.size()));
+        for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
+            Bytes row(it->width * 4ull);
+            for (std::size_t y = 0; y < it->height; ++y) {
+                for (std::size_t x = 0; x < it->width; ++x) {
+                    const auto p = it->pixels[y * it->width + x];
+                    row[4 * x] = byte(p.x * .5f + .5f);
+                    row[4 * x + 1] = byte(p.y * .5f + .5f);
+                    row[4 * x + 2] = byte(p.z * .5f + .5f);
+                    row[4 * x + 3] = byte(p.roughness);
+                }
+                file.write(reinterpret_cast<const char*>(row.data()), std::streamsize(row.size()));
+            }
+        }
+        file.close();
+    } catch (...) {
+        file.exceptions(std::ios::goodbit);
+        file.close();
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        throw;
+    }
+}
+
+} // namespace glintbake::cli
