@@ -27,7 +27,7 @@ One output normal and one roughness cannot encode an arbitrary distribution. Thi
 The [benchmark](../bench/response.cpp) computes reference radiance from the 64 input texels with an independent algebraic formulation of Smith masking. It compares that average to the last mip, before compression. The two view directions have tilt/azimuth pairs (11°, 24°) and (42°, 65°). Each uses eight held-out half-vector inclinations and twelve rotated azimuths, for 192 probes per surface.
 
 - **log_rmse** is the root mean square of log(1 + predicted radiance) minus log(1 + reference radiance).
-- **sweep_delta_rmse** is the root mean square change of that residual between adjacent lighting directions. Each view has 240 steps at 0.18° increments in half-vector inclination. It measures angular response, not camera motion or frame time.
+- **sweep_delta_rmse** is the root mean square change of that residual between adjacent lighting directions. Each view has 240 steps at 0.18° increments in half-vector inclination. It measures angular response. Camera motion is evaluated separately.
 
 | Synthetic footprint | Box | vMF | Fit |
 | --- | ---: | ---: | ---: |
@@ -37,8 +37,10 @@ The [benchmark](../bench/response.cpp) computes reference radiance from the 64 i
 | Mixed gloss | 0.801714 | 0.801714 | 0.318716 |
 | Matte | 0.015176 | 0.011745 | 0.004927 |
 
-These five fixtures have limited diversity. They provide regression checks, not proof of superiority on arbitrary content. The next experiment should test real materials after block compression, grazing views, camera motion, exposure changes and mip transitions.
+These five fixtures have limited diversity. See [real materials after compression](motion.md) for camera sweeps, oblique views, mip transitions and observed regressions.
 
 ## CPU cost
 
-One four-worker run of a 1024 × 1024 version of [the procedural fixture](../examples/generate.py) took 57 ms for box, 70 ms for vMF and 1,878 ms for fit on the test Linux guest. These measurements include all eleven levels and exclude PNG decoding and KTX2 output. Host contention, compiler and CPU all affect wall time. All three files were 5,592,872 bytes and passed `ktx validate --warnings-as-errors` with KTX-Software 4.4.2.
+Version 0.2 schedules all levels in one queue, starting with the largest footprints, and reuses the view term in Smith masking across each texel’s 41 light directions. The source traversal order within each footprint is unchanged.
+
+Six alternating runs on a 1024 × 1024 version of the [procedural fixture](../examples/generate.py) with four workers gave median fitting times of **1,800 ms before and 1,090 ms after** the scheduler and masking changes. Individual pairs in milliseconds were 1707/1103, 1910/1234, 1802/1082, 1843/1033, 1798/1028 and 1668/1097. These timings include all eleven levels and exclude PNG decoding and KTX2 output. The six KTX2 pairs were byte-identical, as were the 40 post-BC readbacks in the camera benchmark. Host load, compiler and CPU affect absolute times.

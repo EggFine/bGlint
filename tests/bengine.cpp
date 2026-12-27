@@ -1,7 +1,5 @@
-// Optional, isolated integration test. The engine's encoder is linked only
-// into this test executable. The scene, shader and cache stay untouched.
 #include <Assets/TextureCook.hpp>
-#include <glintbake/bake.hpp>
+#include <glintbake/bengine.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,29 +14,6 @@ std::uint8_t unorm(float v) {
 // This fixture has a constant metallic mask, occlusion and opacity.
 // General assets must filter those original channels independently.
 constexpr std::uint8_t occlusion = 221, metal = 152;
-void append(const glintbake::Level& src, be::Texture& normal, be::Texture& mr) {
-    auto& nbytes = normal.levels.emplace_back();
-    auto& mbytes = mr.levels.emplace_back();
-    for (unsigned y = 0; y < src.height; y += 4) {
-        for (unsigned x = 0; x < src.width; x += 4) {
-            be::Block ns{}, ms{};
-            for (unsigned i = 0; i < 16; ++i) {
-                const auto row = std::min(y + i / 4, src.height - 1);
-                const auto col = std::min(x + i % 4, src.width - 1);
-                const auto p = src.pixels[row * src.width + col];
-                ns[i * 4] = unorm(.5f * p.x + .5f);
-                ns[i * 4 + 1] = unorm(.5f * p.y + .5f);
-                ms[i * 4] = occlusion;
-                ms[i * 4 + 1] = unorm(p.roughness);
-                ms[i * 4 + 2] = metal;
-                ms[i * 4 + 3] = 255;
-            }
-            const auto n = be::encodeBc5(ns), m = be::encodeBc7(ms);
-            nbytes.insert(nbytes.end(), n.begin(), n.end());
-            mbytes.insert(mbytes.end(), m.begin(), m.end());
-        }
-    }
-}
 void compare(unsigned w, unsigned h) {
     be::Texture rawN, rawMR;
     rawN.width = rawMR.width = w;
@@ -50,16 +25,27 @@ void compare(unsigned w, unsigned h) {
         rawMR.rgba.insert(rawMR.rgba.end(), {occlusion, 69, metal, 255});
         samples.push_back({x / 127.5f - 1, 128 / 127.5f - 1, 253 / 127.5f - 1, 69 / 255.f});
     }
-    be::cookTexture(rawN, be::TextureUse::Normal);
-    be::cookTexture(rawMR, be::TextureUse::Data);
-    be::Texture normal, mr;
-    normal.width = mr.width = w;
-    normal.height = mr.height = h;
-    normal.format = be::TextureFormat::BC5;
-    mr.format = be::TextureFormat::BC7;
+    const auto pair = glintbake::bengine::encodePair(rawN, rawMR);
+    const auto& normal = pair.normal;
+    const auto& mr = pair.metalRough;
+    const auto sourceN = rawN, sourceMR = rawMR;
+    const float nPsnr = be::cookTexture(rawN, be::TextureUse::Normal);
+    const float mPsnr = be::cookTexture(rawMR, be::TextureUse::Data);
+    if (normal.levels[0] != rawN.levels[0] || mr.levels[0] != rawMR.levels[0] ||
+        nPsnr != pair.normalPsnr || mPsnr != pair.metalRoughPsnr)
+        throw std::runtime_error("Base blocks or PSNR changed");
     const auto chain = glintbake::bake(samples, w, h);
-    for (const auto& level : chain)
-        append(level, normal, mr);
+    using namespace glintbake::bengine;
+    const auto chosen = encodePair(sourceN, sourceMR, {Mode::automatic, 2});
+    const auto other = encodePair(sourceN, sourceMR, {Mode::vmf, 1});
+    const be::Texture& expectedN =
+        chosen.choice == Choice::fit ? normal : (chosen.choice == Choice::vmf ? other.normal : rawN);
+    const be::Texture& expectedMR =
+        chosen.choice == Choice::fit ? mr : (chosen.choice == Choice::vmf ? other.metalRough : rawMR);
+    if (chosen.normal.levels != expectedN.levels || chosen.metalRough.levels != expectedMR.levels)
+        throw std::runtime_error("Auto mixed two different pairs");
+    if (h < 12 && chosen.choice != Choice::stock)
+        throw std::runtime_error("Tiny textures should keep the stock chain");
     const auto bytes = be::textureBytes(normal) + be::textureBytes(mr);
     const auto stock = be::textureBytes(rawN) + be::textureBytes(rawMR);
     if (bytes != stock || normal.levels.size() != rawN.levels.size() ||
@@ -88,10 +74,71 @@ void compare(unsigned w, unsigned h) {
     std::cout << w << 'x' << h << "  " << chain.size() << " levels  BC5 + BC7: " << stock << " -> "
               << bytes << " bytes  last roughness: " << int(before) << " -> " << int(after) << "/255\n";
 }
+void packed() {
+    be::Texture n, m;
+    n.width = m.width = 16;
+    n.height = m.height = 16;
+    for (int i = 0; i < 256; ++i) {
+        const auto k = std::uint8_t(i);
+        n.rgba.insert(n.rgba.end(), {128, 128, 255, 255});
+        m.rgba.insert(m.rgba.end(),
+                      {k, 128, std::uint8_t(255 - k), std::uint8_t(k % 3 == 0 ? 64 : 255)});
+    }
+    const auto result = glintbake::bengine::encodePair(n, m);
+    auto original = m;
+    be::cookTexture(m, be::TextureUse::Data);
+    if (result.metalRough.levels != m.levels)
+        throw std::runtime_error("Non-roughness channels have changed");
+    n.rgba.at(2) = 5;
+    try {
+        (void)glintbake::bengine::encodePair(n, original);
+        throw std::runtime_error("Negative Z accepted");
+    } catch (const std::invalid_argument&) {
+    }
+}
+
+void planner() {
+    using namespace glintbake::bengine;
+    be::Mesh mesh;
+    mesh.materials.emplace_back().textures = {-1, 1, 0, -1, -1};
+    mesh.textures.resize(2);
+    int reads = 0;
+    auto read = [&](std::size_t i) {
+        ++reads;
+        return Bytes{std::uint8_t(i)};
+    };
+    auto decode = [](const Bytes& b, be::Texture& t) {
+        t.width = 8;
+        t.height = 8 + b.at(0);
+        t.rgba.assign(4 * t.width * t.height, 255);
+    };
+    cookPairs(mesh, read, decode);
+    if (reads)
+        throw std::runtime_error("Unexpected source access with the cache off");
+    be::setTextureCache(std::filesystem::current_path());
+    const auto skipped = cookPairs(mesh, read, decode);
+    if (reads != 2 || skipped.baked || skipped.cached || mesh.textures[0].width ||
+        mesh.textures[1].width)
+        throw std::runtime_error("Mismatched dimensions must leave both placeholders untouched");
+    try {
+        cookPairs(mesh, read, [&](const Bytes& b, be::Texture& dst) {
+            if (b[0])
+                throw std::invalid_argument("missing second texture");
+            decode(b, dst);
+        });
+        throw std::runtime_error("Decoder error swallowed");
+    } catch (const std::invalid_argument&) {
+    }
+    if (!mesh.textures[0].rgba.empty() || !mesh.textures[1].rgba.empty())
+        throw std::runtime_error("Decoder error partially changed the mesh");
+    be::setTextureCache({});
+}
 } // namespace
 int main() try {
     compare(32, 32);
     compare(17, 9);
+    packed();
+    planner();
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
     return 1;

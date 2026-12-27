@@ -28,3 +28,7 @@ freely, subject to the following restrictions:
 ```
 
 The optional bEngine interoperability test uses a user-supplied checkout of [bEngine](https://github.com/EggFine/bEngine) and [GLM](https://github.com/g-truc/glm). Their source and compiled code are excluded from the standard CLI and core. Check the [bEngine license](https://github.com/EggFine/bEngine/blob/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6/LICENSE) before distributing a combined executable.
+
+The optional glTF test compiles the local engine loader with GLM, stb_image, cgltf and meshoptimizer. See the [pinned versions](docs/bengine.md). All of these stay outside the standalone core and CLI.
+
+The [camera comparison](docs/motion.md) uses CC0 normal and roughness maps from [Poly Haven](https://polyhaven.com/license). The [manifest](bench/polyhaven.txt) records their download URLs and SHA-256 values. Asset downloads are opt-in. Source textures are excluded from the repository. The analysis scripts optionally use NumPy, Pillow, FFmpeg and Noto Sans CJK fonts.

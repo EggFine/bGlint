@@ -82,7 +82,17 @@ with tempfile.TemporaryDirectory() as folder:
     run(n, r, "-o", bad, ok=False)
     png(n, 1, 1, lambda x, y: (127, 127, 1, 255))
     run(n, r, "-o", bad, ok=False)
-    png(n, 1, 1, lambda x, y: (255,)*8, 16)
+    # Values share high bytes. A truncated 8-bit decoder would return 0 and 0.
+    hi = root / "high.ktx2"
+    png(n, 2, 1, lambda x, y: (128, 128, 255, 255))
+    png(r, 2, 1, lambda x, y: struct.pack(">4H", 0, 255*x, 0, 65535), 16)
+    run(n, r, "-o", hi, "--channel", "g", "--method", "box")
+    levels = read_levels(hi, 2, 1)
+    assert levels[0][3::4] == bytes([0, 1]) and levels[1][3] == 0
+    png(n, 2, 1, lambda x, y: struct.pack(">4H", 32768, 32768, 65535, 65535), 16)
+    run(n, r, "-o", root / "both.ktx2")
+    assert read_levels(root / "both.ktx2", 2, 1)[0][:4] == bytes([128, 128, 255, 0])
+    png(n, 2, 1, lambda x, y: struct.pack(">4H", 32768, 32768, 32766, 65535), 16)
     run(n, r, "-o", bad, ok=False)
     n.write_bytes(b"not a png")
     run(n, r, "-o", bad, ok=False)

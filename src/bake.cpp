@@ -36,14 +36,19 @@ double alpha2(double r) {
 }
 
 // Isotropic GGX with height-correlated Smith visibility, F=1, including N.L.
-double response(double nv, double nl, double nh, double a2) {
-    if (nl <= 0 || nv <= 0 || nh <= 0)
-        return 0;
-    const double denom = 1 + square(std::min(nh, 1.0)) * (a2 - 1);
-    const double masking =
-        nl * std::sqrt(square(nv) * (1 - a2) + a2) + nv * std::sqrt(square(nl) * (1 - a2) + a2);
-    return 0.5 * nl * a2 / (std::numbers::pi * square(denom) * masking);
-}
+// nv and alpha are shared by all 41 samples of a source texel.
+struct View {
+    double nv, a2;
+    double projected = std::sqrt(square(nv) * (1 - a2) + a2);
+
+    double response(double nl, double nh) const {
+        if (nl <= 0 || nv <= 0 || nh <= 0)
+            return 0;
+        const double denom = 1 + square(std::min(nh, 1.0)) * (a2 - 1);
+        const double masking = nl * projected + nv * std::sqrt(square(nl) * (1 - a2) + a2);
+        return 0.5 * nl * a2 / (std::numbers::pi * square(denom) * masking);
+    }
+};
 
 // Use the exact overlap of each original pixel and the output footprint.
 // Rational boundaries keep odd sizes and the last row/column in the average.
@@ -88,8 +93,8 @@ struct Quadrature {
             const double theta = angles[i] * std::numbers::pi / 180;
             rings[i] = {std::cos(theta), std::sin(theta)};
             for (unsigned code = 0; code < candidates.size(); ++code)
-                candidates[code][i] =
-                    std::log1p(response(1, std::cos(2 * theta), rings[i].cosine, alpha2(code / 255.0)));
+                candidates[code][i] = std::log1p(
+                    View{1, alpha2(code / 255.0)}.response(std::cos(2 * theta), rings[i].cosine));
         }
     }
 };
@@ -104,16 +109,18 @@ double fit(const Footprint& region, Vec n) {
     region.visit([&](Texel p, double weight) {
         const Vec m = normal(p);
         const double nv = m.dot(n), x = m.dot(tangent), y = m.dot(bitangent);
-        const double a2 = alpha2(p.roughness);
+        if (nv <= 0)
+            return;
+        const View view{nv, alpha2(p.roughness)};
         constexpr double k = std::numbers::sqrt2 / 2;
         const double slope[]{x, (x + y) * k, y, (y - x) * k, -x, -(x + y) * k, -y, (x - y) * k};
-        radiance[0][0] += weight * response(nv, nv, nv, a2);
+        radiance[0][0] += weight * view.response(nv, nv);
         for (std::size_t i = 1; i < angles.size(); ++i) {
             const auto [c, s] = q.rings[i];
             for (unsigned j = 0; j < azimuths; ++j) {
                 const double nh = nv * c + slope[j] * s;
                 const double nl = 2 * c * nh - nv;
-                radiance[i][j] += weight * response(nv, nl, nh, a2);
+                radiance[i][j] += weight * view.response(nl, nh);
             }
         }
     });
@@ -161,27 +168,54 @@ Texel filter(const Footprint& region, Method method) {
     return texel(n, r);
 }
 
-void reduce(const Level& src, Level& dst, Options options) {
+// Every footprint reads the same immutable source. Start the most expensive
+// texels first so the last 1x1 reduction can run alongside the finer levels.
+// Ranges describe whole levels. No per-pixel queue or partial sums are needed.
+struct WorkRange {
+    Level& dst;
+    std::size_t begin, end, batch;
+};
+
+void reduce(std::span<Level> levels, Options options) {
+    const Level& src = levels.front();
+    std::vector<WorkRange> jobs;
+    std::size_t total = 0;
+    for (std::size_t i = levels.size() - 1; i > 0; --i) {
+        Level& dst = levels[i];
+        const auto size = dst.pixels.size();
+        const auto area = src.pixels.size() / size;
+        const auto batch = std::clamp<std::size_t>(512 / area, 1, 128);
+        const auto count = (size - 1) / batch + 1;
+        jobs.push_back({dst, total, total + count, batch});
+        total += count;
+    }
     const unsigned requested = options.threads ? options.threads : std::thread::hardware_concurrency();
-    const unsigned count = std::min({std::clamp(requested, 1u, 64u), dst.height, src.height});
-    std::atomic<unsigned> next{0};
-    auto rows = [&] {
+    const std::size_t count = std::min<std::size_t>(std::clamp(requested, 1u, 64u), total);
+    std::atomic<std::size_t> next{0};
+    auto work = [&] {
+        auto range = jobs.begin();
         for (;;) {
-            const auto y = next.fetch_add(1, std::memory_order_relaxed);
-            if (y >= dst.height)
+            const auto id = next.fetch_add(1, std::memory_order_relaxed);
+            if (id >= total)
                 break;
-            const Interval ys(y, src.height, dst.height);
-            for (unsigned x = 0; x < dst.width; ++x) {
-                const Interval xs(x, src.width, dst.width);
-                dst.pixels[std::size_t(y) * dst.width + x] = filter({src, xs, ys}, options.method);
+            // Each worker sees strictly increasing indices.
+            while (id >= range->end)
+                ++range;
+            Level& dst = range->dst;
+            const auto first = (id - range->begin) * range->batch;
+            const auto end = std::min(first + range->batch, dst.pixels.size());
+            for (auto i = first; i < end; ++i) {
+                const Interval xs(unsigned(i % dst.width), src.width, dst.width);
+                const Interval ys(unsigned(i / dst.width), src.height, dst.height);
+                dst.pixels[i] = filter({src, xs, ys}, options.method);
             }
         }
     };
     std::vector<std::jthread> pool;
     if (src.pixels.size() >= 4096)
-        for (unsigned i = 1; i < count; ++i)
-            pool.emplace_back(rows);
-    rows();
+        for (std::size_t i = 1; i < count; ++i)
+            pool.emplace_back(work);
+    work();
 }
 
 } // namespace
@@ -208,11 +242,9 @@ std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint
     while (w > 1 || h > 1) {
         w = std::max(1u, w / 2);
         h = std::max(1u, h / 2);
-        auto& dst = levels.emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
-        // Always sample level zero: the fitted lobe cannot retain all the detail
-        // needed to estimate the variance of a larger footprint.
-        reduce(levels.front(), dst, options);
+        levels.emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
     }
+    reduce(levels, options);
     return levels;
 }
 

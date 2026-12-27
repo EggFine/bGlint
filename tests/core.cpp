@@ -80,12 +80,12 @@ void spread() {
         check(close(p0.z, 1) && p0.roughness >= 0 && p0.roughness <= 1, "bad degenerate footprint");
     }
 }
-void parallel() {
+void parallel(unsigned w, unsigned h) {
     std::vector<Texel> p;
-    for (int i = 0; i < 65 * 64; ++i)
+    for (int i = 0; i < int(w * h); ++i)
         p.push_back({float(i % 19 - 9) * .015f, float(i % 13 - 6) * .019f, 1, float(i % 43) / 42});
-    auto serial = bake(p, 65, 64, {Method::fit, 1});
-    auto multi = bake(p, 65, 64, {Method::fit, 4});
+    auto serial = bake(p, w, h, {Method::fit, 1});
+    auto multi = bake(p, w, h, {Method::fit, 4});
     check(serial.size() == multi.size(), "worker count changed level count");
     for (std::size_t l = 0; l < serial.size(); ++l) {
         const auto& a = serial[l].pixels;
@@ -120,7 +120,9 @@ int main() try {
     flat();
     footprint();
     spread();
-    parallel();
+    parallel(65, 64);
+    parallel(4097, 1);
+    parallel(1, 4097);
     invalid();
     std::cout << "All core checks passed.\n";
 } catch (const std::exception& e) {

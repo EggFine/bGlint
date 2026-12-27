@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(GlintBake VERSION 0.1.0 LANGUAGES CXX)
+project(GlintBake VERSION 0.2.0 LANGUAGES CXX)
 
 option(GLINTBAKE_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(GLINTBAKE_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -47,14 +47,14 @@ if(GLINTBAKE_TESTS)
     endif()
 endif()
 
-# The engine and GLM are local opt-in test inputs, never core dependencies.
-set(GLINTBAKE_BENGINE_ROOT "" CACHE PATH "Path to a bEngine checkout for its optional CPU codec test")
-if(GLINTBAKE_TESTS AND GLINTBAKE_BENGINE_ROOT)
-    find_path(GLINTBAKE_GLM_INCLUDE_DIR glm/glm.hpp REQUIRED)
-    add_executable(glintbake_bengine_test tests/bengine.cpp
-        "${GLINTBAKE_BENGINE_ROOT}/Engine/Assets/TextureCook.cpp")
-    target_include_directories(glintbake_bengine_test PRIVATE
-        "${GLINTBAKE_BENGINE_ROOT}/Engine" "${GLINTBAKE_GLM_INCLUDE_DIR}")
-    target_link_libraries(glintbake_bengine_test PRIVATE GlintBake::core Threads::Threads)
-    add_test(NAME bengine COMMAND glintbake_bengine_test)
+# The engine is a local opt-in dependency, never linked into the core or CLI.
+set(GLINTBAKE_BENGINE_ROOT "" CACHE PATH "Path to a bEngine checkout")
+option(GLINTBAKE_BENGINE_IMPORT_TESTS "Build the bEngine glTF integration tests" OFF)
+if(GLINTBAKE_BENGINE_IMPORT_TESTS AND NOT GLINTBAKE_TESTS)
+    message(FATAL_ERROR "The glTF tests require GLINTBAKE_TESTS=ON")
+endif()
+if(GLINTBAKE_BENGINE_ROOT)
+    add_subdirectory(integrations/bengine)
+elseif(GLINTBAKE_BENGINE_IMPORT_TESTS)
+    message(FATAL_ERROR "The glTF tests require GLINTBAKE_BENGINE_ROOT")
 endif()
