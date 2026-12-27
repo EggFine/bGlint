@@ -166,14 +166,13 @@ template <class Region> double fit(const Region& region, Vec n, Samples* probes 
 // Every footprint reads the same immutable source. Start the most expensive
 // texels first so the last 1x1 reduction can run alongside the finer levels.
 // Ranges describe whole levels. No per-pixel queue or partial sums are needed.
-template <class Output> struct WorkRange {
-    Output& dst;
-    std::size_t begin, end, batch;
+struct WorkRange {
+    std::size_t level, begin, end, batch;
 };
 
 template <class Output, class Filter>
 void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter filter) {
-    std::vector<WorkRange<Output>> jobs;
+    std::vector<WorkRange> jobs;
     std::size_t total = 0;
     for (std::size_t i = levels.size(); i-- > 0;) {
         Output& dst = levels[i];
@@ -181,7 +180,7 @@ void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter
         const auto area = src.pixels.size() / size;
         const auto batch = std::clamp<std::size_t>(512 / area, 1, 128);
         const auto count = (size - 1) / batch + 1;
-        jobs.push_back({dst, total, total + count, batch});
+        jobs.push_back({i, total, total + count, batch});
         total += count;
     }
     std::atomic<std::size_t> next{0};
@@ -194,13 +193,14 @@ void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter
             // Each worker sees strictly increasing indices.
             while (id >= range->end)
                 ++range;
-            Output& dst = range->dst;
+            Output& dst = levels[range->level];
             const auto first = (id - range->begin) * range->batch;
             const auto end = std::min(first + range->batch, dst.pixels.size());
             for (auto i = first; i < end; ++i) {
                 const Interval xs(unsigned(i % dst.width), src.width, dst.width);
                 const Interval ys(unsigned(i / dst.width), src.height, dst.height);
-                dst.pixels[i] = filter(Footprint{src, xs, ys});
+                const auto region = Footprint{src, xs, ys};
+                dst.pixels[i] = filter(region, range->level, i);
             }
         }
     };

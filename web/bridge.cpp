@@ -1,3 +1,4 @@
+#include "assessment.hpp"
 // One WebAssembly reactor per job. All buffers live until the worker exits.
 #include "ktx2.hpp"
 #include "png.hpp"
@@ -9,7 +10,8 @@ using namespace glintbake;
 using Buffer = std::vector<unsigned char>;
 Buffer normal, roughness, output;
 Level source{};
-std::string error;
+AdaptiveChain candidates;
+std::string error, report;
 constexpr std::size_t maxPixels = 2048 * 2048;
 constexpr std::size_t maxBytes = 32 * 1024 * 1024;
 } // namespace
@@ -35,20 +37,30 @@ API(decode) int load(unsigned channel, int flip) try {
     return 0;
 }
 
-API(bake) unsigned char* run(unsigned method, float minImprovement, float minDrop) try {
-    if (source.pixels.empty() || method > 3)
+API(compare) const char* compare(float minImprovement, float minDrop) try {
+    // The base and the GGX fit are shared by all three exports.
+    candidates =
+        bakeAdaptive(source.pixels, source.width, source.height, {{1, minImprovement, minDrop}, true});
+    source = {};
+    report = cli::assessmentJson(candidates.assessment);
+    return report.c_str();
+} catch (const std::exception& e) {
+    error = e.what();
+    return nullptr;
+}
+
+API(encode) unsigned char* encode(unsigned method) try {
+    if (candidates.dual.base.pixels.empty() || method > 2)
         throw std::invalid_argument("Invalid job");
     output.clear();
     const auto append = [](std::span<const unsigned char> bytes) {
         output.insert(output.end(), bytes.begin(), bytes.end());
     };
-    const auto w = source.width, h = source.height;
-    if (method == 3) {
-        const auto chain = bakeDual(source.pixels, w, h, {1, minImprovement, minDrop});
-        cli::emit_ktx2(append, chain);
+    if (method == 2) {
+        cli::emit_ktx2(append, candidates.dual);
     } else {
-        const auto levels = bake(source.pixels, w, h, {Method(method), 1});
-        cli::emit_ktx2(append, levels);
+        const auto& mips = method == 1 ? candidates.refinedMips : candidates.fitMips;
+        cli::emit_ktx2(append, cli::SingleView{candidates.dual.base, mips});
     }
     return output.data();
 } catch (const std::exception& e) {

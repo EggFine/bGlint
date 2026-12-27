@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -12,12 +13,17 @@ struct Texel {
     float roughness = 0.5f;
 };
 
+// Encode a normalized texel for linear RGBA8 (RGB normal and A roughness).
+using RGBA8 = std::array<std::uint8_t, 4>;
+[[nodiscard]] RGBA8 packSingle(Texel p);
+
 struct Level {
     std::uint32_t width, height;
     std::vector<Texel> pixels; // row-major, top left first
 };
 
-enum class Method { box, vmf, fit };
+// refine runs a bounded roughness correction on the fitted mip chain.
+enum class Method { box, vmf, fit, refine };
 
 struct Options {
     Method method = Method::fit;

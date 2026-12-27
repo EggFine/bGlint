@@ -1,6 +1,13 @@
-#include "internal.hpp"
+#include "sampling.hpp"
 
 namespace glintbake {
+RGBA8 packSingle(Texel p) {
+    const auto byte = [](float v) {
+        return static_cast<std::uint8_t>(std::lround(255.f * std::clamp(v, 0.f, 1.f)));
+    };
+    return {byte(.5f + .5f * p.x), byte(.5f + .5f * p.y), byte(.5f + .5f * p.z), byte(p.roughness)};
+}
+
 namespace detail {
 Texel filter(const Footprint& region, Method method) {
     Vec sum{};
@@ -45,7 +52,8 @@ Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h)
 
 std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
                         Options options) {
-    if (options.method != Method::box && options.method != Method::vmf && options.method != Method::fit)
+    if (options.method != Method::box && options.method != Method::vmf &&
+        options.method != Method::fit && options.method != Method::refine)
         throw std::invalid_argument("Unknown filtering method");
     std::vector<Level> levels;
     levels.reserve(std::bit_width(std::max(w, h)));
@@ -56,9 +64,14 @@ std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint
         levels.emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
     }
     detail::reduce(levels.front(), std::span(levels).subspan(1), options.threads,
-                   [method = options.method](const detail::Footprint& region) {
+                   [method = options.method == Method::refine ? Method::fit : options.method](
+                       const detail::Footprint& region, std::size_t, std::size_t) {
                        return detail::filter(region, method);
                    });
+    if (options.method == Method::refine) {
+        auto tail = std::span(levels).subspan(1);
+        detail::refine(detail::Packed(levels.front(), tail), tail, options.threads);
+    }
     return levels;
 }
 

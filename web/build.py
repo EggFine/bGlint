@@ -1,6 +1,7 @@
 """Build an offline HTML application with a pinned native GlintBake CLI and WASI SDK."""
 import argparse
 import base64
+import csv
 import json
 import html as markup
 import math
@@ -57,7 +58,8 @@ def b64(data):
 
 
 def compile_wasm(sdk, png_root, version, out):
-    sources = ["src/bake.cpp", "src/dual.cpp", "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
+    sources = ["src/bake.cpp", "src/dual.cpp", "src/adaptive.cpp", "src/refine.cpp",
+               "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
                     "-mexec-model=reactor", "-DGLINTBAKE_SERIAL", "-DGLINTBAKE_MEMORY_ONLY",
                     "-DLODEPNG_NO_COMPILE_ENCODER", "-DLODEPNG_NO_COMPILE_DISK",
@@ -65,6 +67,27 @@ def compile_wasm(sdk, png_root, version, out):
                     *sources, png_root / "lodepng.cpp",
                     "-Wl,--strip-all,-z,stack-size=1048576,--max-memory=805306368",
                     "-lunwind", "-o", out], cwd=ROOT, check=True)
+
+
+def benchmark():
+    # Flatten the two CSVs into a single offline table in the export order.
+    def rows(name):
+        with (ROOT / "docs" / (name+".csv")).open(newline="") as f:
+            return list(csv.DictReader(f))
+    methods = ("fit", "refine", "dual")
+    data = {}
+    for r in rows("choices"):
+        record = data.setdefault(r["material"], {"name": r["material"],
+                                 "validation": r["suite"] == "validation",
+                                 "bytes": [None]*3, "tracks": {}})
+        if r["method"] in methods:
+            record["bytes"][methods.index(r["method"])] = int(r["bytes"])
+        else:
+            record[r["method"]] = r["selected"]
+    for r in rows("cameras"):
+        scores = data[r["material"]]["tracks"].setdefault(r["track"], [None]*3)
+        scores[methods.index(r["method"])] = [float(r["log_rmse"]), float(r["delta_log_rmse"])]
+    return list(data.values())
 
 
 def build(args, tmp):
@@ -79,15 +102,20 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "dual"):
+    for mode in ("fit", "refine", "dual"):
         path = tmp / (mode + ".ktx2")
         subprocess.run([tool, normal, rough, "--method", mode, "-o", path], check=True)
         baked.append(b64(path.read_bytes()))
+    selected = tmp / "auto.ktx2"
+    report = json.loads(subprocess.check_output(
+        [tool, normal, rough, "--method", "auto", "--json", "-o", selected]))["assessment"]
+    if selected.read_bytes() != (tmp / (report["selected"] + ".ktx2")).read_bytes():
+        raise ValueError("Automatic output differs from chosen preset")
     waves = [(ROOT / "examples" / (file+".png")).read_bytes() for file in ("normal", "roughness")]
-    bundle = {"png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
-              "baked": baked, "wasm": b64(binary.read_bytes())}
+    bundle = {"version": version, "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
+              "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js"):
+    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]
     notice += "\n\n" + (HERE / "NOTICES.md").read_text(encoding="utf-8")

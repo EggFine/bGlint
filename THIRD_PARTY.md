@@ -36,3 +36,5 @@ The [camera comparison](docs/motion.md) uses CC0 normal and roughness maps from 
 The optional [WebAssembly build](web/build.py) uses the same LodePNG revision, WASI SDK 35 and its [runtime components](web/NOTICES.md). The generated HTML includes the dependency notices. Browser tests use the optional Python Playwright package and a local Chromium installation.
 
 The standalone benchmark uses the same initial set of Poly Haven CC0 assets and [six additional pairs](bench/holdout.txt). These images are downloaded only on request. The examples bundled with Studio are generated procedurally.
+
+The [0.4 validation set](bench/validation.txt) adds twelve Poly Haven CC0 pairs. The optional interactive results view bundles only numerical measurements and material names. The generated sample maps and scaling fixture come from this project's procedural examples.

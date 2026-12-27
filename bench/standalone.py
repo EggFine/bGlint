@@ -19,7 +19,7 @@ METHODS = ("box", "fit", "dual")
 
 def assets(path, suite, download):
     names = []
-    manifest = Path(__file__).with_name("holdout.txt" if suite=="holdout" else "polyhaven.txt")
+    manifest = Path(__file__).with_name("polyhaven.txt" if suite == "initial" else suite + ".txt")
     for line in manifest.read_text().splitlines():
         filename, digest, url = line.split()
         if download and not (path / filename).exists():

@@ -11,6 +11,8 @@ self.onmessage = async ({ data }) => {
             },
             environ_get: () => 0,
             fd_close: () => 8,
+            fd_prestat_get: () => 8,
+            fd_prestat_dir_name: () => 8,
             fd_seek: () => 8,
             fd_write: () => 8,
             poll_oneoff: () => 52,
@@ -21,9 +23,12 @@ self.onmessage = async ({ data }) => {
         const { instance } = await WebAssembly.instantiate(data.wasm, { wasi_snapshot_preview1: wasi });
         api = instance.exports;
         api._initialize();
+        const readString = (p) => {
+            const bytes = new Uint8Array(api.memory.buffer, p);
+            return new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
+        };
         const fail = () => {
-            const message = new Uint8Array(api.memory.buffer, api.message());
-            throw new Error(new TextDecoder().decode(message.subarray(0, message.indexOf(0))));
+            throw new Error(readString(api.message()));
         };
         for (const [slot, bytes] of data.files.entries()) {
             const address = api.input(slot, bytes.length);
@@ -31,14 +36,18 @@ self.onmessage = async ({ data }) => {
             new Uint8Array(api.memory.buffer, address, bytes.length).set(bytes);
         }
         if (!api.decode(data.channel, data.flip)) fail();
+        self.postMessage({ stage: "fit" });
+        const report = api.compare(data.threshold, data.drop);
+        if (!report) fail();
+        const assessment = JSON.parse(readString(report));
+        self.postMessage({ stage: "encode" });
         const results = [];
-        for (const method of [2, 3]) {
-            self.postMessage({ stage: method });
-            const p = api.bake(method, data.threshold, data.drop);
+        for (let method = 0; method < 3; method++) {
+            const p = api.encode(method);
             if (!p) fail();
             results.push(api.memory.buffer.slice(p, p + api.size()));
         }
-        self.postMessage({ results }, results);
+        self.postMessage({ results, assessment }, results);
     } catch (e) {
         const error =
             e.name === "CompileError" || e.name === "LinkError"

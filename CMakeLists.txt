@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(GlintBake VERSION 0.3.0 LANGUAGES CXX)
+project(GlintBake VERSION 0.4.0 LANGUAGES CXX)
 
 option(GLINTBAKE_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(GLINTBAKE_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -7,7 +7,7 @@ option(GLINTBAKE_TESTS "Build tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(GNUInstallDirs)
 find_package(Threads REQUIRED)
-add_library(glintbake_core src/bake.cpp src/dual.cpp)
+add_library(glintbake_core src/bake.cpp src/dual.cpp src/adaptive.cpp src/refine.cpp)
 add_library(GlintBake::core ALIAS glintbake_core)
 target_include_directories(glintbake_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -43,6 +43,10 @@ if(GLINTBAKE_TESTS)
     add_executable(glintbake_dual_tests tests/dual.cpp)
     target_link_libraries(glintbake_dual_tests PRIVATE GlintBake::core)
     add_test(NAME dual COMMAND glintbake_dual_tests)
+    add_executable(glintbake_adaptive_tests tests/adaptive.cpp)
+    target_include_directories(glintbake_adaptive_tests PRIVATE src)
+    target_link_libraries(glintbake_adaptive_tests PRIVATE GlintBake::core)
+    add_test(NAME adaptive COMMAND glintbake_adaptive_tests)
     find_program(GLINTBAKE_GLSLANG NAMES glslangValidator glslang)
     if(GLINTBAKE_GLSLANG)
         add_test(NAME glsl COMMAND ${GLINTBAKE_GLSLANG} -V -I${CMAKE_CURRENT_SOURCE_DIR}/shaders

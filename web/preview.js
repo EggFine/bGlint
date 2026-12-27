@@ -29,9 +29,70 @@ function parseKTX(data, count) {
     return levels;
 }
 
-function direction(angle) {
-    const rad = (angle * Math.PI) / 180;
-    return { x: Math.sin(rad), z: Math.cos(rad), hx: Math.sin(rad / 2), hz: Math.cos(rad / 2) };
+// Bilinear sampling at texel centers with repeat addressing. Scratch memory
+// is constant even for a 2048² preview with a fractional LOD.
+function bilinear(level, u, v, weight, out) {
+    const { w, h, pixels, count } = level;
+    const a = u * w - 0.5,
+        b = v * h - 0.5,
+        x = Math.floor(a),
+        y = Math.floor(b),
+        fx = a - x,
+        fy = b - y;
+    const x0 = (x + w) % w,
+        x1 = (x + 1) % w,
+        y0 = (y + h) % h,
+        y1 = (y + 1) % h;
+    for (let layer = 0; layer < count; layer++) {
+        const off = 4 * layer * w * h,
+            i = off + 4 * (y0 * w + x0),
+            j = off + 4 * (y0 * w + x1);
+        const k = off + 4 * (y1 * w + x0),
+            m = off + 4 * (y1 * w + x1);
+        for (let c = 0; c < 4; c++)
+            out[4 * layer + c] +=
+                weight *
+                ((1 - fy) * ((1 - fx) * pixels[i + c] + fx * pixels[j + c]) +
+                    fy * ((1 - fx) * pixels[k + c] + fx * pixels[m + c]));
+    }
+}
+function grid(chain, lod) {
+    const lo = Math.floor(lod),
+        f = lod - lo,
+        a = chain[lo];
+    if (!f) return a;
+    const b = chain[lo + 1];
+    const size = (k) => Math.max(1, Math.round(a[k] ** (1 - f) * b[k] ** f));
+    return { w: size("w"), h: size("h") };
+}
+function sampler(chain, lod, dim) {
+    const lo = Math.floor(lod),
+        f = lod - lo,
+        a = chain[lo];
+    if (!f) return (k, d) => shade(a, k, d);
+    const b = chain[lo + 1],
+        scratch = { w: 1, h: 1, count: a.count, pixels: new Float64Array(4 * a.count) };
+    return (k, d) => {
+        const u = ((k % dim.w) + 0.5) / dim.w,
+            v = (Math.floor(k / dim.w) + 0.5) / dim.h;
+        scratch.pixels.fill(0);
+        bilinear(a, u, v, 1 - f, scratch.pixels);
+        bilinear(b, u, v, f, scratch.pixels);
+        return shade(scratch, 0, d);
+    };
+}
+function direction(angle, view = 0) {
+    const rad = (angle * Math.PI) / 180,
+        phi = (view * Math.PI) / 180,
+        half = (rad + phi) / 2;
+    return {
+        x: Math.sin(rad),
+        z: Math.cos(rad),
+        hx: Math.sin(half),
+        hz: Math.cos(half),
+        vx: Math.sin(phi),
+        vz: Math.cos(phi),
+    };
 }
 function response(p, i, dual, d) {
     let x = p[i] / 127.5 - 1;
@@ -41,12 +102,13 @@ function response(p, i, dual, d) {
     x *= inv;
     z *= inv;
     const l = x * d.x + z * d.z,
+        nv = x * d.vx + z * d.vz,
         h = Math.min(1, x * d.hx + z * d.hz);
-    if (z <= 0 || l <= 0 || h <= 0) return 0;
+    if (nv <= 0 || l <= 0 || h <= 0) return 0;
     const r = Math.max(0.075, p[i + (dual ? 2 : 3)] / 255);
     const a2 = r * r * r * r;
     const denom = 1 + (a2 - 1) * h * h;
-    const g = l * Math.sqrt(z * z * (1 - a2) + a2) + z * Math.sqrt(l * l * (1 - a2) + a2);
+    const g = l * Math.sqrt(nv * nv * (1 - a2) + a2) + nv * Math.sqrt(l * l * (1 - a2) + a2);
     return (0.5 * l * a2) / (Math.PI * denom * denom * g);
 }
 function shade(level, k, d) {
@@ -118,11 +180,11 @@ function areaMeans(src, level, d) {
 }
 
 const Preview = (() => {
-    let source, single, pair, charts, frame, dim;
+    let source, chains, charts, frame, dim, readers, lastLod, lastView;
     let pos = [0.5, 0.5],
         errorView = false,
         lastAngle;
-    const area = [el("p0"), el("p1"), el("p2")];
+    const area = [el("p0"), el("p1"), el("p2"), el("p3")];
     const plot = el("plot");
     function selection() {
         const w = dim.w,
@@ -133,14 +195,13 @@ const Preview = (() => {
         const [x, y] = selection(),
             k = y * dim.w + x;
         const { cells, approximate } = footprint(source, dim, x, y);
-        charts = [[], [], []];
+        charts = [[], [], [], []];
         for (let angle = -55; angle <= 55; angle++) {
-            const d = direction(angle);
+            const d = direction(angle, +el("view").value);
             let sum = 0;
             for (const [i, mass] of cells) sum += mass * shade(source, i, d);
             charts[0].push(Math.log1p(sum));
-            charts[1].push(Math.log1p(shade(dim, k, d)));
-            charts[2].push(Math.log1p(shade(pair[+el("lod").value], k, d)));
+            readers.forEach((read, i) => charts[i + 1].push(Math.log1p(read(k, d))));
         }
         for (const marker of document.querySelectorAll(".view i")) {
             marker.style.left = (100 * (x + 0.5)) / dim.w + "%";
@@ -174,11 +235,11 @@ const Preview = (() => {
         }
         ctx.textAlign = "center";
         for (const a of [-50, -25, 0, 25, 50]) ctx.fillText(a + "°", X(a + 55), H - 5);
-        const colors = ["#ffffff", "#ffab79", "#d0fa71"];
+        const colors = ["#ffffff", "#ffab79", "#82d6ed", "#d0fa71"];
         const cursor = +el("angle").value + 55;
         ctx.fillStyle = "#ffffff48";
         ctx.fillRect(X(cursor), 7, 1, H - 33);
-        for (const j of [1, 2, 0]) {
+        for (const j of [1, 2, 3, 0]) {
             ctx.setLineDash(j === 0 ? [4, 5] : []);
             ctx.strokeStyle = colors[j];
             ctx.lineWidth = j === 0 ? 1.5 : 2.25;
@@ -194,27 +255,38 @@ const Preview = (() => {
     function evaluate() {
         const lod = +el("lod").value,
             angle = +el("angle").value;
-        const d = direction(angle);
-        dim = single[lod];
+        lastView = +el("view").value;
+        const d = direction(angle, lastView);
+        dim = grid(chains[0], lod);
+        readers = chains.map((c) => sampler(c, lod, dim));
         lastAngle = angle;
+        lastLod = lod;
         const n = dim.w * dim.h;
-        frame = [areaMeans(source, dim, d), new Float32Array(n), new Float32Array(n)];
-        const loss = [0, 0],
-            dual = pair[lod],
-            p = dual.pixels;
-        let count = 0;
-        for (let i = 0; i < n; i++) {
-            const ref = Math.log1p(frame[0][i]);
-            frame[1][i] = shade(dim, i, d);
-            frame[2][i] = shade(dual, i, d);
-            loss[0] += (Math.log1p(frame[1][i]) - ref) ** 2;
-            loss[1] += (Math.log1p(frame[2][i]) - ref) ** 2;
-            const a = i * 4,
-                b = a + n * 4;
-            if (p[a] !== p[b] || p[a + 1] !== p[b + 1] || p[a + 2] !== p[b + 2]) count++;
+        frame = [areaMeans(source, dim, d)];
+        for (let j = 0; j < 3; j++) {
+            const values = new Float32Array(n),
+                read = readers[j];
+            let loss = 0;
+            for (let i = 0; i < n; i++) {
+                const v = read(i, d);
+                values[i] = v;
+                loss += (Math.log1p(v) - Math.log1p(frame[0][i])) ** 2;
+            }
+            frame.push(values);
+            el("score" + j).textContent = Math.sqrt(loss / n).toFixed(4);
         }
-        loss.forEach((v, j) => (el("score" + j).textContent = Math.sqrt(v / n).toFixed(4)));
-        el("split").textContent = "双峰占比 " + ((count * 100) / n).toFixed(1) + "%";
+        if (Number.isInteger(lod)) {
+            let count = 0;
+            const p = chains[2][lod].pixels;
+            for (let i = 0; i < n; i++) {
+                const a = i * 4,
+                    b = a + n * 4;
+                if (p[a] !== p[b] || p[a + 1] !== p[b + 1] || p[a + 2] !== p[b + 2]) count++;
+            }
+            el("split").textContent = "双峰占比 " + ((count * 100) / n).toFixed(1) + "%";
+        } else {
+            el("split").textContent = "三线性过滤 · LOD " + Math.floor(lod) + " → " + Math.ceil(lod);
+        }
         el("refTag").textContent = dim.w + " × " + dim.h;
     }
     function paint() {
@@ -256,13 +328,14 @@ const Preview = (() => {
     }
     function refresh() {
         if (!source) return;
-        const relabel = single[+el("lod").value] !== dim;
+        const relabel = lastLod !== +el("lod").value || lastView !== +el("view").value;
         if (relabel || lastAngle !== +el("angle").value) evaluate();
         paint();
         if (relabel) curves();
         else draw();
         el("lv").textContent = "LOD " + el("lod").value;
         el("deg").textContent = el("angle").value + "°";
+        el("viewDeg").textContent = el("view").value + "°";
         el("ev").textContent = el("gain").value + " EV";
     }
     let pending = 0;
@@ -270,7 +343,7 @@ const Preview = (() => {
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(refresh);
     }
-    for (const id of ["lod", "angle", "gain"]) el(id).addEventListener("input", schedule);
+    for (const id of ["lod", "angle", "view", "gain"]) el(id).addEventListener("input", schedule);
     for (const id of ["light", "error"])
         el(id).onclick = () => {
             errorView = id === "error";
@@ -296,10 +369,10 @@ const Preview = (() => {
         schedule();
     };
     window.addEventListener("resize", draw);
-    return (a, b) => {
-        single = a;
-        pair = b;
-        source = single[0];
+    return (a, b, c) => {
+        chains = [a, b, c];
+        source = a[0];
+        lastLod = -1;
         const ratio = source.w / source.h;
         for (const c of area) {
             c.parentElement.style.aspectRatio = String(ratio);
@@ -307,10 +380,11 @@ const Preview = (() => {
             c.parentElement.style.margin = "auto";
             c.style.objectFit = "fill";
         }
-        el("lod").max = single.length - 1;
-        el("lod").value = Math.min(2, single.length - 1);
+        el("lod").max = a.length - 1;
+        el("lod").value = Math.min(2, a.length - 1);
         el("angle").value = 0;
         el("gain").value = 0;
+        el("view").value = 0;
         pos = [0.5, 0.5];
         refresh();
     };

@@ -1,5 +1,6 @@
 """Optional offline browser test. Requires Playwright and a Chromium executable."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -30,16 +31,16 @@ def test(page, html, native, folder, screenshots, url=None):
         wait()
         assert "已完成" in status.text_content(), status.text_content()
 
-    def save(index, name):
+    def save(element, name):
         with page.expect_download(timeout=6000) as received:
-            loc("#save"+str(index)).click()
+            loc("#"+element).click()
         path = folder / name
         received.value.save_as(path)
-        if validator := shutil.which("ktx"):
+        if path.suffix == ".ktx2" and (validator := shutil.which("ktx")):
             subprocess.run([validator, "validate", "--warnings-as-errors", path], check=True)
         return path
 
-    assert float(loc("#score1").text_content()) < float(loc("#score0").text_content()) * .1
+    assert float(loc("#score2").text_content()) < float(loc("#score0").text_content()) * .1
     # At high LOD a regular sampling grid would hit only even columns
     # of the alternating groove preset and erase one of the two peaks.
     for width, height in [(256, 256), (8192, 1), (1, 8192)]:
@@ -49,11 +50,43 @@ def test(page, html, native, folder, screenshots, url=None):
                     cells.reduce((s, [k,a]) => s+(k%2 === 0 ? a : 0), 0)]
         }""", [width, height])
         assert count <= 4096 and abs(1-mass) < 1e-10 and abs(even-.5) < .02
-    for w in (390, 1420):
+    assert loc("#choice").text_content() == "原单峰"
+    assert loc("#stats tr").count() == 3
+    # A half-texel seam is an equal blend of the first and last codes.
+    value = page.evaluate("""() => {
+        const layer = {w:2,h:1,count:1,pixels:[255,0,0,40, 0,255,0,120]};
+        const pixel=[0,0,0,0];
+        bilinear(layer,0,.5,1,pixel);
+        return pixel;
+    }""")
+    assert value == [127.5, 127.5, 0, 80]
+    for w in (320, 390, 960, 1420):
         page.set_viewport_size({"width": w, "height": 1030})
         assert page.evaluate("document.documentElement.scrollWidth") <= w
         if screenshots:
             page.screenshot(path=screenshots / f"studio-{w}.png", full_page=True)
+    loc("#results").click()
+    assert loc("#improvement").text_content() == "+5.38%"
+    assert loc("#wins").text_content() == "84 / 20 / 8"
+    assert loc("#records tr").count() == 112
+    assert loc("#records tr .orange").count() == 8
+    assert "rusty_metal_02" in loc("#records tr").first.text_content()
+    if screenshots:
+        loc("#evidence").screenshot(path=screenshots / "results.png")
+    loc("#group").check()
+    assert loc("#records tr").count() == 28
+    loc("#scope").select_option("new")
+    assert loc("#improvement").text_content() == "+4.69%"
+    assert loc("#wins").text_content() == "34 / 12 / 2"
+    assert loc("#records tr").count() == 12
+    loc("#mode").select_option("dual")
+    assert loc("#wins").text_content() == "19 / 0 / 29"
+    loc("#scope").select_option("all")
+    loc("#track").select_option("sweep")
+    loc("#mode").select_option("refine")
+    loc("#metric").select_option("1")
+    assert loc("#improvement").text_content() == "+5.60%"
+    loc("#evidence .close").click()
     loc("#info").click()
     assert loc("#help").is_visible()
     loc("#help .close").click()
@@ -64,22 +97,36 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#p2").click(position={"x": 12, "y": 20})
     assert before != loc("#where").text_content()
     loc("#lod").press("ArrowRight")
-    page.wait_for_function('document.querySelector("#lv").textContent==="LOD 3"')
+    page.wait_for_function('document.querySelector("#lv").textContent==="LOD 2.1"')
     loc("#angle").press("ArrowRight")
     page.wait_for_function('document.querySelector("#deg").textContent==="1°"')
+    loc("#view").press("ArrowRight")
+    page.wait_for_function('document.querySelector("#viewDeg").textContent==="1°"')
+    assert "三线性" in loc("#split").text_content()
+    assert all(float(loc("#score"+str(i)).text_content()) >= 0 for i in range(3))
     loc("#bake").click()
     successful()
     print("Rebaked the default material")
     loc('[data-demo="1"]').click()
     successful()
     assert loc("#title").text_content() == "混合光泽"
+    assert loc("#choice").text_content() == "双峰拟合"
+    loc("#one").click()
+    assert loc("#choice").text_content() == "原单峰"
+    assert loc("#recommended").get_attribute("href") == loc("#save0").get_attribute("href")
+    report = json.loads(save("json", "mix.json").read_bytes())
+    assert report["max_layers"] == 1 and report["selected"] == "fit"
+    loc("#both").click()
+    assert loc("#recommended").get_attribute("href") == loc("#save2").get_attribute("href")
     loc('[data-demo="2"]').click()
     successful()
-    print("Checked all three presets")
+    assert loc("#choice").text_content() == "校正单峰"
+    print("Checked all three presets, automatic selection and budget changes")
     # Cancel in the same event loop turn so this works even for a tiny material.
     page.evaluate("()=>{const b=document.querySelector('#bake');b.click();b.click()}")
     assert "已取消" in status.text_content()
-    assert loc("#save1").get_attribute("href") is None
+    assert all(loc("#"+name).get_attribute("href") is None
+               for name in ("save0", "save1", "save2", "recommended", "json"))
     loc('[data-demo="0"]').click()
     n, r = ROOT / "examples/normal.png", ROOT / "examples/roughness.png"
     loc("#file0").set_input_files(n)
@@ -89,12 +136,20 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#file1").set_input_files(r)
     loc("#bake").click()
     successful()
-    for i, mode in enumerate(("fit", "dual")):
-        web = save(i, mode + "-browser.ktx2")
+    for i, mode in enumerate(("fit", "refine", "dual", "auto")):
+        web = save("recommended" if mode == "auto" else "save"+str(i), mode+"-browser.ktx2")
         expected = folder / (mode + "-native.ktx2")
         subprocess.run([native.resolve(), n, r, "-o", expected, "--method", mode], check=True)
         assert web.read_bytes() == expected.read_bytes(), f"{mode} output differs"
-    print("Recovered from a mismatched pair and matched native bytes in both downloads")
+    report = json.loads(save("json", "sample.json").read_bytes())
+    result = json.loads(subprocess.check_output([native.resolve(), n, r, "-o", folder/"check.ktx2",
+                                                "--method", "auto", "--json"]))
+    assert result["assessment"]["selected"] == report["selected"]
+    for candidate in ("fit", "refine", "dual"):
+        for metric in ("highlight", "motion"):
+            assert abs(result["assessment"][candidate][metric] -
+                       report["assessment"][candidate][metric]) < 1e-7
+    print("Recovered from mismatched inputs and verified all four exports and the JSON report")
     loc("#advanced summary").click()
     loc("#minGain").fill("1")
     loc("#flip").check()

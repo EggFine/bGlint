@@ -90,6 +90,24 @@ with tempfile.TemporaryDirectory() as folder:
             assert data[i+3]+data[i+half+3] == 255
     assert layers[0][2] == 50 and layers[0][:3] == layers[0][256:259]
     assert layers[-1][0] != layers[-1][4] and result["mips"][-1]["split"] == 1
+    refined = root / "refine.ktx2"
+    run(n, r, "--method", "refine", "-o", refined)
+    fit = root / "single.ktx2"
+    run(n, r, "--method", "fit", "-o", fit)
+    for a, b in zip(read_levels(fit, 16, 8), read_levels(refined, 16, 8)):
+        for c in range(3):
+            assert a[c::4] == b[c::4]
+    for limit in (1, 2):
+        dest = root / f"auto{limit}.ktx2"
+        stats = json.loads(run(n, r, "--method", "auto", "--json", "--max-layers",
+                               str(limit), "--threads", "2", "-o", dest))
+        decision = stats["assessment"]
+        assert stats["max_layers"] == limit and ("min_error_drop" in stats) == (limit == 2)
+        assert decision["directions"] == 12 and ("dual" in decision) == (limit == 2)
+        assert stats["layers"] <= limit and decision["single"] in ("fit", "refine")
+        chosen = {"fit": fit, "refine": refined, "dual": dual}[decision["selected"]]
+        assert dest.read_bytes() == chosen.read_bytes()
+        read_levels(dest, 16, 8, stats["layers"])
     merged = root / "merged.ktx2"
     info = json.loads(run(n, r, "--method", "dual", "--min-improvement", "1",
                           "--json", "-o", merged))
@@ -103,6 +121,10 @@ with tempfile.TemporaryDirectory() as folder:
     assert all(m["split"] == 0 for m in info["mips"])
     bad = root / "bad.ktx2"
     for opt in (("--threads", "-1"), ("--threads", "2x"), ("--method", "foo"),
+                ("--method", "auto", "--max-layers", "0"),
+                ("--method", "auto", "--max-layers", "3"), ("--max-layers", "1"),
+                ("--method", "auto", "--max-layers", "1", "--min-error-drop", "0.1"),
+                ("--method", "refine", "--min-improvement", "0.01"),
                 ("--channel", "z"), ("--unknown", "1"), ("--min-improvement", "0"),
                 ("--method", "dual", "--min-improvement", "nan"),
                 ("--method", "dual", "--min-improvement", "-1"),

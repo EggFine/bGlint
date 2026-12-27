@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #ifndef GLINTBAKE_MEMORY_ONLY
 #include <fstream>
 #endif
@@ -93,10 +92,6 @@ Bytes header(std::span<const Size> levels, unsigned layers) {
     return out;
 }
 
-unsigned char byte(float v) {
-    return static_cast<unsigned char>(std::lround(std::clamp(v, 0.f, 1.f) * 255.f));
-}
-
 template <class Get>
 void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get pixel) {
     const auto prefix = header(levels, layers);
@@ -140,13 +135,18 @@ template <class Levels> void toFile(const std::filesystem::path& path, const Lev
 } // namespace
 
 void emit_ktx2(const Sink& sink, std::span<const Level> levels) {
-    std::vector<Size> sizes;
-    for (const auto& l : levels)
+    if (levels.empty())
+        throw std::invalid_argument("Missing base level");
+    emit_ktx2(sink, SingleView{levels.front(), levels.subspan(1)});
+}
+
+void emit_ktx2(const Sink& sink, SingleView levels) {
+    std::vector<Size> sizes{{levels.base.width, levels.base.height}};
+    for (const auto& l : levels.mips)
         sizes.push_back({l.width, l.height});
     write(sink, sizes, 1, [&](std::size_t lod, std::size_t i, unsigned) {
-        const auto p = levels[lod].pixels[i];
-        return std::array{byte(p.x * .5f + .5f), byte(p.y * .5f + .5f), byte(p.z * .5f + .5f),
-                          byte(p.roughness)};
+        const auto& level = lod ? levels.mips[lod - 1] : levels.base;
+        return packSingle(level.pixels[i]);
     });
 }
 
@@ -163,6 +163,9 @@ void emit_ktx2(const Sink& sink, const DualChain& chain) {
 }
 #ifndef GLINTBAKE_MEMORY_ONLY
 void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
+    toFile(path, levels);
+}
+void write_ktx2(const std::filesystem::path& path, SingleView levels) {
     toFile(path, levels);
 }
 void write_ktx2(const std::filesystem::path& path, const DualChain& chain) {

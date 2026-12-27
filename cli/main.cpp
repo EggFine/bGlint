@@ -1,3 +1,4 @@
+#include "assessment.hpp"
 #include "ktx2.hpp"
 #include "png.hpp"
 #include <lodepng.h>
@@ -19,9 +20,13 @@ using namespace glintbake;
 constexpr auto usage = R"(GlintBake v)" GLINTBAKE_VERSION R"(  |  GGX material mipmaps
 Usage: glintbake normal.png roughness.png --output material.ktx2 [options]
 
-  --method fit|vmf|box|dual Fit GGX (default), variance, box, or two GGX lobes
-  --min-improvement X       Dual only, minimum relative RMS gain [0,1] (default 0.1)
-  --min-error-drop X        Dual only, minimum absolute log RMS gain (default 0.005)
+  --method fit|refine|dual|auto|vmf|box
+                            fit (default), trilinear roughness correction, two GGX
+                            lobes, automatic selection, variance or area average
+  --max-layers 1|2          For auto, restrict to single-layer candidates or also
+                            test dual (default 2). Read assessment.selected in JSON.
+  --min-improvement X       For dual/auto, minimum relative RMS gain [0,1] (default 0.1)
+  --min-error-drop X        For dual/auto, minimum absolute log RMS gain (default 0.005)
   --json                    Write machine-readable statistics to stdout
   --channel r|g|b|a         Roughness source channel (default r, glTF uses g)
   --flip-y                  Invert the input tangent-space normal Y component
@@ -32,12 +37,13 @@ Usage: glintbake normal.png roughness.png --output material.ktx2 [options]
 Inputs must be aligned, equal-size 8- or 16-bit PNGs. RGB is the tangent normal in [0,1].
 Output is a new linear RGBA8 KTX2 file. RGB = normal, A = perceptual roughness.
 Dual creates a 2-layer KTX2 array. Each layer stores XY, roughness and weight.
+Refine and auto assume repeat addressing. Auto outputs the selected layout.
 )";
 
 struct Args {
     std::string normal, roughness, output;
     Options options;
-    unsigned channel = 0;
+    unsigned channel = 0, maxLayers = 0;
     bool flip = false, json = false, thresholdSet = false;
     std::string_view method = "fit";
     DualOptions dual;
@@ -66,14 +72,20 @@ Args parse(int argc, char** argv) {
             a.output = v;
         else if (key == "--method") {
             a.method = v;
-            if (v == "fit" || v == "dual")
+            if (v == "fit" || v == "dual" || v == "auto")
                 a.options.method = Method::fit;
+            else if (v == "refine")
+                a.options.method = Method::refine;
             else if (v == "vmf")
                 a.options.method = Method::vmf;
             else if (v == "box")
                 a.options.method = Method::box;
             else
-                throw std::invalid_argument("Expected --method fit, vmf, box or dual");
+                throw std::invalid_argument("Expected --method fit, refine, dual, auto, vmf or box");
+        } else if (key == "--max-layers") {
+            if (v != "1" && v != "2")
+                throw std::invalid_argument("Expected --max-layers 1 or 2");
+            a.maxLayers = unsigned(v[0] - '0');
         } else if (key == "--min-improvement" || key == "--min-error-drop") {
             a.thresholdSet = true;
             const auto end = v.data() + v.size();
@@ -96,8 +108,10 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
-    if (a.thresholdSet && a.method != "dual")
-        throw std::invalid_argument("Split thresholds require --method dual");
+    if (a.maxLayers && a.method != "auto")
+        throw std::invalid_argument("--max-layers requires --method auto");
+    if (a.thresholdSet && a.method != "dual" && (a.method != "auto" || a.maxLayers == 1))
+        throw std::invalid_argument("Split thresholds require dual or auto with two layers");
     if (a.output.empty())
         throw std::invalid_argument("Use --output FILE.ktx2");
     if (std::filesystem::exists(a.output))
@@ -114,21 +128,26 @@ std::vector<unsigned char> read(const std::string& path) {
 }
 
 void report(const Args& a, const Level& src, std::size_t levels, double ms,
-            const DualChain* dual = nullptr) {
+            const DualChain* dual = nullptr, const Assessment* assessment = nullptr) {
     const auto layers = dual ? 2 : 1;
     if (!a.json) {
-        std::cout << a.output << "  " << src.width << 'x' << src.height << "  " << levels
-                  << " levels  RGBA8_UNORM" << (dual ? " x 2 (XY, roughness, weight)" : "") << "  bake "
-                  << ms << " ms\n";
+        std::cout << a.output << "  " << src.width << 'x' << src.height << "  " << levels << " levels  "
+                  << (assessment ? cli::name(assessment->selected) : a.method) << "  RGBA8_UNORM"
+                  << (dual ? " x 2 (XY, roughness, weight)" : "") << "  bake " << ms << " ms\n";
         return;
     }
     std::cout << std::setprecision(9) << "{\"schema\":1,\"method\":\"" << a.method
               << "\",\"width\":" << src.width << ",\"height\":" << src.height
               << ",\"levels\":" << levels << ",\"layers\":" << layers
               << ",\"bytes\":" << std::filesystem::file_size(a.output) << ",\"bake_ms\":" << ms;
-    if (dual) {
+    if (assessment)
+        std::cout << ",\"max_layers\":" << (assessment->testedDual ? 2 : 1)
+                  << ",\"assessment\":" << cli::assessmentJson(*assessment);
+    if (dual || (assessment && assessment->testedDual))
         std::cout << ",\"min_improvement\":" << a.dual.minImprovement
-                  << ",\"min_error_drop\":" << a.dual.minErrorDrop << ",\"mips\":[";
+                  << ",\"min_error_drop\":" << a.dual.minErrorDrop;
+    if (dual) {
+        std::cout << ",\"mips\":[";
         unsigned index = 0;
         for (const auto& l : dual->mips) {
             std::size_t split = 0;
@@ -167,7 +186,20 @@ int main(int argc, char** argv) try {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
     };
-    if (args.method == "dual") {
+    if (args.method == "auto") {
+        const auto chain =
+            bakeAdaptive(src.pixels, src.width, src.height, {args.dual, args.maxLayers != 1});
+        const double ms = elapsed();
+        const auto choice = chain.assessment.selected;
+        if (choice == Choice::dual)
+            cli::write_ktx2(args.output, chain.dual);
+        else {
+            const auto& mips = choice == Choice::refine ? chain.refinedMips : chain.fitMips;
+            cli::write_ktx2(args.output, cli::SingleView{chain.dual.base, mips});
+        }
+        report(args, src, chain.fitMips.size() + 1, ms, choice == Choice::dual ? &chain.dual : nullptr,
+               &chain.assessment);
+    } else if (args.method == "dual") {
         const auto chain = glintbake::bakeDual(src.pixels, src.width, src.height, args.dual);
         const double ms = elapsed();
         glintbake::cli::write_ktx2(args.output, chain);

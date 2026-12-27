@@ -1,5 +1,4 @@
-#include "internal.hpp"
-#include <glintbake/dual.hpp>
+#include "sampling.hpp"
 
 namespace glintbake {
 
@@ -128,13 +127,15 @@ double error(const DualTexel& value, Vec v, const Samples& target) {
     return std::sqrt(sum / angles.size());
 }
 
-DualTexel split(const Footprint& region, DualOptions options) {
+DualTexel split(const Footprint& region, DualOptions options, Texel* fitOutput) {
     Stats all;
     region.visit([&](Texel p, double w) { all.add(p, w); });
     const Vec n = all.direction();
     Samples target;
     const auto fitted = fit(region, n, &target);
     const auto single = texel(n, all.uniform() ? all.minR : fitted);
+    if (fitOutput)
+        *fitOutput = single;
     DualTexel merged{single, single};
     merged.storedError = merged.singleError = float(error(merged, n, target));
     if (all.uniform() || merged.singleError <= options.minErrorDrop || options.minImprovement >= 1)
@@ -215,8 +216,8 @@ void align(DualLevel& level, const DualLevel* parent) {
 }
 } // namespace
 
-DualChain bakeDual(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
-                   DualOptions options) {
+DualChain detail::dualWithFit(std::span<const Texel> input, unsigned w, unsigned h, DualOptions options,
+                              std::vector<Level>* fitOutput) {
     if (!(options.minImprovement >= 0 && options.minImprovement <= 1))
         throw std::invalid_argument("Expected minImprovement in [0,1]");
     if (!(options.minErrorDrop >= 0 && std::isfinite(options.minErrorDrop)))
@@ -226,14 +227,22 @@ DualChain bakeDual(std::span<const Texel> input, std::uint32_t w, std::uint32_t 
         w = std::max(1u, w / 2);
         h = std::max(1u, h / 2);
         chain.mips.emplace_back(w, h, std::vector<DualTexel>(std::size_t(w) * h));
+        if (fitOutput)
+            fitOutput->emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
     }
     detail::reduce(chain.base, std::span(chain.mips), options.threads,
-                   [options](const detail::Footprint& f) { return split(f, options); });
+                   [options, fitOutput](const detail::Footprint& f, std::size_t level, std::size_t i) {
+                       return split(f, options, fitOutput ? &(*fitOutput)[level].pixels[i] : nullptr);
+                   });
     const DualLevel* parent = nullptr;
     for (auto i = chain.mips.rbegin(); i != chain.mips.rend(); ++i) {
         align(*i, parent);
         parent = &*i;
     }
     return chain;
+}
+DualChain bakeDual(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
+                   DualOptions options) {
+    return detail::dualWithFit(input, w, h, options, nullptr);
 }
 } // namespace glintbake
