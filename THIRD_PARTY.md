@@ -48,3 +48,7 @@ The [0.9 additional set](bench/angles.txt) references eight more CC0 pairs from 
 ## Studio mesh
 
 [Water Bottle](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle), Microsoft, 2017, [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The unmodified [geometry buffer](examples/WaterBottle.bin) from the glTF version has SHA-256 `e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e`. No source textures are distributed. Studio reads the original UVs, positions, normals, tangents and triangle indices. The viewer uniformly scales the model.
+
+The optional HDR benchmarks use [Studio Small 08](https://polyhaven.com/a/studio_small_08)
+and [Venice Sunset](https://polyhaven.com/a/venice_sunset) from Poly Haven
+([CC0](https://polyhaven.com/license)). The panorama files are downloaded only on request.

@@ -59,3 +59,12 @@ build/bglint examples/normal.png examples/roughness.png --method directional --f
 在 Studio 的 GPU 块压缩区选择拟合方式。SDK 调用 `compressAngles`，输出用 `decodeAngleBlocks` 检查。JSON 的 `angular_method` 指定着色器，`selected` 标记峰值来源。每块先编码一次，解码后把各通道误差的一半反向补入输入，幅度最多 8 个码值。再次编码并解码，在 7 个视照方向上比较对数响应残差平方和，加 0.01 倍归一化通道误差平方和。只保留严格更优的块。这个局部评分包含边缘复制的纹素，不保证三线性过滤后的每条轨迹都变好。普通自动模式的可选二次编码仍用独立的选择流程。
 
 运行 `python3 bench/angle_blocks.py build/bglint out/materials out/blocks` 可在 3 组 1K 材质上复测，输入复用[径向实验](radial.md)的原始目录。
+
+### 角度布局的压缩验证
+
+[12 组 1024² 输出](v11/blocks.csv)覆盖两种角度布局、三种材质和两种存储格式，
+均通过 KTX2 校验。按格式累加所有块的解码后局部损失，再计算相对降幅。
+BC7 替换了 219,238 个块，损失降低 9.93%。BC5 + BC7 替换了 154,828 个块，
+损失降低 29.86%。这是编码器对七个探测方向和通道偏差的局部评分，
+无法直接推断屏幕误差、时间稳定性或 GPU 耗时。复测入口见
+[`angle_blocks.py`](../bench/angle_blocks.py)。

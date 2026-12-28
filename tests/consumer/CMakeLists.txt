@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(consumer LANGUAGES CXX)
-find_package(bGlint 0.12 CONFIG REQUIRED)
+find_package(bGlint 0.13 CONFIG REQUIRED)
 foreach(file bglint.glsl bglint.hlsli)
     if(NOT EXISTS "${bGlint_SHADER_DIR}/${file}")
         message(FATAL_ERROR "Missing installed shader ${file}")

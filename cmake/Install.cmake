@@ -5,7 +5,7 @@ install(TARGETS bglint_core EXPORT bGlintTargets)
 install(DIRECTORY include/bglint DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(DIRECTORY shaders DESTINATION ${CMAKE_INSTALL_DATADIR}/bGlint)
 if(BGLINT_CLI)
-    install(TARGETS bglint RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS bglint bglint_ibl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES THIRD_PARTY.md DESTINATION ${CMAKE_INSTALL_DATADIR}/bGlint)
 endif()
 configure_package_config_file(cmake/bGlintConfig.cmake.in
