@@ -64,3 +64,11 @@ python3 bench/guarded.py --help
 ```sh
 python3 bench/compatibility.py /path/to/1.0/bglint build/bglint new.csv --since-1
 ```
+
+### 最终构建复核
+
+使用从源码包重建的 2.0 CLI 再次烘焙 [27 种材质](replay.csv)。对照产生选择表的原始产物，
+2,592 组诊断数据和 297 层纹理有效载荷全部一致。重放时使用两线程，KTX2 按级别比较，忽略写入器版本。
+在 Chromium 禁用 WebGL、页面加载后断网的条件下，Studio 完成了 2048×2048 程序波纹烘焙。
+导出的 12 级各向异性文件为 44,739,748 字节，与同一输入的原生结果逐字节相同。
+此项检查只验证所测输入和浏览器环境，较大的材质需要预留充足的进程内存。

@@ -260,7 +260,7 @@ async function run() {
                 return;
             }
             if (data.stage) {
-                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入八组 KTX2…");
+                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入 " + assets.baked.length + " 组 KTX2…");
                 return;
             }
             stop();
@@ -268,7 +268,7 @@ async function run() {
                 complete(
                     data.results,
                     data.assessment,
-                    "八种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
+                    data.results.length + " 种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
                 );
             } catch (e) {
                 fail(e.message);

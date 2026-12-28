@@ -34,7 +34,7 @@ def test(page, html, native, folder, screenshots, url=None):
 
     def successful():
         wait()
-        assert "已完成" in status.text_content(), status.text_content()
+        assert "9 种方案已完成" in status.text_content(), status.text_content()
 
     def save(element, name):
         with page.expect_download(timeout=6000) as received:
