@@ -34,7 +34,7 @@ def read_levels(path, w, h, layers=1):
     assert struct.unpack_from("<9I", buf, 12) == (37, 1, w, h, 0, layers if layers > 1 else 0, 1, count, 0)
     dfd, dsize, kvd, ksize = struct.unpack_from("<4I", buf, 48)
     assert dfd == 80 + 24 * count and dsize == 92 and kvd == dfd + dsize
-    assert b"KTXwriter\0GlintBake " in buf[kvd:kvd+ksize]
+    assert b"KTXwriter\0bGlint " in buf[kvd:kvd+ksize]
     assert (b"dual-xy-r-weight-v1" in buf[kvd:kvd+ksize]) == (layers == 2)
     end = len(buf)
     levels = []
@@ -53,8 +53,10 @@ def read_levels(path, w, h, layers=1):
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     n, r, out = (root / name for name in ["normal.png", "rough.png", "out.ktx2"])
-    assert "RGBA8" in run("--help")
-    assert run("--version").strip()
+    version = run("--version").strip()
+    help_text = run("--help")
+    assert version and help_text.startswith(f"bGlint v{version} ")
+    assert "Usage: bglint " in help_text and "RGBA8" in help_text
     png(n, 5, 3, lambda x, y: (128, 128, 255, 255))
     png(r, 5, 3, lambda x, y: (12, 255 if x == 4 and y == 2 else 0, 0, 255))
     run(n, r, "--channel", "g", "--method", "box", "-o", out)

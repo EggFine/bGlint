@@ -1,6 +1,6 @@
 #include "sampling.hpp"
 
-namespace glintbake {
+namespace bglint {
 
 PackedPair packDual(const DualTexel& t) {
     const auto byte = [](float v) {
@@ -245,4 +245,4 @@ DualChain bakeDual(std::span<const Texel> input, std::uint32_t w, std::uint32_t 
                    DualOptions options) {
     return detail::dualWithFit(input, w, h, options, nullptr);
 }
-} // namespace glintbake
+} // namespace bglint

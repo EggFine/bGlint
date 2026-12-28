@@ -1,5 +1,5 @@
 #pragma once
-#include <glintbake/bake.hpp>
+#include <bglint/bake.hpp>
 
 #include <algorithm>
 #include <array>
@@ -10,11 +10,11 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
-#ifndef GLINTBAKE_SERIAL
+#ifndef BGLINT_SERIAL
 #include <thread>
 #endif
 
-namespace glintbake::detail {
+namespace bglint::detail {
 
 struct Vec {
     double x, y, z;
@@ -204,7 +204,7 @@ void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter
             }
         }
     };
-#ifndef GLINTBAKE_SERIAL
+#ifndef BGLINT_SERIAL
     const unsigned requested = threads ? threads : std::thread::hardware_concurrency();
     const std::size_t count = std::min<std::size_t>(std::clamp(requested, 1u, 64u), total);
     std::vector<std::jthread> pool;
@@ -218,4 +218,4 @@ void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter
 }
 
 Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h);
-} // namespace glintbake::detail
+} // namespace bglint::detail

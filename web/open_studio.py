@@ -25,12 +25,12 @@ def serve(html):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("html", nargs="?", type=Path, default=Path(__file__).with_name("GlintBake.html"))
+    parser.add_argument("html", nargs="?", type=Path, default=Path(__file__).with_name("bGlint.html"))
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     with serve(args.html) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print("GlintBake Studio", url, "  (Ctrl+C to stop)", flush=True)
+        print("bGlint Studio", url, "  (Ctrl+C to stop)", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

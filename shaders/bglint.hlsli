@@ -1,5 +1,5 @@
-#ifndef GLINTBAKE_HLSLI
-#define GLINTBAKE_HLSLI
+#ifndef BGLINT_HLSLI
+#define BGLINT_HLSLI
 
 // Linear RGBA8, trilinear repeat. Keep all baked levels and disable sRGB.
 // Supply unit tangent-space vectors pointing towards the viewer and light.

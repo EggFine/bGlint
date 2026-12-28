@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <array>
-#ifndef GLINTBAKE_MEMORY_ONLY
+#ifndef BGLINT_MEMORY_ONLY
 #include <fstream>
 #endif
 #include <stdexcept>
 #include <string>
 
-namespace glintbake::cli {
+namespace bglint::cli {
 namespace {
 using Bytes = std::vector<unsigned char>;
 void u32(Bytes& out, std::uint32_t v) {
@@ -50,7 +50,7 @@ Bytes header(std::span<const Size> levels, unsigned layers) {
     Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
     const auto count = std::uint32_t(levels.size());
     const Bytes dfd = descriptor();
-    std::string writer = std::string("KTXwriter") + '\0' + "GlintBake " GLINTBAKE_VERSION;
+    std::string writer = std::string("KTXwriter") + '\0' + "bGlint " BGLINT_VERSION;
     Bytes metadata;
     if (layers == 2)
         writer += " (dual-xy-r-weight-v1)";
@@ -110,7 +110,7 @@ void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get 
     }
 }
 
-#ifndef GLINTBAKE_MEMORY_ONLY
+#ifndef BGLINT_MEMORY_ONLY
 template <class Levels> void toFile(const std::filesystem::path& path, const Levels& levels) {
     std::ofstream file;
     file.exceptions(std::ios::failbit | std::ios::badbit);
@@ -161,7 +161,7 @@ void emit_ktx2(const Sink& sink, const DualChain& chain) {
         return packDual({p, p})[layer];
     });
 }
-#ifndef GLINTBAKE_MEMORY_ONLY
+#ifndef BGLINT_MEMORY_ONLY
 void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
     toFile(path, levels);
 }
@@ -172,4 +172,4 @@ void write_ktx2(const std::filesystem::path& path, const DualChain& chain) {
     toFile(path, chain);
 }
 #endif
-} // namespace glintbake::cli
+} // namespace bglint::cli

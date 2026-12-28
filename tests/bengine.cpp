@@ -1,5 +1,5 @@
 #include <Assets/TextureCook.hpp>
-#include <glintbake/bengine.hpp>
+#include <bglint/bengine.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -18,14 +18,14 @@ void compare(unsigned w, unsigned h) {
     be::Texture rawN, rawMR;
     rawN.width = rawMR.width = w;
     rawN.height = rawMR.height = h;
-    std::vector<glintbake::Texel> samples;
+    std::vector<bglint::Texel> samples;
     for (unsigned i = 0; i < w * h; ++i) {
         const auto x = std::uint8_t(i % 2 ? 148 : 107);
         rawN.rgba.insert(rawN.rgba.end(), {x, 128, 253, 255});
         rawMR.rgba.insert(rawMR.rgba.end(), {occlusion, 69, metal, 255});
         samples.push_back({x / 127.5f - 1, 128 / 127.5f - 1, 253 / 127.5f - 1, 69 / 255.f});
     }
-    const auto pair = glintbake::bengine::encodePair(rawN, rawMR);
+    const auto pair = bglint::bengine::encodePair(rawN, rawMR);
     const auto& normal = pair.normal;
     const auto& mr = pair.metalRough;
     const auto sourceN = rawN, sourceMR = rawMR;
@@ -34,8 +34,8 @@ void compare(unsigned w, unsigned h) {
     if (normal.levels[0] != rawN.levels[0] || mr.levels[0] != rawMR.levels[0] ||
         nPsnr != pair.normalPsnr || mPsnr != pair.metalRoughPsnr)
         throw std::runtime_error("Base blocks or PSNR changed");
-    const auto chain = glintbake::bake(samples, w, h);
-    using namespace glintbake::bengine;
+    const auto chain = bglint::bake(samples, w, h);
+    using namespace bglint::bengine;
     const auto chosen = encodePair(sourceN, sourceMR, {Mode::automatic, 2});
     const auto other = encodePair(sourceN, sourceMR, {Mode::vmf, 1});
     const be::Texture& expectedN =
@@ -84,21 +84,21 @@ void packed() {
         m.rgba.insert(m.rgba.end(),
                       {k, 128, std::uint8_t(255 - k), std::uint8_t(k % 3 == 0 ? 64 : 255)});
     }
-    const auto result = glintbake::bengine::encodePair(n, m);
+    const auto result = bglint::bengine::encodePair(n, m);
     auto original = m;
     be::cookTexture(m, be::TextureUse::Data);
     if (result.metalRough.levels != m.levels)
         throw std::runtime_error("Non-roughness channels have changed");
     n.rgba.at(2) = 5;
     try {
-        (void)glintbake::bengine::encodePair(n, original);
+        (void)bglint::bengine::encodePair(n, original);
         throw std::runtime_error("Negative Z accepted");
     } catch (const std::invalid_argument&) {
     }
 }
 
 void planner() {
-    using namespace glintbake::bengine;
+    using namespace bglint::bengine;
     be::Mesh mesh;
     mesh.materials.emplace_back().textures = {-1, 1, 0, -1, -1};
     mesh.textures.resize(2);

@@ -1,20 +1,20 @@
 #pragma once
 
 #include <Assets/TextureCook.hpp>
-#include <glintbake/bake.hpp>
+#include <bglint/bake.hpp>
 
 #include <cstddef>
 #include <functional>
 #include <utility>
 
-namespace glintbake::bengine {
+namespace bglint::bengine {
 
 enum class Mode { fit, vmf, automatic };
 enum class Choice { stock, vmf, fit };
 
 struct Settings {
     Mode mode = Mode::fit;
-    unsigned threads = 0; // Applies only to GlintBake. BC encoding uses bEngine's worker pool.
+    unsigned threads = 0; // Applies only to bGlint. BC encoding uses bEngine's worker pool.
 };
 
 struct Pair {
@@ -40,4 +40,4 @@ struct Stats {
 // The same encoded bytes must always decode to the same pixels.
 Stats cookPairs(be::Mesh& mesh, const Read& read, const Decode& decode, Settings settings = {});
 
-} // namespace glintbake::bengine
+} // namespace bglint::bengine

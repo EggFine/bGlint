@@ -1,9 +1,9 @@
 #include "sampling.hpp"
-#include <glintbake/adaptive.hpp>
+#include <bglint/adaptive.hpp>
 #include <iostream>
 #include <stdexcept>
 namespace {
-using namespace glintbake;
+using namespace bglint;
 void check(bool condition, const char* msg) {
     if (!condition)
         throw std::runtime_error(msg);

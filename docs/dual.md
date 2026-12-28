@@ -1,4 +1,4 @@
-# GlintBake 0.3 · 哪些材质值得用双峰
+# bGlint 0.3 · 哪些材质值得用双峰
 
 **优先检查规则刻槽和同一块表面上光泽差异很大的材质。** 若两道高光在远处变成一片，可在 Studio 里转动灯光，查看双峰能否把亮带分开。默认单峰仍适合对纹理大小敏感的项目。双峰需要读取两层纹理，即使整张图没有一个纹素通过筛选，存储成本也相同。
 
@@ -11,8 +11,8 @@
 ## 烘焙和读取
 
 ```sh
-./build/glintbake examples/normal.png examples/roughness.png -o single.ktx2
-./build/glintbake examples/normal.png examples/roughness.png \
+./build/bglint examples/normal.png examples/roughness.png -o single.ktx2
+./build/bglint examples/normal.png examples/roughness.png \
     --method dual --min-improvement 0.10 --min-error-drop 0.005 \
     --threads 4 --json -o pair.ktx2
 ```
@@ -30,9 +30,9 @@
 
 两种文件都是线性 `VK_FORMAT_R8G8B8A8_UNORM`。保留原有 Mipmap，禁用 sRGB 和透明度预乘。单峰解码为 `normalize(rgb * 2 - 1)`。双峰在两个固定数组层分别三线性采样，用 `xy = rg * 2 - 1`，再用 `sqrt(max(0, 1 - dot(xy, xy)))` 重建 Z 并归一化。**分别算两次 GGX，再用权重混合反射值**。先把两个法线混合会重新丢掉双峰。
 
-[GLSL](../shaders/glintbake.glsl) 和 [HLSL](../shaders/glintbake.hlsli) 的 `glintSpecular` 接收单位切线空间方向，均指向观察者或光源。函数包含入射余弦，设菲涅耳为 1，外部可乘共同的菲涅耳项和光强。见[着色器测试](../tests/shaders)。两者已用 glslang 编译至 SPIR-V，尚未测量目标 GPU 上的成本。
+[GLSL](../shaders/bglint.glsl) 和 [HLSL](../shaders/bglint.hlsli) 的 `glintSpecular` 接收单位切线空间方向，均指向观察者或光源。函数包含入射余弦，设菲涅耳为 1，外部可乘共同的菲涅耳项和光强。见[着色器测试](../tests/shaders)。两者已用 glslang 编译至 SPIR-V，尚未测量目标 GPU 上的成本。
 
-C++ 的 [bakeDual](../include/glintbake/dual.hpp) 返回归一化的第零级 `base` 和从第一级开始的 `mips`。`packDual` 返回两个 RGBA8 数组。第零级两层具有相同法线和粗糙度，权重字节分别为 128 和 127。合并的区域也用这样的重复表示，因而能与附近的双峰区域插值。XY 重建在接近地平线时对量化很敏感，即使合并也可能与单峰 RGB 结果不同。
+C++ 的 [bakeDual](../include/bglint/dual.hpp) 返回归一化的第零级 `base` 和从第一级开始的 `mips`。`packDual` 返回两个 RGBA8 数组。第零级两层具有相同法线和粗糙度，权重字节分别为 128 和 127。合并的区域也用这样的重复表示，因而能与附近的双峰区域插值。XY 重建在接近地平线时对量化很敏感，即使合并也可能与单峰 RGB 结果不同。
 
 ## 每个纹素怎样决定是否拆分
 
@@ -76,8 +76,8 @@ C++ 的 [bakeDual](../include/glintbake/dual.hpp) 返回归一化的第零级 `b
 python3 bench/compare.py docs
 python3 -m pip install numpy==2.3.5
 python3 tests/standalone.py
-python3 bench/standalone.py out/initial --bake build/glintbake --materials out/materials --suite initial --download
-python3 bench/standalone.py out/held --bake build/glintbake --materials out/materials --suite holdout --download
+python3 bench/standalone.py out/initial --bake build/bglint --materials out/materials --suite initial --download
+python3 bench/standalone.py out/held --bake build/bglint --materials out/materials --suite holdout --download
 python3 bench/compare.py out/held
 ```
 
@@ -88,9 +88,9 @@ python3 bench/compare.py out/held
 安装 [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35)，按[命令行步骤](../README.zh-CN.md)完成原生 Release 构建。将 `WASI_SDK_PATH` 指向含有 `bin/clang++` 的目录。
 
 ```sh
-python3 web/build.py --sdk "$WASI_SDK_PATH" --png build/_deps/glintbake_lodepng-src \
-    --cli build/glintbake --out out/GlintBake.html
-python3 web/open_studio.py out/GlintBake.html
+python3 web/build.py --sdk "$WASI_SDK_PATH" --png build/_deps/bglint_lodepng-src \
+    --cli build/bglint --out out/bGlint.html
+python3 web/open_studio.py out/bGlint.html
 ```
 
 启动器仅在 127.0.0.1 的临时端口提供指定的 HTML，用 Ctrl+C 关闭。也可以直接用近期桌面 Chrome 或 Edge 打开构建后的 HTML。浏览器需支持本地 Worker 和 WebAssembly 异常处理。C++ 核心、PNG 解码器和 KTX2 写入器编译为单线程 WASM，嵌在页面内，每次烘焙创建独立 Worker。每张 PNG 限 32 MiB 和 4,194,304 像素，内存紧张或输入更大时使用 CLI。
@@ -98,9 +98,9 @@ python3 web/open_studio.py out/GlintBake.html
 ```sh
 python3 -m pip install playwright
 python3 -m playwright install chromium
-python3 tests/studio.py out/GlintBake.html build/glintbake
-python3 tests/studio.py out/GlintBake.html build/glintbake --loopback
-python3 tests/webgl.py out/GlintBake.html
+python3 tests/studio.py out/bGlint.html build/bglint
+python3 tests/studio.py out/bGlint.html build/bglint --loopback
+python3 tests/webgl.py out/bGlint.html
 ```
 
 第一项将 HTML 内容装入离线 Chromium 页。第二项先通过本机启动器加载页面，再断开浏览器网络。两项均检查三个示例、参数、选点、取消、错误恢复、四种候选和推荐结果的下载。样例下载与原生输出逐字节比较。其他设备的浏览器策略、内存和浮点实现可能不同。

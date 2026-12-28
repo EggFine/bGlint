@@ -13,7 +13,7 @@ svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 483" role="img"
        'that no single roughness can reproduce.</desc>',
        '<rect width="960" height="483" rx="14" fill="#10161f"/>',
        '<g font-family="Inter,Segoe UI,Arial,sans-serif" fill="#e5ecf3">',
-       '<text x="28" y="40" font-size="18" font-weight="600">GlintBake</text>',
+       '<text x="28" y="40" font-size="18" font-weight="600">bGlint</text>',
        '<text x="930" y="40" font-size="14" fill="#a5b7cb" text-anchor="end">'
        'GGX  /  64 texels to one  /  Fixed exposure</text>',
        '<path d="M28 60H932" stroke="#2a394a"/>']

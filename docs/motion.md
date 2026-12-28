@@ -1,4 +1,4 @@
-# GlintBake 0.2 动态高光测试
+# bGlint 0.2 动态高光测试
 
 **建议在 bEngine 里按材质选择，暂时保留默认导入行为。** 对涂漆金属卷帘，固定拟合能明显减少远处偏亮的条带。蓝色金属板在侧光下却会变差。自动模式减少了最明显的退化，也放弃了一部分可获得的改善。
 
@@ -30,7 +30,7 @@
 
 ## 性能与存储
 
-Linux x86-64，GCC 14.2 Release，虚拟机显示 AMD EPYC 9V74，CPU 配额为 4 核。GlintBake 使用 4 个工作线程，bEngine 使用自己的线程池。每种方法、每种材质分别启动两个新进程。首次导入用空纹理缓存，第二次复用刚生成的缓存。下表为 10 组各一次测量的中位数，未清理操作系统文件页缓存。
+Linux x86-64，GCC 14.2 Release，虚拟机显示 AMD EPYC 9V74，CPU 配额为 4 核。bGlint 使用 4 个工作线程，bEngine 使用自己的线程池。每种方法、每种材质分别启动两个新进程。首次导入用空纹理缓存，第二次复用刚生成的缓存。下表为 10 组各一次测量的中位数，未清理操作系统文件页缓存。
 
 | 方法 | 首次导入 | 再次导入 | 首次进程峰值内存 | 再次导入命中 |
 | --- | ---: | ---: | ---: | ---: |
@@ -81,13 +81,13 @@ Linux x86-64，GCC 14.2 Release，虚拟机显示 AMD EPYC 9V74，CPU 配额为 
 
 ## 复现
 
-先按 [bEngine 联测步骤](bengine.md) 构建 `glintbake_gltf`。若只检查已记录的数据，第一条命令仅需 Python 标准库。重新采样使用 Python 3.12、NumPy 和 Pillow，视频还需要 FFmpeg、libx264 和 Noto Sans CJK 字体。输出目录 `out/run` 需尚未创建。
+先按 [bEngine 联测步骤](bengine.md) 构建 `bglint_gltf`。若只检查已记录的数据，第一条命令仅需 Python 标准库。重新采样使用 Python 3.12、NumPy 和 Pillow，视频还需要 FFmpeg、libx264 和 Noto Sans CJK 字体。输出目录 `out/run` 需尚未创建。
 
 ```sh
 python3 bench/report.py docs --check
 python3 -m pip install numpy==2.3.5 Pillow==13.0.0
 python3 tests/motion.py
-python3 bench/imports.py build-be/glintbake_gltf out/materials out/run --download
+python3 bench/imports.py build-be/bglint_gltf out/materials out/run --download
 python3 bench/motion.py out/run --linear
 python3 bench/report.py out/run --check
 python3 bench/film.py out/run out/film

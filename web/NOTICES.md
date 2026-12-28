@@ -1,6 +1,6 @@
 # Runtime notices for the optional WebAssembly build
 
-The browser build uses [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35). These notices cover its runtime dependencies. GlintBake source is maintained separately.
+The browser build uses [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35). These notices cover its runtime dependencies. bGlint source is maintained separately.
 
 ## LLVM 5b10d2d74929, including libc++ and compiler-rt
 

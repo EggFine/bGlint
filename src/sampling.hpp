@@ -1,8 +1,8 @@
 #pragma once
 #include "internal.hpp"
-#include <glintbake/dual.hpp>
+#include <bglint/dual.hpp>
 
-namespace glintbake::detail {
+namespace bglint::detail {
 // Positions use normalized UVs. Filter the UNORM codes first,
 // then normalize, exactly as in the texture sampling contract.
 struct Grid {
@@ -156,4 +156,4 @@ template <class F> double average(Grid g, double u, double v, double width, F re
 DualChain dualWithFit(std::span<const Texel> input, unsigned width, unsigned height,
                       DualOptions options, std::vector<Level>* fit);
 void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint = {});
-} // namespace glintbake::detail
+} // namespace bglint::detail

@@ -6,7 +6,7 @@
 #include <limits>
 #include <numbers>
 
-namespace glintbake::bengine::detail {
+namespace bglint::bengine::detail {
 namespace {
 struct Sample {
     double x, y, r;
@@ -178,4 +178,4 @@ Choice choose(const Pair& stock, const Pair& vmf, const Pair& fit) {
         return Choice::stock;
     return variance <= fitted ? Choice::vmf : Choice::fit;
 }
-} // namespace glintbake::bengine::detail
+} // namespace bglint::bengine::detail

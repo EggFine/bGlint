@@ -1,4 +1,4 @@
-# GlintBake 0.5 · 在单层纹理里校正高光方向
+# bGlint 0.5 · 在单层纹理里校正高光方向
 
 一块斜面反射的亮带在缩小时可能变宽，也可能偏离原来的位置。[0.4 的粗糙度校正](adaptive.md)能改变高光宽度，但固定了法线。0.5 加入第三种单层候选，让粗糙度和高光方向一起变化。所有单层结果仍使用线性 RGBA8，原始分辨率的字节完全相同。
 
@@ -134,7 +134,7 @@ RGB 的码值取整可能抵消一次小幅校正。求解器保留原法线和�
 
 ![WebGL 2 对比视图和采样读回](v05/shader.png)
 
-单层使用 `glintSingle`，双层使用 `glintSpecular`。需要指定小数层级时使用 `glintSingleLod` 或 `glintSpecularLod`。[GLSL](../shaders/glintbake.glsl) 和 [HLSL](../shaders/glintbake.hlsli) 都提供这些入口，两套都通过 glslang 编译。工作台将同一份 GLSL 嵌入离线 HTML。打开“着色器对比”才创建 WebGL 2 上下文，直接上传 KTX2 的各个 Mipmap，按线性 RGBA8 采样，使用重复寻址和三线性过滤。左边固定原单峰，右边可以切换候选。分界线可以拖动或用方向键调整。
+单层使用 `glintSingle`，双层使用 `glintSpecular`。需要指定小数层级时使用 `glintSingleLod` 或 `glintSpecularLod`。[GLSL](../shaders/bglint.glsl) 和 [HLSL](../shaders/bglint.hlsli) 都提供这些入口，两套都通过 glslang 编译。工作台将同一份 GLSL 嵌入离线 HTML。打开“着色器对比”才创建 WebGL 2 上下文，直接上传 KTX2 的各个 Mipmap，按线性 RGBA8 采样，使用重复寻址和三线性过滤。左边固定原单峰，右边可以切换候选。分界线可以拖动或用方向键调整。
 
 点击“校验右侧”在固定的 1,024 组 UV 上读回着色器的线性亮度，包括负坐标和重复接缝。通过整数帧缓冲读取 32 位浮点位模式，避免显示曝光和色调映射干扰。再与 JavaScript 双精度采样器比较 `log(1 + 高光)`。校验跟随当前角度和层级，平移与拖动分界线只影响画面。禁用 WebGL 2 时，主界面仍可比较、烘焙和导出。
 
@@ -166,16 +166,16 @@ python3 bench/results.py docs/v05 --track sweep
 ```sh
 python3 -m pip install numpy==2.3.5 Pillow==13.0.0
 python3 tests/quality.py
-python3 bench/quality.py out/run05 --bake build/glintbake --materials out/materials --download
+python3 bench/quality.py out/run05 --bake build/bglint --materials out/materials --download
 python3 bench/results.py out/run05 --previous docs
-python3 bench/scale.py build/glintbake > out/run05/scale.csv
+python3 bench/scale.py build/bglint > out/run05/scale.csv
 ```
 
 首次构建工作台参见 [WASI SDK 说明](dual.md#studio-build)。下列测试需安装 Python Playwright 并提供支持 WebGL 2 的 Chromium。默认从 PATH 找 `chromium`，也可以传 `--chromium 路径`。`--dot-control` 只在测试页内替换分母表达式。输出目录应包含相同的四种候选和完整的 `choices.csv`。
 
 ```sh
-python3 tests/studio.py out/GlintBake.html build/glintbake --loopback
-python3 tests/webgl.py out/GlintBake.html --bakes out/run05 > out/run05/webgl.csv
-python3 tests/webgl.py out/GlintBake.html --bakes out/run05 --dot-control > out/run05/webgl-dot.csv
+python3 tests/studio.py out/bGlint.html build/bglint --loopback
+python3 tests/webgl.py out/bGlint.html --bakes out/run05 > out/run05/webgl.csv
+python3 tests/webgl.py out/bGlint.html --bakes out/run05 --dot-control > out/run05/webgl-dot.csv
 python3 bench/results.py out/run05
 ```

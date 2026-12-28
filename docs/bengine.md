@@ -1,6 +1,6 @@
 # bEngine 可选接入
 
-GlintBake 0.2 提供 [GlintBake::bengine](../integrations/bengine/include/glintbake/bengine.hpp) 和真实 glTF 加载器的联测。联测基于 [EggFine/bEngine 8701fca](https://github.com/EggFine/bEngine/tree/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6)。默认构建不拉取或链接引擎。适配器不改变引擎仓库，也不会自动改变已安装引擎的加载行为。
+bGlint 0.2 提供 [bGlint::bengine](../integrations/bengine/include/bglint/bengine.hpp) 和真实 glTF 加载器的联测。联测基于 [EggFine/bEngine 8701fca](https://github.com/EggFine/bEngine/tree/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6)。默认构建不拉取或链接引擎。适配器不改变引擎仓库，也不会自动改变已安装引擎的加载行为。
 
 ## 构建与测试
 
@@ -8,26 +8,26 @@ GlintBake 0.2 提供 [GlintBake::bengine](../integrations/bengine/include/glintb
 
 ```sh
 cmake -S . -B build-be -DCMAKE_BUILD_TYPE=Release \
-  -DGLINTBAKE_CLI=OFF \
-  -DGLINTBAKE_BENGINE_ROOT=/path/to/bEngine \
-  -DGLINTBAKE_GLM_INCLUDE_DIR=/path/to/glm \
-  -DGLINTBAKE_BENGINE_IMPORT_TESTS=ON \
-  -DGLINTBAKE_STB_INCLUDE_DIR=/path/to/stb \
-  -DGLINTBAKE_CGLTF_INCLUDE_DIR=/path/to/cgltf \
-  -DGLINTBAKE_MESHOPT_ROOT=/path/to/meshoptimizer
+  -DBGLINT_CLI=OFF \
+  -DBGLINT_BENGINE_ROOT=/path/to/bEngine \
+  -DBGLINT_GLM_INCLUDE_DIR=/path/to/glm \
+  -DBGLINT_BENGINE_IMPORT_TESTS=ON \
+  -DBGLINT_STB_INCLUDE_DIR=/path/to/stb \
+  -DBGLINT_CGLTF_INCLUDE_DIR=/path/to/cgltf \
+  -DBGLINT_MESHOPT_ROOT=/path/to/meshoptimizer
 cmake --build build-be --config Release --parallel
 ctest --test-dir build-be -C Release --output-on-failure
 ```
 
-去掉最后四个配置项可只构建编解码器联测。多配置生成器下测试程序位于 `build-be/Release`。完整联测由 [hook.py](../integrations/bengine/hook.py) 在构建目录生成 `Gltf.cpp` 副本，在逐图处理前调用适配器，在原工作队列中跳过已处理的纹理。若关键位置与上游不再匹配，生成过程会中止。`glintbake_gltf` 是用于单对贴图夹具的测试程序。[动态测试](motion.md) 用它读取 10 个材质并导出 BC 解码后的纹理链。
+去掉最后四个配置项可只构建编解码器联测。多配置生成器下测试程序位于 `build-be/Release`。完整联测由 [hook.py](../integrations/bengine/hook.py) 在构建目录生成 `Gltf.cpp` 副本，在逐图处理前调用适配器，在原工作队列中跳过已处理的纹理。若关键位置与上游不再匹配，生成过程会中止。`bglint_gltf` 是用于单对贴图夹具的测试程序。[动态测试](motion.md) 用它读取 10 个材质并导出 BC 解码后的纹理链。
 
 ## 在加载器中复用
 
-应用已有 `TextureCook.cpp` 时，仅将 `GlintBake::bengine` 链接到应用。包含 `<glintbake/bengine.hpp>`，在 [Loader::resolveTextures](https://github.com/EggFine/bEngine/blob/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6/Engine/Assets/Gltf.cpp#L199-L239) 内得到 `cook` 之后、启动 `parallelFor` 之前调用以下代码。`enabled` 由应用的离线导入选项决定。
+应用已有 `TextureCook.cpp` 时，仅将 `bGlint::bengine` 链接到应用。包含 `<bglint/bengine.hpp>`，在 [Loader::resolveTextures](https://github.com/EggFine/bEngine/blob/8701fcaa6d36d2bb4d9ffbac8e3d1f8098c5f9b6/Engine/Assets/Gltf.cpp#L199-L239) 内得到 `cook` 之后、启动 `parallelFor` 之前调用以下代码。`enabled` 由应用的离线导入选项决定。
 
 ```cpp
 if (enabled && cook && !skin) {
-    const auto stats = glintbake::bengine::cookPairs(
+    const auto stats = bglint::bengine::cookPairs(
         scene.mesh,
         [&](std::size_t i) {
             const auto& job = jobs.at(i);
@@ -35,7 +35,7 @@ if (enabled && cook && !skin) {
                 throw std::logic_error("Reordered glTF jobs");
             return imageBytes(root, *job.texture->image);
         },
-        decodePixels, {glintbake::bengine::Mode::automatic, 4});
+        decodePixels, {bglint::bengine::Mode::automatic, 4});
     // stats.baked and stats.cached count pairs.
 }
 ```

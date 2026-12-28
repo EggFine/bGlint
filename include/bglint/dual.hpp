@@ -1,10 +1,10 @@
 #pragma once
-#include <glintbake/bake.hpp>
+#include <bglint/bake.hpp>
 
 #include <array>
 #include <cstddef>
 
-namespace glintbake {
+namespace bglint {
 
 // In a merged footprint both lobes are identical. Weight belongs to 'first'.
 // Errors are RMS log-response residuals on the fit's probes after RGBA8 packing.
@@ -40,4 +40,4 @@ struct DualOptions {
 // B = perceptual roughness, A = mixture weight. Alpha bytes sum to 255.
 using PackedPair = std::array<std::array<std::uint8_t, 4>, 2>;
 [[nodiscard]] PackedPair packDual(const DualTexel& t);
-} // namespace glintbake
+} // namespace bglint

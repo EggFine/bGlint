@@ -1,4 +1,4 @@
-// Preview only GlintBake's own uncompressed RGBA8 outputs. The CPU evaluator
+// Preview only bGlint's own uncompressed RGBA8 outputs. The CPU evaluator
 // works without WebGL and reads the exact files offered for download.
 const el = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));

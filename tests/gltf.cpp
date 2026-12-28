@@ -1,7 +1,7 @@
 // Test driver for one glTF material with two textures. Runs one import per process.
 #include "ktx2.hpp"
 #include <Assets/Gltf.hpp>
-#include <glintbake/bengine.hpp>
+#include <bglint/bengine.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -12,17 +12,17 @@
 #include <fstream>
 #endif
 
-std::optional<glintbake::bengine::Settings> testBakeOptions;
+std::optional<bglint::bengine::Settings> testBakeOptions;
 
 namespace {
 void exportLevels(const be::Texture& n, const be::Texture& m, const char* path) {
-    std::vector<glintbake::Level> levels;
+    std::vector<bglint::Level> levels;
     unsigned w = n.width, h = n.height;
     if (w != m.width || h != m.height || n.levels.size() != m.levels.size() || n.levels.empty())
         throw std::runtime_error("Incompatible compressed maps");
     for (std::size_t l = 0; l < n.levels.size(); ++l) {
         const auto xy = be::texturePixels(n, l), mr = be::texturePixels(m, l);
-        auto& level = levels.emplace_back(w, h, std::vector<glintbake::Texel>{});
+        auto& level = levels.emplace_back(w, h, std::vector<bglint::Texel>{});
         level.pixels.reserve(std::size_t(w) * h);
         for (std::size_t i = 0; i < xy.size(); i += 4) {
             const float x = xy[i] / 127.5f - 1, y = xy[i + 1] / 127.5f - 1;
@@ -32,7 +32,7 @@ void exportLevels(const be::Texture& n, const be::Texture& m, const char* path) 
         w = std::max(w / 2, 1u);
         h = std::max(h / 2, 1u);
     }
-    glintbake::cli::write_ktx2(path, levels);
+    bglint::cli::write_ktx2(path, levels);
 }
 } // namespace
 
@@ -43,9 +43,9 @@ int main(int argc, char** argv) try {
     const std::string mode = argv[3];
     if (mode == "fit" || mode == "vmf")
         testBakeOptions = {
-            mode == "fit" ? glintbake::bengine::Mode::fit : glintbake::bengine::Mode::vmf, 4};
+            mode == "fit" ? bglint::bengine::Mode::fit : bglint::bengine::Mode::vmf, 4};
     else if (mode == "auto")
-        testBakeOptions = {glintbake::bengine::Mode::automatic, 4};
+        testBakeOptions = {bglint::bengine::Mode::automatic, 4};
     else if (mode != "stock")
         throw std::invalid_argument("Unknown method");
     if (std::string_view(argv[2]) != "-")

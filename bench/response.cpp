@@ -1,6 +1,6 @@
 // This executable calls only the public library. Its evaluator uses a
 // separate Smith G2 formulation and light/view sets excluded from the fit.
-#include <glintbake/dual.hpp>
+#include <bglint/dual.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <string_view>
 
 namespace {
-using namespace glintbake;
+using namespace bglint;
 constexpr double pi = std::numbers::pi;
 constexpr double degree = pi / 180;
 struct Direction {
@@ -157,7 +157,7 @@ int main(int argc, char** argv) try {
     }
     const bool check = argc == 2 && std::string_view(argv[1]) == "--check";
     if (argc > 1 && !check)
-        throw std::invalid_argument("Usage: glintbake_bench [--check|--profiles]");
+        throw std::invalid_argument("Usage: bglint_bench [--check|--profiles]");
     std::cout << "surface,method,log_rmse,sweep_delta_rmse\n" << std::fixed << std::setprecision(6);
     for (auto name : {"flat", "sand", "grooves", "mixed-gloss", "matte"}) {
         const auto mat = material(name);

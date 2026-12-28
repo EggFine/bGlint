@@ -1,4 +1,4 @@
-# GlintBake 0.4 · 跨级校正与自动选择
+# bGlint 0.4 · 跨级校正与自动选择
 
 本页记录 0.4 的结果。现版增加了[联合校正](joint.md)，可用 `--method auto --no-joint` 保留旧候选集。下方结果表仍可用 `bench/results.py docs` 复算。要重新烘焙原始 0.4 基准，请使用 0.4 源码。
 
@@ -15,7 +15,7 @@
 | 直接保留双峰候选 | `--method dual` | [两层纹理数组](dual.md) |
 
 ```sh
-./build/glintbake examples/normal.png examples/roughness.png --method auto \
+./build/bglint examples/normal.png examples/roughness.png --method auto \
     --max-layers 1 --threads 4 --json -o example.ktx2
 ```
 
@@ -45,7 +45,7 @@
 - 候选必须没有超限方向，且两项均值均不升高。先用校正结果和原单峰比较，两项之和的降幅须超过原值的 0.5% 再加 0.00005。允许双层时，再用双峰和已选单层比较，降幅须超过 4% 再加 0.00005。
 - 阈值为工程启发式。整张材质只选择一次。筛选的相邻位置残差只是代理指标。下方相机实测重新读取实际文件，使用另一组位置、光照和连续帧计算误差。
 
-[公共 API](../include/glintbake/adaptive.hpp) 返回各个候选、共享的 `dual.base` 与 `assessment`。各个 `mips` 向量从第一级开始。设置 `AdaptiveOptions::allowDual = false` 时不构造双峰层，`testedDual` 为 false。单独使用校正时可直接调用 `bake` 并指定 `Method::refine`。
+[公共 API](../include/bglint/adaptive.hpp) 返回各个候选、共享的 `dual.base` 与 `assessment`。各个 `mips` 向量从第一级开始。设置 `AdaptiveOptions::allowDual = false` 时不构造双峰层，`testedDual` 为 false。单独使用校正时可直接调用 `bake` 并指定 `Method::refine`。
 
 ## 真实材质评测
 
@@ -94,9 +94,9 @@ python3 bench/results.py docs --track sweep
 python3 bench/results.py docs --exclude wood_table_001
 python3 -m pip install numpy==2.3.5 Pillow==13.0.0
 python3 tests/quality.py
-python3 bench/quality.py out/run04 --bake build/glintbake --materials out/materials --download
+python3 bench/quality.py out/run04 --bake build/bglint --materials out/materials --download
 python3 bench/results.py out/run04
-python3 bench/scale.py build/glintbake > out/scale.csv
+python3 bench/scale.py build/bglint > out/scale.csv
 ```
 
 前三条指令只用 Python 标准库。重新烘焙请使用新的结果目录并准备至少 2 GiB 空间。只在显式指定 `--download` 时下载缺失 PNG，按三份清单核对 SHA-256。如果 `ktx` 在 PATH 中，程序将逐个验证文件。已有本次运行的 KTX2 和 JSON 时，直接执行 `python3 bench/quality.py out/run04` 可重算分数。内存脚本需要 Linux。工作台的单文件构建与测试见[构建说明](dual.md#studio-build)。

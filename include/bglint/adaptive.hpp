@@ -1,7 +1,7 @@
 #pragma once
-#include <glintbake/dual.hpp>
+#include <bglint/dual.hpp>
 
-namespace glintbake {
+namespace bglint {
 
 enum class Choice { fit, refine, dual, joint };
 
@@ -46,4 +46,4 @@ struct AdaptiveChain {
 // Probe results estimate relative quality, not a guarantee for unseen cameras.
 [[nodiscard]] AdaptiveChain bakeAdaptive(std::span<const Texel> input, std::uint32_t width,
                                          std::uint32_t height, AdaptiveOptions options = {});
-} // namespace glintbake
+} // namespace bglint

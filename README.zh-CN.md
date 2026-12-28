@@ -1,8 +1,8 @@
-# GlintBake
+# bGlint
 
-[English](README.md) · [联合校正与评测](docs/joint.md) · [双峰格式](docs/dual.md) · [合成基准](docs/benchmark.md) · [路线图](docs/ROADMAP.md)
+[English](README.md) · [联合校正与评测](docs/joint.md) · [双峰格式](docs/dual.md) · [合成基准](docs/benchmark.md) · [路线图](docs/ROADMAP.md) · [改名迁移指南](docs/rename.md)
 
-GlintBake 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
+bGlint 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
 
 **0.5.0** 新增单层法线与粗糙度联合校正。已有单层流程可使用 `--method auto --max-layers 1`。渲染器支持双层数组时可使用 `--method auto`，根据输出层数选择着色器。默认方法仍是 `fit`，需要保留 0.4 候选集时用 `--method auto --no-joint`。
 
@@ -10,7 +10,7 @@ GlintBake 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在
 
 ## 直接试用
 
-解压 Studio 包，在近期桌面 Chrome 或 Edge 里打开 `GlintBake.html`。如果浏览器限制本地文件，在解压目录运行 `python3 open_studio.py`，Windows 可用 `py open_studio.py`。所有运算都在本机完成，首次使用也无需联网。源码中的 `web/index.html` 是模板，需先[构建成单文件](docs/dual.md#studio-build)。
+解压 Studio 包，在近期桌面 Chrome 或 Edge 里打开 `bGlint.html`。如果浏览器限制本地文件，在解压目录运行 `python3 open_studio.py`，Windows 可用 `py open_studio.py`。所有运算都在本机完成，首次使用也无需联网。源码中的 `web/index.html` 是模板，需先[构建成单文件](docs/dual.md#studio-build)。
 
 1. 选“交错波纹”，将纹理层级调到 1.5，拖动光源与观察角度，点选纹素检查高光曲线。
 2. 切换到“混合光泽”，在“仅单层”和“允许双层”之间切换。观察推荐、移动误差和文件大小的变化。
@@ -28,13 +28,13 @@ GlintBake 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
-./build/glintbake examples/normal.png examples/roughness.png -o sample.ktx2
-./build/glintbake examples/normal.png examples/roughness.png --method auto --max-layers 1 --json -o one.ktx2
-./build/glintbake examples/normal.png examples/roughness.png --method auto --json -o selected.ktx2
-./build/glintbake_bench --check
+./build/bglint examples/normal.png examples/roughness.png -o sample.ktx2
+./build/bglint examples/normal.png examples/roughness.png --method auto --max-layers 1 --json -o one.ktx2
+./build/bglint examples/normal.png examples/roughness.png --method auto --json -o selected.ktx2
+./build/bglint_bench --check
 ```
 
-Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名为 `glintbake.exe` 和 `glintbake_bench.exe`。自带的 128 × 128 样例会生成 8 级纹理。工具会拒绝覆盖已有文件。
+Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名为 `bglint.exe` 和 `bglint_bench.exe`。自带的 128 × 128 样例会生成 8 级纹理。工具会拒绝覆盖已有文件。
 
 | 参数 | 用途 |
 | --- | --- |
@@ -56,14 +56,14 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名
 
 两张输入图需使用相同尺寸和 UV 映射，PNG 通道深度可分别为 8 或 16 位。16 位输入保留低字节参与计算。法线以 RGB 表示，Z 朝向正半球。粗糙度为感知粗糙度。命令行将像素作为线性数据处理，每张图最多 67,108,864 个像素。
 
-输出为未压缩的线性 RGBA8 KTX2。使用默认单峰时，RGB 为映射到 [0, 1] 的法线，A 为粗糙度。双峰使用两层纹理数组，每层 RG 存法线 XY，B 存感知粗糙度，A 存权重。请保留已有的 Mipmap，关闭 sRGB 转换与透明度预乘。金属度和遮蔽通道需要单独保留。配套着色器提供 [GLSL](shaders/glintbake.glsl) 与 [HLSL](shaders/glintbake.hlsli) 两版。
+输出为未压缩的线性 RGBA8 KTX2。使用默认单峰时，RGB 为映射到 [0, 1] 的法线，A 为粗糙度。双峰使用两层纹理数组，每层 RG 存法线 XY，B 存感知粗糙度，A 存权重。请保留已有的 Mipmap，关闭 sRGB 转换与透明度预乘。金属度和遮蔽通道需要单独保留。配套着色器提供 [GLSL](shaders/bglint.glsl) 与 [HLSL](shaders/bglint.hlsli) 两版。
 
 ## 集成核心库
 
-在已有 CMake 项目中调用 `add_subdirectory(GlintBake)`，链接 `GlintBake::core`。也可通过 `cmake --install build --config Release --prefix 安装路径` 安装。下游配置时将 `CMAKE_PREFIX_PATH` 指向该目录，按[独立工程示例](tests/consumer/CMakeLists.txt)查找库和着色器。单独编译离线核心可设 `-DGLINTBAKE_CLI=OFF`。
+在已有 CMake 项目中调用 `add_subdirectory(bGlint)`，链接 `bGlint::core`。也可通过 `cmake --install build --config Release --prefix 安装路径` 安装。下游配置时将 `CMAKE_PREFIX_PATH` 指向该目录，按[独立工程示例](tests/consumer/CMakeLists.txt)查找库和着色器。单独编译离线核心可设 `-DBGLINT_CLI=OFF`。
 
-[单峰 API](include/glintbake/bake.hpp) 直接返回包含第零级的浮点纹理链。[双峰 API](include/glintbake/dual.hpp) 的 `base` 为第零级，`mips[0]` 从第一级开始，用 `packDual` 量化为两层 RGBA8。
+[单峰 API](include/bglint/bake.hpp) 直接返回包含第零级的浮点纹理链。[双峰 API](include/bglint/dual.hpp) 的 `base` 为第零级，`mips[0]` 从第一级开始，用 `packDual` 量化为两层 RGBA8。
 
-[自动筛选 API](include/glintbake/adaptive.hpp) 返回共享第零级 `dual.base`，从第一级开始的纹理链 `fitMips`、`refinedMips`、`jointMips` 和 `dual.mips`，以及评估结果 `assessment`。将 `AdaptiveOptions::allowDual` 设为 false 可省去双峰计算。用 `allowJoint` 控制联合校正，`chain.singleMips(chain.assessment.single)` 获取最优单层候选的缩小层。默认按可重复平铺的贴图处理，UV 图集或边缘钳制材质建议先单独验证。
+[自动筛选 API](include/bglint/adaptive.hpp) 返回共享第零级 `dual.base`，从第一级开始的纹理链 `fitMips`、`refinedMips`、`jointMips` 和 `dual.mips`，以及评估结果 `assessment`。将 `AdaptiveOptions::allowDual` 设为 false 可省去双峰计算。用 `allowJoint` 控制联合校正，`chain.singleMips(chain.assessment.single)` 获取最优单层候选的缩小层。默认按可重复平铺的贴图处理，UV 图集或边缘钳制材质建议先单独验证。
 
 0.2 的 [bEngine 适配器](docs/bengine.md) 和[压缩后评测](docs/motion.md) 独立保留。当前算法、工作台与测试均可独立运行。

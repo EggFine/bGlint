@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace glintbake {
+namespace bglint {
 
 // Tangent space, positive Z hemisphere. Roughness is perceptual, alpha = r^2.
 struct Texel {
@@ -37,4 +37,4 @@ struct Options {
 [[nodiscard]] std::vector<Level> bake(std::span<const Texel> pixels, std::uint32_t width,
                                       std::uint32_t height, Options options = {});
 
-} // namespace glintbake
+} // namespace bglint

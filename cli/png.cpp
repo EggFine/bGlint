@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace glintbake::cli {
+namespace bglint::cli {
 namespace {
 struct Image {
     unsigned w{}, h{}, depth{};
@@ -60,4 +60,4 @@ Level decode(std::span<const unsigned char> normal, std::span<const unsigned cha
     return src;
 }
 
-} // namespace glintbake::cli
+} // namespace bglint::cli

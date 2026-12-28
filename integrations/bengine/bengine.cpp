@@ -6,7 +6,7 @@
 #include <map>
 #include <stdexcept>
 
-namespace glintbake::bengine {
+namespace bglint::bengine {
 namespace {
 using be::Texture;
 using be::TextureFormat;
@@ -254,4 +254,4 @@ Stats cookPairs(be::Mesh& mesh, const Read& read, const Decode& decode, Settings
     }
     return stats;
 }
-} // namespace glintbake::bengine
+} // namespace bglint::bengine

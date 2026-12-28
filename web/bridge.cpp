@@ -6,7 +6,7 @@
 #include <string>
 
 namespace {
-using namespace glintbake;
+using namespace bglint;
 using Buffer = std::vector<unsigned char>;
 Buffer normal, roughness, output;
 Level source{};

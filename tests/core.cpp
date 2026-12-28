@@ -1,4 +1,4 @@
-#include <glintbake/bake.hpp>
+#include <bglint/bake.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-using namespace glintbake;
+using namespace bglint;
 namespace {
 void check(bool condition, const char* explanation) {
     if (!condition)

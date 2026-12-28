@@ -1,12 +1,12 @@
 #include "sampling.hpp"
 #include <functional>
 #include <type_traits>
-#ifndef GLINTBAKE_SERIAL
+#ifndef BGLINT_SERIAL
 #include <barrier>
 #include <latch>
 #endif
 
-namespace glintbake::detail {
+namespace bglint::detail {
 namespace {
 // The radiance is piecewise constant on the base texels. Its integral
 // between arbitrary fractional endpoints is bilinear on each cell.
@@ -169,7 +169,7 @@ void optimize(Texel& p, RGBA8 code, const Block& b) {
 // One shared integral and one set of equations for all workers. Never
 // start a partial team if a thread could not be created.
 template <class F> void parallel(unsigned threads, F task) {
-#ifndef GLINTBAKE_SERIAL
+#ifndef BGLINT_SERIAL
     const unsigned workers =
         std::clamp(threads ? threads : std::thread::hardware_concurrency(), 1u, 4u);
     if (workers > 1) {
@@ -302,4 +302,4 @@ void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::s
     } else
         solve<false>(chain, tail, threads, {});
 }
-} // namespace glintbake::detail
+} // namespace bglint::detail

@@ -69,14 +69,14 @@ class Sheet:
 
         self.canvas = Image.new("RGB", (W, H), "#0e1520")
         d = ImageDraw.Draw(self.canvas)
-        label(d, (54, 42), "GlintBake", 29, COLORS[3], True)
+        label(d, (54, 42), "bGlint", 29, COLORS[3], True)
         label(d, (234, 44), "0.2    /    BC5 + BC7    /    CPU 材质测试", 20, MUTED)
         label(d, (1482, 43), f"0{number+1}    /    0{len(SCENES)}", 21, MUTED, True, "rm")
         label(d, (54, 104), title, 36, TEXT, True)
         label(d, (1482, 106), f"视角  {v}°      光源  {light}°      •      Poly Haven  /  {name}",
               20, MUTED, anchor="rm")
         d.line((54, 150, 1482, 150), "#344457", 2)
-        for j, (x, title) in enumerate(zip(LEFT, ("逐纹素积分", "bEngine 原生", "vMF", "GlintBake 拟合"))):
+        for j, (x, title) in enumerate(zip(LEFT, ("逐纹素积分", "bEngine 原生", "vMF", "bGlint 拟合"))):
             label(d, (x, 186), title, 24, COLORS[j], True)
             if j and METHODS[j-1] == selected:
                 d.rounded_rectangle((x+217, 169, x+335, 204), radius=5, fill="#17463f")

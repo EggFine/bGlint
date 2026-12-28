@@ -1,10 +1,10 @@
 #pragma once
-#include <glintbake/adaptive.hpp>
+#include <bglint/adaptive.hpp>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
-namespace glintbake::cli {
+namespace bglint::cli {
 inline const char* name(Choice c) {
     switch (c) {
     case Choice::fit:
@@ -38,4 +38,4 @@ inline std::string assessmentJson(const Assessment& a) {
     out << "}";
     return out.str();
 }
-} // namespace glintbake::cli
+} // namespace bglint::cli

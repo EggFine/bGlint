@@ -3,7 +3,7 @@
 <desc>Fine grain has a broad highlight. The grooved reference has two peaks that no single roughness can reproduce.</desc>
 <rect width="960" height="483" rx="14" fill="#10161f"/>
 <g font-family="Inter,Segoe UI,Arial,sans-serif" fill="#e5ecf3">
-<text x="28" y="40" font-size="18" font-weight="600">GlintBake</text>
+<text x="28" y="40" font-size="18" font-weight="600">bGlint</text>
 <text x="930" y="40" font-size="14" fill="#a5b7cb" text-anchor="end">GGX  /  64 texels to one  /  Fixed exposure</text>
 <path d="M28 60H932" stroke="#2a394a"/>
 <text x="156" y="92" font-size="18" font-weight="600">Fine grain</text>

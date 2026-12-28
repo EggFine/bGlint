@@ -15,10 +15,10 @@
 #include <string_view>
 
 namespace {
-using namespace glintbake;
+using namespace bglint;
 
-constexpr auto usage = R"(GlintBake v)" GLINTBAKE_VERSION R"(  |  GGX material mipmaps
-Usage: glintbake normal.png roughness.png --output material.ktx2 [options]
+constexpr auto usage = R"(bGlint v)" BGLINT_VERSION R"(  |  GGX material mipmaps
+Usage: bglint normal.png roughness.png --output material.ktx2 [options]
 
   --method fit|refine|joint|dual|auto|vmf|box
                             fit (default), roughness or joint normal + roughness
@@ -187,7 +187,7 @@ int main(int argc, char** argv) try {
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
-        std::cout << GLINTBAKE_VERSION << '\n';
+        std::cout << BGLINT_VERSION << '\n';
         return 0;
     }
     auto args = parse(argc, argv);
@@ -211,17 +211,17 @@ int main(int argc, char** argv) try {
         report(args, src, chain.fitMips.size() + 1, ms, choice == Choice::dual ? &chain.dual : nullptr,
                &chain.assessment);
     } else if (args.method == "dual") {
-        const auto chain = glintbake::bakeDual(src.pixels, src.width, src.height, args.dual);
+        const auto chain = bglint::bakeDual(src.pixels, src.width, src.height, args.dual);
         const double ms = elapsed();
-        glintbake::cli::write_ktx2(args.output, chain);
+        bglint::cli::write_ktx2(args.output, chain);
         report(args, src, chain.mips.size() + 1, ms, &chain);
     } else {
-        const auto levels = glintbake::bake(src.pixels, src.width, src.height, args.options);
+        const auto levels = bglint::bake(src.pixels, src.width, src.height, args.options);
         const double ms = elapsed();
-        glintbake::cli::write_ktx2(args.output, levels);
+        bglint::cli::write_ktx2(args.output, levels);
         report(args, src, levels.size(), ms);
     }
 } catch (const std::exception& e) {
-    std::cerr << "glintbake: " << e.what() << '\n';
+    std::cerr << "bglint: " << e.what() << '\n';
     return 1;
 }

@@ -1,11 +1,11 @@
 #include "sampling.hpp"
-#include <glintbake/adaptive.hpp>
+#include <bglint/adaptive.hpp>
 #include <iostream>
 #include <stdexcept>
 
 namespace {
-using namespace glintbake;
-using namespace glintbake::detail;
+using namespace bglint;
+using namespace bglint::detail;
 void check(bool ok, const char* message) {
     if (!ok)
         throw std::runtime_error(message);

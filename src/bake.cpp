@@ -1,6 +1,6 @@
 #include "sampling.hpp"
 
-namespace glintbake {
+namespace bglint {
 RGBA8 packSingle(Texel p) {
     const auto byte = [](float v) {
         return static_cast<std::uint8_t>(std::lround(255.f * std::clamp(v, 0.f, 1.f)));
@@ -80,4 +80,4 @@ std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint
     return levels;
 }
 
-} // namespace glintbake
+} // namespace bglint

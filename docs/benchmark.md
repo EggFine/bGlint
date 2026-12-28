@@ -5,10 +5,10 @@
 From the repository root, after a Release build with the benchmark enabled, run
 
 ```sh
-./build/glintbake_bench --check
-./build/glintbake_bench > response.csv
-./build/glintbake_bench --profiles > profiles.csv
-python3 bench/plot.py ./build/glintbake_bench
+./build/bglint_bench --check
+./build/bglint_bench > response.csv
+./build/bglint_bench --profiles > profiles.csv
+python3 bench/plot.py ./build/bglint_bench
 ```
 
 The [checked-in results](response.csv) were recorded on Linux x86-64 with GCC 14.2. Floating-point library implementations can change the last printed digit. The profile command reports a separate face-on light sweep from −40° to +40°. The [figure](highlights.svg) uses a fixed exposure and a copper tint. Its traces use the same inverse hyperbolic sine scale across all rows. All numerical scores use linear responses before display mapping.

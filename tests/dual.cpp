@@ -1,4 +1,4 @@
-#include <glintbake/dual.hpp>
+#include <bglint/dual.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 namespace {
-using namespace glintbake;
+using namespace bglint;
 void check(bool b, const char* message) {
     if (!b)
         throw std::runtime_error(message);

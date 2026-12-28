@@ -1,4 +1,4 @@
-#include "glintbake.hlsli"
+#include "bglint.hlsli"
 Texture2DArray<float4> maps : register(t0);
 SamplerState filterState : register(s1);
 Texture2D<float4> mono : register(t2);

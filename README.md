@@ -1,8 +1,8 @@
-# GlintBake
+# bGlint
 
-[中文](README.zh-CN.md) · [Joint solver and evaluation (中文)](docs/joint.md) · [Dual layout (中文)](docs/dual.md) · [Benchmark](docs/benchmark.md) · [Roadmap](docs/ROADMAP.md)
+[中文](README.zh-CN.md) · [Joint solver and evaluation (中文)](docs/joint.md) · [Dual layout (中文)](docs/dual.md) · [Benchmark](docs/benchmark.md) · [Roadmap](docs/ROADMAP.md) · [Rename guide](docs/rename.md)
 
-GlintBake builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
+bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
 **0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
 
@@ -10,7 +10,7 @@ GlintBake builds mipmaps for tangent-space normals and roughness together. It in
 
 ## Try Studio
 
-Open `GlintBake.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
+Open `bGlint.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
 
 Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the measured camera results, with a selector for the previous release as the baseline. The main preview and exports also work with WebGL disabled.
 
@@ -37,13 +37,13 @@ Use CMake 3.24+, a C++23 toolchain with `std::ios::noreplace` (tested with GCC 1
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
-./build/glintbake examples/normal.png examples/roughness.png -o sample.ktx2
-./build/glintbake examples/normal.png examples/roughness.png --method auto --max-layers 1 --json -o one.ktx2
-./build/glintbake examples/normal.png examples/roughness.png --method auto --json -o selected.ktx2
-./build/glintbake_bench --check
+./build/bglint examples/normal.png examples/roughness.png -o sample.ktx2
+./build/bglint examples/normal.png examples/roughness.png --method auto --max-layers 1 --json -o one.ktx2
+./build/bglint examples/normal.png examples/roughness.png --method auto --json -o selected.ktx2
+./build/bglint_bench --check
 ```
 
-With a Visual Studio generator, use `build/Release/glintbake.exe` and `build/Release/glintbake_bench.exe`. The included 128 × 128 sample produces eight levels down to 1 × 1. Choose a fresh output name for each invocation.
+With a Visual Studio generator, use `build/Release/bglint.exe` and `build/Release/bglint_bench.exe`. The included 128 × 128 sample produces eight levels down to 1 × 1. Choose a fresh output name for each invocation.
 
 ### Texture contract
 
@@ -64,33 +64,33 @@ vec3 normalTS = normalize(nr.rgb * 2.0 - 1.0);
 float roughness = nr.a;
 ```
 
-The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/glintbake.glsl) or [HLSL](shaders/glintbake.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
+The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/bglint.glsl) or [HLSL](shaders/bglint.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
 
 Additional baselines include `--method box` and `--method vmf`. Set `--threads 1` to avoid nested parallelism in a build worker. The CLI accepts at most 67,108,864 pixels per input. Large bakes are CPU and memory intensive.
 
 ## Embed the library
 
-An existing CMake project needs only `add_subdirectory(GlintBake)` and `target_link_libraries(your_target PRIVATE GlintBake::core)`. The CLI, tests and benchmark default to off as a subproject.
+An existing CMake project needs only `add_subdirectory(bGlint)` and `target_link_libraries(your_target PRIVATE bGlint::core)`. The CLI, tests and benchmark default to off as a subproject.
 
 ```cpp
-#include <glintbake/bake.hpp>
+#include <bglint/bake.hpp>
 #include <array>
 
 int main() {
     const std::array pixels{
-        glintbake::Texel{0.15f, 0.f, 1.f, 0.27f},
-        glintbake::Texel{-0.15f, 0.f, 1.f, 0.27f},
+        bglint::Texel{0.15f, 0.f, 1.f, 0.27f},
+        bglint::Texel{-0.15f, 0.f, 1.f, 0.27f},
     };
-    const auto levels = glintbake::bake(pixels, 2, 1);
+    const auto levels = bglint::bake(pixels, 2, 1);
     return levels.back().pixels[0].roughness > 0.27f ? 0 : 1;
 }
 ```
 
-The [single-lobe API](include/glintbake/bake.hpp) returns normalized level zero and all filtered levels. The [two-lobe API](include/glintbake/dual.hpp) returns `DualChain::base` and `mips` starting at LOD 1. Call `packDual` on each filtered texel for the two RGBA8 values.
+The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and all filtered levels. The [two-lobe API](include/bglint/dual.hpp) returns `DualChain::base` and `mips` starting at LOD 1. Call `packDual` on each filtered texel for the two RGBA8 values.
 
-The [adaptive API](include/glintbake/adaptive.hpp) returns a shared base in `dual.base`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
+The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(GlintBake 0.5 CONFIG REQUIRED)` and link `GlintBake::core`. `GlintBake_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DGLINTBAKE_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.5 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 
 ## Reproduce and inspect
 

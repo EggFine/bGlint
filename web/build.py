@@ -1,4 +1,4 @@
-"""Build an offline HTML application with a pinned native GlintBake CLI and WASI SDK."""
+"""Build an offline HTML application with a pinned native bGlint CLI and WASI SDK."""
 import argparse
 import base64
 import csv
@@ -61,9 +61,9 @@ def compile_wasm(sdk, png_root, version, out):
     sources = ["src/bake.cpp", "src/dual.cpp", "src/adaptive.cpp", "src/refine.cpp",
                "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
-                    "-mexec-model=reactor", "-DGLINTBAKE_SERIAL", "-DGLINTBAKE_MEMORY_ONLY",
+                    "-mexec-model=reactor", "-DBGLINT_SERIAL", "-DBGLINT_MEMORY_ONLY",
                     "-DLODEPNG_NO_COMPILE_ENCODER", "-DLODEPNG_NO_COMPILE_DISK",
-                    f'-DGLINTBAKE_VERSION="{version}"', "-Iinclude", "-Icli", "-I"+str(png_root),
+                    f'-DBGLINT_VERSION="{version}"', "-Iinclude", "-Icli", "-I"+str(png_root),
                     *sources, png_root / "lodepng.cpp",
                     "-Wl,--strip-all,-z,stack-size=1048576,--max-memory=805306368",
                     "-lunwind", "-o", out], cwd=ROOT, check=True)
@@ -100,10 +100,12 @@ def benchmark():
 
 
 def build(args, tmp):
-    version = re.search(r"project\(GlintBake VERSION (\S+)", (ROOT / "CMakeLists.txt").read_text())[1]
+    version = re.search(r"project\(bGlint VERSION (\S+)", (ROOT / "CMakeLists.txt").read_text())[1]
     tool = args.cli.resolve()
-    if subprocess.check_output([tool, "--version"], text=True).strip() != version:
-        raise ValueError("Use the matching native GlintBake version")
+    # The old CLI has the same version number but different writer metadata.
+    if (subprocess.check_output([tool, "--version"], text=True).strip() != version or
+            not subprocess.check_output([tool, "--help"], text=True).startswith("bGlint v")):
+        raise ValueError("Use the matching native bGlint version")
     binary = tmp / "glint.wasm"
     compile_wasm(args.sdk, args.png.resolve(), version, binary)
     preset = tile()
@@ -126,7 +128,7 @@ def build(args, tmp):
     html = (HERE / "index.html").read_text(encoding="utf-8")
     for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
-    html = html.replace("@@glintbake.glsl@@", (ROOT / "shaders/glintbake.glsl").read_text(encoding="utf-8"))
+    html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]
     notice += "\n\n" + (HERE / "NOTICES.md").read_text(encoding="utf-8")
     html = html.replace("@@notice@@", markup.escape(notice)).replace("@@version@@", version)

@@ -1,8 +1,8 @@
 #include "sampling.hpp"
-#include <glintbake/adaptive.hpp>
+#include <bglint/adaptive.hpp>
 #include <utility>
 
-namespace glintbake {
+namespace bglint {
 namespace {
 using namespace detail;
 using Errors = std::array<double, 4>;
@@ -178,4 +178,4 @@ std::span<const Level> AdaptiveChain::singleMips(Choice choice) const& {
         return jointMips;
     throw std::invalid_argument("Expected an evaluated single-layer candidate");
 }
-} // namespace glintbake
+} // namespace bglint

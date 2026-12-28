@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>GlintBake · 材质烘焙台</title>
+<title>bGlint · 材质烘焙台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 36 32%27%3E%3Cpath fill=%27%23d0fa71%27 d=%27M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z%27/%3E%3C/svg%3E">
 <style>@@style.css@@</style>
 </head>
@@ -14,7 +14,7 @@
 <symbol id="plus" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></symbol>
 </svg>
 <header><div class="wrap">
-<div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z"/></svg>GlintBake<span>@@version@@</span></div>
+<div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z"/></svg>bGlint<span>@@version@@</span></div>
 <div class="topright"><span class="local"><i></i>本地运行</span><button id="results">材质实测</button><button id="info">使用说明</button></div>
 </div></header>
 <main class="wrap">
@@ -90,7 +90,7 @@
 </section>
 </article>
 </main>
-<footer class="wrap"><span>GlintBake　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
+<footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
 <dialog id="gpu" aria-labelledby="glTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2 id="glTitle">着色器对比 <small>WebGL 2</small></h2>
@@ -159,7 +159,7 @@
 <script id="runtime" type="text/plain">@@worker.js@@</script>
 <script>const assets=@@assets@@;</script>
 <script>@@preview.js@@</script>
-<script id="glint-glsl" type="text/plain">@@glintbake.glsl@@</script>
+<script id="glint-glsl" type="text/plain">@@bglint.glsl@@</script>
 <script>@@shader.js@@</script>
 <script>@@app.js@@</script>
 <script>@@results.js@@</script>

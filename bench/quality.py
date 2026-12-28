@@ -133,7 +133,7 @@ def evaluate(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--bake", type=Path, help="GlintBake CLI, omit to rescore an existing run")
+    parser.add_argument("--bake", type=Path, help="bGlint CLI, omit to rescore an existing run")
     parser.add_argument("--materials", type=Path)
     parser.add_argument("--download", action="store_true")
     args = parser.parse_args()

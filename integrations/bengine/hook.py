@@ -10,13 +10,13 @@ def before(text, anchor, addition):
 
 
 def instrument(text):
-    text = before(text, 'namespace be {', '''#include <glintbake/bengine.hpp>
-extern std::optional<glintbake::bengine::Settings> testBakeOptions;
+    text = before(text, 'namespace be {', '''#include <bglint/bengine.hpp>
+extern std::optional<bglint::bengine::Settings> testBakeOptions;
 
 ''')
     text = before(text, '        std::vector<uint64_t> keys(jobs.size());', '''\
         if (cook && !skin && testBakeOptions) {
-            glintbake::bengine::cookPairs(scene.mesh, [&](size_t i) {
+            bglint::bengine::cookPairs(scene.mesh, [&](size_t i) {
                 const auto& job = jobs.at(i);
                 if (size_t(job.index) != i) throw std::logic_error("Reordered glTF jobs");
                 return imageBytes(root, *job.texture->image);

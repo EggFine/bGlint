@@ -157,7 +157,7 @@ def evaluate(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--bake", type=Path, help="Path to GlintBake executable")
+    parser.add_argument("--bake", type=Path, help="Path to bGlint executable")
     parser.add_argument("--materials", type=Path, help="Verified PNGs listed in polyhaven.txt")
     parser.add_argument("--suite", choices=("initial", "holdout"), default="initial")
     parser.add_argument("--download", action="store_true", help="Download missing CC0 input files")

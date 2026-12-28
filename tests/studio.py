@@ -24,6 +24,9 @@ def test(page, html, native, folder, screenshots, url=None):
         page.set_content(html.read_text(encoding="utf-8"))
     loc = page.locator
     status = loc("#status")
+    assert page.title().startswith("bGlint ")
+    assert loc(".brand").text_content().startswith("bGlint")
+    assert "bGlint" in loc("footer").text_content()
 
     def wait():
         page.wait_for_function("!document.getElementById('bake').classList.contains('busy')",
