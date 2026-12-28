@@ -16,6 +16,14 @@ with tempfile.TemporaryDirectory() as folder:
     r = json.loads(subprocess.check_output(cmd))
     for k in ("auto_log_rgb","radial_log_rgb"):
         assert math.isfinite(r[k]) and r[k] >= 0
+    output=Path(folder)/"hdr.ktx2"
+    selection=json.loads(subprocess.check_output([*cmd,"--select",output]))
+    held=selection["validation"]
+    assert held[selection["selected"]]["log_rgb"]<=held["single"]["log_rgb"]
+    assert selection["levels_tested"]==4 and output.is_file()
+    saved=output.read_bytes()
+    assert subprocess.run([*cmd,"--select",output],capture_output=True).returncode==1
+    assert output.read_bytes()==saved
     for data in (prefix+line*3, prefix+line[:4]+bytes([137,0]), prefix+line[:4]+bytes([0]),
                  b"not an HDR file", prefix.replace(b"+X 8", b"+X 500000")):
         path.write_bytes(data)

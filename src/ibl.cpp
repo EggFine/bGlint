@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "ellipse.hpp"
 #include <bglint/directional.hpp>
 #include <bglint/ibl.hpp>
 
@@ -95,5 +95,32 @@ Float3 Environment::specular(Texel p, Float3 v, float f0, unsigned samples) cons
 Float3 Environment::radial(RGBA8 p, Float3 v, float f0, unsigned samples) const {
     const Vec n{p[0] / 127.5 - 1, p[1] / 127.5 - 1, p[2] / 127.5 - 1};
     return integrate(data, w, h, unit(n), direction(v), p[3] / 255., n.length(), f0, samples);
+}
+Float3 Environment::ellipse(AnisotropicTexel material, Float3 view, float f0, unsigned samples) const {
+    const detail::Ellipse e(material);
+    const auto v = direction(view);
+    if (!(f0 >= 0 && f0 <= 1 && samples && samples <= (1u << 22)))
+        throw std::invalid_argument("Invalid F0 or integration sample count");
+    if (v.dot(e.n) <= 0)
+        return {};
+    std::array<double, 3> total{};
+    for (unsigned i = 0; i < samples; ++i) {
+        // Stretch an isotropic GGX slope. The reflected-direction PDF
+        // follows by multiplying D(h) N.H by 1 / (4 V.H).
+        const double u = (i + .5) / samples, phi = 2 * pi * vanDerCorput(i), r = std::sqrt(u / (1 - u));
+        const auto h = unit(e.n + e.t * (r * std::cos(phi) * e.ax) + e.b * (r * std::sin(phi) * e.ay));
+        const auto vh = v.dot(h);
+        if (vh <= 0)
+            continue;
+        const auto l = h * (2 * vh) + v * (-1);
+        if (l.dot(e.n) <= 0)
+            continue;
+        const auto f = f0 + (1 - f0) * std::pow(std::max(0., 1 - vh), 5);
+        const auto weight = e.response(v, l, h) * f * 4 * vh / (e.density(h) * e.n.dot(h));
+        auto rgb = lookup(data, w, this->h, l);
+        for (int c = 0; c < 3; ++c)
+            total[c] += rgb[c] * weight;
+    }
+    return {float(total[0] / samples), float(total[1] / samples), float(total[2] / samples)};
 }
 } // namespace bglint

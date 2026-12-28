@@ -55,6 +55,16 @@ int main() try {
     reject([&] { (void)env.sample({}); });
     reject([&] { (void)env.specular({}, {0, 0, 1}, 1, 0); });
     reject([&] { (void)env.specular({}, {0, 0, 1}, 2); });
+    const AnisotropicTexel neutral{{128, 128, 255, 190}, {128, 128, 0, 255}};
+    check(std::abs(sky.ellipse(neutral, {0, 0, 1})[0] - standard[0]) < 1.e-5);
+    for (unsigned strength : {0u, 42u, 127u})
+        for (unsigned r : {25u, 96u, 170u, 255u}) {
+            const AnisotropicTexel test{{128, 128, 255, std::uint8_t(r)},
+                                        {std::uint8_t(128 + strength), 128, 0, 255}};
+            auto value = env.ellipse(test, {.8f, .2f, .5f}, 1, 8192);
+            check(value[0] > 0 && value[0] <= 1.002f);
+        }
+    reject([&] { (void)env.ellipse(neutral, {0, 0, 1}, 1, 0); });
     white.back()[0] = -1;
     reject([&] { Environment bad(white, 4, 2); });
     std::cout << "IBL quadrature, furnace and seam checks passed\n";

@@ -1,5 +1,5 @@
 #pragma once
-#include <bglint/bake.hpp>
+#include <bglint/anisotropic.hpp>
 
 namespace bglint {
 using Float3 = std::array<float, 3>;
@@ -14,6 +14,8 @@ class Environment {
     // Input directions need not be normalized. No display transform.
     [[nodiscard]] Float3 specular(Texel surface, Float3 view, float f0 = 1.f,
                                   unsigned samples = 4096) const;
+    [[nodiscard]] Float3 ellipse(AnisotropicTexel material, Float3 view, float f0 = 1.f,
+                                 unsigned samples = 4096) const;
     [[nodiscard]] Float3 radial(RGBA8 packed, Float3 view, float f0 = 1.f,
                                 unsigned samples = 4096) const;
 
