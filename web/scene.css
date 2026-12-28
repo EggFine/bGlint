@@ -291,3 +291,16 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+#scVerdict {
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.8;
+    background: #171f23;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-top: 14px;
+}
+#scVerdict a { color: var(--lime); }
+#scVerdict summary { cursor: pointer; color: var(--dim); }
+#scWorst { margin-left: 14px; }
+#scAblation { white-space: pre-line; font-variant-numeric: tabular-nums; }

@@ -146,7 +146,7 @@ def build(args, tmp):
     bundle = {"validation": validation_report(), "version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "diagnosis.js", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
+    for name in ("style.css", "diagnosis.js", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "motion.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]

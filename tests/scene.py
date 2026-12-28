@@ -210,6 +210,16 @@ def smoke(page, screenshots):
     assert data["risk"]["frames_above_one_percent"] == sum(
         f["rmse"][1] > 1.01*f["rmse"][0] for f in data["frames"])
     assert loc("#scHeat").is_visible()
+    assert loc("#scVerdict").is_visible()
+    assert loc("#scFallback").get_attribute("href") == loc("#save3").get_attribute("href")
+    assert loc("#scRadial").get_attribute("href") == loc("#save7").get_attribute("href")
+    with page.expect_download() as shader:
+        loc("#scShader").click()
+    assert "float glintRadial(" in shader.value.path().read_text(encoding="utf-8")
+    loc("#scMotion").click()
+    assert int(loc("#scFrame").input_value()) == data["motion"]["worst_pair"]["frame"]
+    assert data["diagnosis"]["pair"][1] == data["motion"]["worst_pair"]["frame"]
+    loc("#scMotion").click()
     loc("#scFrame").fill("1")
     first = loc("#scMap").evaluate("e=>e.toDataURL()")
     loc("#scFrame").fill("12")
@@ -217,6 +227,21 @@ def smoke(page, screenshots):
     if screenshots:
         loc("#scFrame").fill("1")
         loc("#scene").screenshot(path=screenshots / "heat.png")
+    loc("#scReverse").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+    reverse = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+    for k in ("log_rmse", "delta_log_rmse"):
+        for i in (0, 1):
+            assert math.isclose(reverse[k][i], data[k][i], abs_tol=1e-10)
+    loc("#scJoint").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+    joint = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+    assert joint["path"] == "joint" and joint["frames"][0]["yaw"] != joint["frames"][-1]["yaw"]
+    stationary = page.evaluate("""() => Scene.check({name:'static',mesh:'plane',af:1,repeat:2,
+        samples:64,frames:Array(12).fill([.54,.36,32])})""")
+    assert stationary["delta_log_rmse"] == [0, 0]
+    assert stationary["motion"]["temporal"] == {"difference": 0, "relative": None, "above_limit": False}
+    assert page.evaluate("r=>{r.log_rmse=[0,1];return Motion.compare(r).status}", stationary)=="exceeded"
     loc("#scLight").fill("-148")
     assert not loc("#scHeat").is_visible()
     assert loc("#scDegrees").text_content() == "-148°" and not loc("#scExport").get_attribute("href")

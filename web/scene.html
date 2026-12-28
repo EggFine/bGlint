@@ -16,6 +16,8 @@
                 <label for="scSplit">分界线</label>
                 <input type="range" id="scSplit" aria-label="分界线" min="0" max="100" value="50">
                 <button id="scGrazing" title="单层推荐和角度拟合，斜视平面，同向光，自动测量">斜视对比</button>
+                <button id="scCamera" title="光源固定，单层与径向对比">径向移镜</button>
+                <button id="scJoint" title="同时移动相机与灯光，单层与径向对比">移镜＋扫光</button>
                 <button id="scReverse" title="固定镜头，光源从 −148° 反向扫到 32°">反向扫光</button>
                 <button id="scSweep" title="固定镜头，光源转过 180°，比较单层推荐和径向拟合">径向扫光</button>
                 <button id="scReset">重置镜头</button>
@@ -48,6 +50,16 @@
         <a id="scExport" download="bGlint-scene.json" aria-disabled="true">导出 JSON</a>
     </div>
     <small id="scNote" role="status"></small>
+    <section id="scVerdict" hidden>
+        <b id="scStatus"></b>
+        <span id="scWorst"></span>
+        <details><summary>检查最差帧对与分项对照</summary><div id="scAblation"></div></details>
+        <div class="scTransport">
+            <a id="scFallback" download>导出常规单层</a>
+            <a id="scRadial" download>导出径向</a>
+            <a id="scShader" download="bglint.glsl">下载 GLSL 与用法</a>
+        </div>
+    </section>
     <section id="scHeat" hidden>
         <canvas id="scMap" width="192" height="108" aria-label="每像素高光误差变化"></canvas>
         <div><b id="scMapTitle">高光误差变化</b>　<span class="benefit">青色改善</span>　<span class="worse">橙色退化</span>

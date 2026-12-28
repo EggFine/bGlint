@@ -55,6 +55,13 @@ const Scene = (() => {
         #endif
         #ifdef PROBE
         layout(location=0) out uvec4 metrics;
+        #ifdef RADIAL
+        layout(location=1) out uvec4 controls;
+        #ifdef CAPTURE
+        layout(location=2) out uvec4 lighting;
+        layout(location=3) out uvec4 filtered;
+        #endif
+        #endif
         #else
         layout(location=0) out vec4 color;
         #ifndef PROFILE
@@ -125,6 +132,12 @@ const Scene = (() => {
             #endif
             #endif
             #ifdef PROBE
+            #ifdef CAPTURE
+            metrics=floatBitsToUint(vec4(uv,dx));
+            controls=floatBitsToUint(vec4(dy,v.xy));
+            lighting=floatBitsToUint(vec4(v.z,l));
+            filtered=floatBitsToUint(a);
+            #else
             // Pixel footprint in UV space. Keep the interpolated frame and
             // light fixed while integrating original texel responses.
             ivec2 extent=textureSize(sourceMap,0);
@@ -141,12 +154,23 @@ const Scene = (() => {
             float rhs=glintEvaluateDual(a,b,v,l);
             #elif defined(RADIAL)
             float rhs=glintEvaluateRadial(a,v,l);
+            // One change per diagnostic, on the same hardware-filtered sample.
+            float loss=clamp(1.-length(a.rgb*2.-1.),0.,.22);
+            float tail=min(a.a,.85*loss);
+            float offPeak=1.-smoothstep(.7071067812,.8660254038,dot(n,h));
+            float confidence=smoothstep(.5,.8660254038,dot(v,l));
+            controls=floatBitsToUint(vec4(
+                glintGGX(baseN,glintRadialRoughness(a,baseN,h,dot(v,l)),v,l,h),
+                glintGGX(n,a.a,v,l,h),
+                glintGGX(n,a.a-tail*confidence,v,l,h),
+                glintGGX(n,a.a-tail*offPeak,v,l,h)));
             #elif defined(DIRECTIONAL)
             float rhs=glintEvaluateDirectional(a,v,l);
             #else
             float rhs=glintGGX(n,rough,v,l,h);
             #endif
             metrics=uvec4(floatBitsToUint(vec3(lhs,rhs,truth/float(SIDE*SIDE))),1u);
+            #endif
             #else
             vec3 radiance;
             #ifndef PROFILE
@@ -281,6 +305,7 @@ const Scene = (() => {
             (profile ? "#define PROFILE\n" : "") +
             (kind.startsWith("radial") ? "#define RADIAL\n" : "") +
             (kind.startsWith("directional") ? "#define DIRECTIONAL\n" : "") +
+            (test === "capture" ? "#define CAPTURE\n" : "") +
             (test ? "#define PROBE\n#define SIDE " + side + "\n" : "");
         return program(name, vertex, prefix + el("glint-glsl").textContent + surface);
     }
@@ -347,7 +372,7 @@ const Scene = (() => {
         main = target(width, height, 2);
         buffers = [target(width, height, 1), target(width, height, 1)];
         profileTarget = null;
-        probe = target(probeW, probeH, 1, true);
+        probe = target(probeW, probeH, 4, true);
     }
     function geometryFor(name) {
         if (models.has(name)) return models.get(name);
@@ -471,7 +496,12 @@ const Scene = (() => {
         gl.viewport(0, 0, test ? probeW : width, test ? probeH : height);
         gl.enable(gl.DEPTH_TEST);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        if (test) gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array(4));
+        if (test) {
+            const count = test === "capture" ? 4 : kind === "radial" ? 2 : 1;
+            gl.drawBuffers(probe.colors.map((_, i) => i < count ? gl.COLOR_ATTACHMENT0 + i : gl.NONE));
+            gl.readBuffer(gl.COLOR_ATTACHMENT0);
+            gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array(4));
+        }
         else {
             gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]);
             if (!profile) gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
@@ -674,7 +704,7 @@ const Scene = (() => {
             }
             ctx.putImageData(image, 0, 0);
             el("scDetail").textContent =
-                "第 " +
+                "第 " + (temporal ? (Number(slider.value)-1) + " → " : "") +
                 slider.value +
                 " 帧　灯光 " +
                 f.light_degrees.toFixed(1) +
@@ -686,6 +716,7 @@ const Scene = (() => {
     }
     function clearMetrics() {
         el("scHeat").hidden = true;
+        el("scVerdict").hidden = true;
         el("scFrame").oninput = null;
         el("scMotion").onclick = null;
         clearCost();
@@ -810,7 +841,27 @@ const Scene = (() => {
             }
         }
     }
-    async function measure(sweep = false) {
+    function readProbe(index, x, y, w = 1, h = 1) {
+        const data = new Uint32Array(4 * w * h);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0 + index);
+        gl.readPixels(x, y, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, data);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error("无法读取诊断数据。");
+        return new Float32Array(data.buffer);
+    }
+    function capture(frame, k, reference, radial) {
+        const x = k % probeW, y = Math.floor(k / probeW);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(x, y, 1, 1);
+        try {
+            drawMesh(camera(frame.yaw, frame.pitch), [0, 0], "capture", null, frame.light_degrees);
+            const data = [0, 1, 2, 3].flatMap(i => [...readProbe(i, x, y)]);
+            return Motion.reference(data, maps[0][0], Number(el("scSamples").value), reference, radial);
+        } finally {
+            gl.disable(gl.SCISSOR_TEST);
+            gl.readBuffer(gl.COLOR_ATTACHMENT0);
+        }
+    }
+    async function measure(sweep = false, track = null) {
         if (busy) {
             cancel();
             note("已取消测量。");
@@ -826,6 +877,7 @@ const Scene = (() => {
             heat = [], motionHeat = [],
             w = probeW,
             h = probeH;
+        const controls = right === "radial" ? new Motion.Controls() : null;
         const sums = [0, 0],
             deltas = [0, 0];
         let count = 0,
@@ -836,8 +888,8 @@ const Scene = (() => {
                 note("测量直射高光　" + (i + 1) + " / " + frames);
                 await new Promise(requestAnimationFrame);
                 if (job !== ticket || !dialog.open) return;
-                const [theta, phi] = sweep ? [yaw, pitch] : pose(i, frames);
-                const degrees = sweep ? (sweep < 0 ? -148 + (180*i)/(frames-1) : 32 - (180*i)/(frames-1)) : Number(el("scLight").value);
+                const [theta, phi] = track ? track.frames[i] : sweep && sweep !== 2 ? [yaw, pitch] : pose(i, frames);
+                const degrees = track ? track.frames[i][2] : sweep ? (sweep < 0 ? -148 + (180*i)/(frames-1) : 32 - (180*i)/(frames-1)) : Number(el("scLight").value);
                 const map = new Float32Array(w * h);
                 heat.push(map);
                 const changes = new Float32Array(w*h);
@@ -847,12 +899,14 @@ const Scene = (() => {
                     values = new Float32Array(raw.buffer);
                 gl.readPixels(0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
                 if (gl.getError() !== gl.NO_ERROR) throw new Error("当前设备不支持整数读回。");
-                let pixels = 0;
+                const variants = controls && readProbe(1, 0, 0, w, h);
+                let pixels = 0, worst = -Infinity, point = null;
                 const per = [0, 0], motion = [0, 0], previousPairs = pairs;
                 for (let k = 0; k < raw.length; k += 4) {
                     if (raw[k + 3] !== 1) continue;
                     pixels++;
                     const target = Math.log1p(values[k + 2]);
+                    if (controls) controls.add(variants, k, target, prior?.raw[k + 3] === 1);
                     for (let j = 0; j < 2; ++j) {
                         const e = Math.log1p(values[k + j]) - target;
                         if (!Number.isFinite(e)) throw new Error("高光读回无效。");
@@ -864,6 +918,11 @@ const Scene = (() => {
                             motion[j] += d * d;
                             changes[k/4] += j ? Math.abs(d) : -Math.abs(d);
                             if (j === 0) pairs++;
+                            else if (controls && changes[k/4] > worst) {
+                                worst = changes[k/4];
+                                point = { pixel: k/4, increase: worst,
+                                    samples: [prior.values, values].map(p => [p[k+2], p[k+1]]) };
+                            }
                         }
                     }
                 }
@@ -879,6 +938,7 @@ const Scene = (() => {
                     overlap: pairs - previousPairs,
                     delta_rmse: pairs > previousPairs ? motion.map((x) => Math.sqrt(x / (pairs - previousPairs))) : null,
                 });
+                if (controls) controls.finish(variants, point);
                 prior = { raw, values };
             }
             if (!pairs) throw new Error("相邻帧没有重叠覆盖。");
@@ -922,11 +982,27 @@ const Scene = (() => {
                 overlap: pairs,
                 log_rmse: rms,
                 delta_log_rmse: delta,
-                path: sweep < 0 ? "reverse" : sweep ? "light" : "camera",
+                path: track ? Motion.kind(track.frames) : sweep === 2 ? "joint" : sweep < 0 ? "reverse" : sweep ? "light" : "camera",
                 frames: path,
             };
-            if (sweep) report.light_degrees = null;
+            if (track) {
+                report.track = track.name;
+                report.light_degrees = report.path === "camera" ? path[0].light_degrees : null;
+            } else if (sweep) report.light_degrees = null;
+            report.motion = Motion.compare(report);
+            if (controls) {
+                const end = report.motion.worst_pair.frame;
+                const { pixel, increase, samples } = controls.points[end-1];
+                report.diagnosis = {
+                    variants: controls.results(count, pairs),
+                    pair: [end-1, end],
+                    pixel_bottom_left: [pixel % w, Math.floor(pixel / w)],
+                    change_in_absolute_error: increase,
+                    footprints: samples.map(([ref, radial], i) => capture(path[end-2+i], pixel, ref, radial)),
+                };
+            }
             showHeat(heat, motionHeat, report);
+            Motion.display(report, assessment.single);
             logURL = URL.createObjectURL(
                 new Blob([JSON.stringify(report, null, 2)], {
                     type: "application/json",
@@ -952,8 +1028,10 @@ const Scene = (() => {
                     count.toLocaleString("zh-CN") +
                     " 个有效像素",
             );
+            return report;
         } catch (e) {
             note(e.message);
+            if (track) throw e;
         } finally {
             if (job === ticket) {
                 lock(false);
@@ -1083,6 +1161,8 @@ const Scene = (() => {
         refresh();
     };
     timingButton.onclick = profile;
+    el("scCamera").onclick = () => sweepLight(0);
+    el("scJoint").onclick = () => sweepLight(2);
     el("scSweep").onclick = () => sweepLight(1);
     el("scReverse").onclick = () => sweepLight(-1);
     function sweepLight(direction) {
@@ -1093,6 +1173,24 @@ const Scene = (() => {
     }
     run.onclick = () => measure();
     return {
+        async check(track) {
+            if (busy || !dialog.open || !extensions || track.frames.length !== frames ||
+                track.af > extensions.maxAF) throw new Error("轨迹或过滤倍率不可用。");
+            for (const [control, value] of [[mesh, track.mesh], [af, track.af],
+                [el("scRepeat"), track.repeat], [el("scSamples"), track.samples]]) {
+                control.value = value;
+                if (control.value !== String(value)) throw new Error("不支持的轨迹参数。");
+            }
+            taa.checked = false;
+            el("scBase").value = "single";
+            choice.value = "radial";
+            reset();
+            update();
+            if (run.disabled) throw new Error(el("sceneAlert").textContent);
+            const result = await measure(0, track);
+            if (!result) throw new Error("复核中断。");
+            return result;
+        },
         set(value) {
             maps = value;
         },
