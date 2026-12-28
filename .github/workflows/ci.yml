@@ -114,6 +114,7 @@ jobs:
       - run: python bench/guard_report.py
       - run: python tests/timing.py
       - run: python tests/study.py
+      - run: python bench/track_totals.py
 
   studio:
     runs-on: ubuntu-24.04
