@@ -178,6 +178,8 @@ h2 {
     gap: 4px;
 }
 .preset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     margin: 16px 0;
 }
 .preset button {

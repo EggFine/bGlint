@@ -70,7 +70,8 @@ struct Size {
     }
 };
 
-Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37) {
+Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37,
+             bool directional = false) {
     Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
     const auto count = std::uint32_t(levels.size());
     const Bytes dfd = descriptor(format);
@@ -78,6 +79,8 @@ Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37
     Bytes metadata;
     if (layers == 2)
         writer += " (dual-xy-r-weight-v1)";
+    if (directional)
+        writer += " (directional-xy-tail-peak-v1)";
     u32(metadata, std::uint32_t(writer.size() + 1));
     metadata.insert(metadata.end(), writer.begin(), writer.end());
     metadata.push_back(0);
@@ -120,8 +123,9 @@ Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37
 }
 
 template <class Get>
-void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get pixel) {
-    const auto prefix = header(levels, layers);
+void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get pixel,
+           bool directional = false) {
+    const auto prefix = header(levels, layers, 37, directional);
     sink(prefix);
     for (std::size_t lod = levels.size(); lod-- > 0;) {
         const auto [w, h] = levels[lod];
@@ -200,6 +204,21 @@ void emit_ktx2(const Sink& sink, SingleView levels) {
     });
 }
 
+void emit_ktx2(const Sink& sink, const DirectionalChain& chain) {
+    if (chain.levels.empty())
+        throw std::invalid_argument("Missing directional base");
+    std::vector<Size> sizes;
+    for (const auto& level : chain.levels) {
+        if (!level.width || !level.height ||
+            std::uint64_t(level.width) * level.height != level.pixels.size())
+            throw std::invalid_argument("Invalid directional level");
+        sizes.push_back({level.width, level.height});
+    }
+    write(
+        sink, sizes, 1,
+        [&](std::size_t lod, std::size_t i, unsigned) { return chain.levels[lod].pixels[i]; }, true);
+}
+
 void emit_ktx2(const Sink& sink, const DualChain& chain) {
     std::vector<Size> sizes{{chain.base.width, chain.base.height}};
     for (const auto& l : chain.mips)
@@ -220,6 +239,9 @@ void write_ktx2(const std::filesystem::path& path, BlockView view) {
 }
 void write_ktx2(const std::filesystem::path& path, SingleView levels) {
     toFile(path, levels);
+}
+void write_ktx2(const std::filesystem::path& path, const DirectionalChain& chain) {
+    toFile(path, chain);
 }
 void write_ktx2(const std::filesystem::path& path, const DualChain& chain) {
     toFile(path, chain);

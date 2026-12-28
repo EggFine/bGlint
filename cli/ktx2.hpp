@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bglint/compress.hpp>
+#include <bglint/directional.hpp>
 
 #include <functional>
 #ifndef BGLINT_MEMORY_ONLY
@@ -14,6 +15,7 @@ struct BlockView {
     bool roughness = false;
 };
 void emit_ktx2(const Sink& sink, BlockView view);
+void emit_ktx2(const Sink& sink, const DirectionalChain& chain);
 struct SingleView {
     const Level& base;
     std::span<const Level> mips;
@@ -23,6 +25,7 @@ void emit_ktx2(const Sink& sink, std::span<const Level> levels);
 void emit_ktx2(const Sink& sink, const DualChain& chain);
 #ifndef BGLINT_MEMORY_ONLY
 void write_ktx2(const std::filesystem::path& path, BlockView view);
+void write_ktx2(const std::filesystem::path& path, const DirectionalChain& chain);
 // RGBA8 UNORM, linear. RGB = normal remapped to [0,1], A = roughness.
 void write_ktx2(const std::filesystem::path& path, SingleView levels);
 void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels);

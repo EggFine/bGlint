@@ -1,0 +1,16 @@
+synthetic_wood_nor_gl.png a6906c01276e76a108236412c28fbecec450a00201bc97a6fd76872836a06e1c https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/synthetic_wood/synthetic_wood_nor_gl_1k.png
+synthetic_wood_Rough.png 100e3a8329e956805bf48c98e1503a5ad0297ad1b2c01ac7eb340ae77664dbd0 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/synthetic_wood/synthetic_wood_rough_1k.png
+rocky_gravel_nor_gl.png 5dbee9826e60de7d5824fb1f1ce6d20e3fd465a39e1cf0e0ff60421e5a182dab https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_gravel/rocky_gravel_nor_gl_1k.png
+rocky_gravel_Rough.png 7ac81bd1eea2e4860b671332b284b7c29789fa20456a0b9f19767c0f6c6d6b6a https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_gravel/rocky_gravel_rough_1k.png
+forest_leaves_04_nor_gl.png 7db97bc793af85f0b56cb860ffa2480a53e6ba3c705ac8343608fcb77d61150d https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_leaves_04/forest_leaves_04_nor_gl_1k.png
+forest_leaves_04_Rough.png 16829657bec9932cb178facb3df1fd6bea3a8274066d9f09a21f52e33c4672a0 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_leaves_04/forest_leaves_04_rough_1k.png
+rocky_terrain_nor_gl.png dea802ceded8d77dddf26f7161afe66d4dff2d2394c2d6ce041041fdb8f5b00f https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_nor_gl_1k.png
+rocky_terrain_Rough.png 7b703599d909cb63f15b14a041b25557e919c8698f7cb10cedd27b32d8380173 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_rough_1k.png
+stacked_stone_wall_nor_gl.png 3c4dd9a457eec01cca705d742bf028a99b25fafbf916b398164a6272e8595a14 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/stacked_stone_wall/stacked_stone_wall_nor_gl_1k.png
+stacked_stone_wall_Rough.png 1c4606eb03caab36099ddb5c7b7366a8ab839aecdd43af105ed5fcf90e57941e https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/stacked_stone_wall/stacked_stone_wall_rough_1k.png
+thatch_roof_angled_nor_gl.png cfe7b6084739d26965b692c25d9d1649e64497b2b27209edbd2ec68d20bb13ce https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/thatch_roof_angled/thatch_roof_angled_nor_gl_1k.png
+thatch_roof_angled_Rough.png 1cfd787cef6bfcb3ee1ff225f509e26585226e16f9367ba46c73936880ea5926 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/thatch_roof_angled/thatch_roof_angled_rough_1k.png
+brick_floor_nor_gl.png 942194de650fe06f5c8de918714fbcc360908dde294db2a83122966b0c675bfc https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_floor/brick_floor_nor_gl_1k.png
+brick_floor_Rough.png 59653e6224ad277b556c1b33f7b978acc7163bed2780be669bced571c0464f50 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_floor/brick_floor_rough_1k.png
+moon_dusted_01_nor_gl.png e3b077f3b76d80acd96b948e118d6508e94788dc82c72bfb143e9b2a2b7a3bf4 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/moon_dusted_01/moon_dusted_01_nor_gl_1k.png
+moon_dusted_01_Rough.png 647c7b5d57a0b207114ffc8e83780037675005295939d325b6874ad4d2344adf https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/moon_dusted_01/moon_dusted_01_rough_1k.png

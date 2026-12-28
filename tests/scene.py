@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+import statistics
 
 from playwright.sync_api import sync_playwright
 
@@ -16,7 +17,7 @@ def wait_preview(page):
     assert not page.locator("#sceneAlert").text_content(), page.locator("#sceneAlert").text_content()
 
 
-def measure(page):
+def measure(page, samples=64):
     loc = page.locator
     loc("#scRun").click()
     page.wait_for_function("!el('scMesh').disabled", timeout=90000)
@@ -24,7 +25,7 @@ def measure(page):
     with page.expect_download() as download:
         loc("#scExport").click()
     data = json.loads(download.value.path().read_text(encoding="utf-8"))
-    assert data["resolution"] == [192, 108] and data["samples_per_pixel"] == 64
+    assert data["resolution"] == [192, 108] and data["samples_per_pixel"] == samples
     assert not data["taa"] and len(data["frames"]) == 12
     assert data["covered"] == sum(f["pixels"] for f in data["frames"])
     assert 0 < data["overlap"] < data["covered"] <= 192 * 108 * 12
@@ -52,11 +53,58 @@ def compress(page, layout):
     assert loc("#scChoice").input_value() == "bc", loc("#sceneAlert").text_content()
 
 
+def profile(page):
+    loc = page.locator
+    page.evaluate("() => { el('scTime').click(); el('scTime').click(); }")
+    assert "已取消" in loc("#scTimeNote").text_content() and loc("#scRun").is_enabled()
+    loc("#scTime").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+    assert loc("#scTimeExport").get_attribute("href"), loc("#scTimeNote").text_content()
+    with page.expect_download() as download:
+        loc("#scTimeExport").click()
+    data = json.loads(download.value.path().read_text(encoding="utf-8"))
+    assert len(data["pairs"]) == len(data["camera_yaw_pitch_radians"]) == 24
+    assert data["resolution"] == [960, 540] and not data["taa"] and not data["environment"]
+    gpu = data["clock"] == "EXT_disjoint_timer_query_webgl2"
+    assert (data["sync_ms"] if gpu else data["gpu_ms"]) is None
+    assert data["warmup_pairs"] == 4
+    for i, pair in enumerate(data["pairs"]):
+        assert pair["left_first"] == (i % 2 == 0)
+        assert len(pair["ms"]) == 2 and all(math.isfinite(x) and x > 0 for x in pair["ms"])
+    for side, stats in enumerate(data["gpu_ms"] if gpu else data["sync_ms"]):
+        values = [pair["ms"][side] for pair in data["pairs"]]
+        assert math.isclose(statistics.median(values), stats["median_ms"])
+        assert sorted(values)[22] == stats["p95_ms"]
+    print(data["clock"], data["left"], data["right"], "validated", flush=True)
+    return data
+
+
+def timer_unit(page):
+    # Exercise disjoint retry and cleanup deterministically even on software-only CI.
+    # These injected values never enter the browser UI, exports or measured CSVs.
+    ok = page.evaluate("""async () => {
+        let issued=0, removed=0, disjoint=true, polls=0;
+        const gl={
+            createQuery:()=>({index:issued++}), deleteQuery:()=>++removed,
+            getParameter:()=>{ if (issued===2 && disjoint) { disjoint=false; return true; } return false; },
+            getQueryParameter:(q,k)=>k===1 ? ++polls>1 : (q.index+1)*1000000,
+            QUERY_RESULT_AVAILABLE:1, QUERY_RESULT:2, NO_ERROR:0, getError:()=>0,
+            readPixels:()=>{}, isContextLost:()=>false, beginQuery:()=>{},endQuery:()=>{},flush:()=>{}
+        };
+        let data=await timeDrawPairs({gl,timer:{},active:()=>true,draw:()=>{},progress:()=>{},
+                                      warmup:1,count:2});
+        return removed===6 && issued===6 && data.discarded_pairs===1 && data.sync_ms===null &&
+               data.pairs[0].ms.join(',')==='3,4' && data.pairs[1].ms.join(',')==='6,5';
+    }""")
+    assert ok
+
+
 def smoke(page, screenshots):
     loc = page.locator
     loc("#openScene").click()
     wait_preview(page)
     print(loc("#scDevice").text_content(), flush=True)
+    timer_unit(page)
     # Cancel in the same task to avoid a timing-dependent test.
     page.evaluate("() => { el('scRun').click(); el('scRun').click(); }")
     assert "已取消" in loc("#scNote").text_content() and loc("#scMesh").is_enabled()
@@ -76,6 +124,20 @@ def smoke(page, screenshots):
     same = measure(page)
     for key in ("log_rmse", "delta_log_rmse"):
         assert same[key][0] == same[key][1] == original[key][0] > 0
+    loc("#scBase").select_option("vmf")
+    loc("#scChoice").select_option("directional")
+    loc("#scSamples").select_option("256")
+    directional = measure(page, 256)
+    assert directional["right"] == "directional" and directional["peak_source"]
+    timing = profile(page)
+    assert timing["left"] == "vmf" and timing["right"] == "directional"
+    assert loc("#scExport").get_attribute("href")
+    if screenshots:
+        wait_preview(page)
+        loc("#scene").screenshot(path=screenshots / "directional.png")
+    loc("#scSamples").select_option("64")
+    loc("#scBase").select_option("box")
+    assert not loc("#scTimeExport").get_attribute("href")
     loc("#scMesh").select_option("bottle")
     loc("#scChoice").select_option("dual")
     loc("#scEnv").check()
@@ -107,6 +169,26 @@ def smoke(page, screenshots):
         assert data["compression"]["format"] == layout
         assert data["log_rmse"][0] != data["log_rmse"][1]
         loc("#scene .close").click()
+    loc('[data-demo="3"]').click()
+    page.wait_for_function("assessment || el('status').classList.contains('problem')", timeout=180000)
+    assert loc("#openScene").is_enabled(), loc("#status").text_content()
+    loc("#openScene").click()
+    loc("#scTAA").check()
+    loc("#scGrazing").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=90000)
+    assert loc("#scExport").get_attribute("href"), loc("#scNote").text_content()
+    data = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+    assert data["texture_size"] == [1024, 1024] and data["mesh"] == "plane"
+    assert data["light_degrees"] == 32 and loc("#scDegrees").text_content() == "32°"
+    assert (data["anisotropy"], data["samples_per_pixel"]) == (4, 64)
+    assert data["left"] == data["peak_source"] == "joint" and data["right"] == "directional"
+    assert data["log_rmse"][1] < data["log_rmse"][0], data["log_rmse"]
+    if screenshots:
+        wait_preview(page)
+        loc("#scene").screenshot(path=screenshots / "rocks.png")
+    loc("#scLight").fill("-148")
+    assert loc("#scDegrees").text_content() == "-148°" and not loc("#scExport").get_attribute("href")
+    loc("#scene .close").click()
     page.set_viewport_size({"width": 320, "height": 820})
     loc("#openScene").click()
     assert loc("#scene").evaluate("node => node.scrollWidth <= node.clientWidth")

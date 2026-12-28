@@ -51,13 +51,15 @@ API(compare) const char* compare(float minImprovement, float minDrop) try {
 }
 
 API(encode) unsigned char* encode(unsigned method) try {
-    if (candidates.dual.base.pixels.empty() || method > 5)
+    if (candidates.dual.base.pixels.empty() || method > 6)
         throw std::invalid_argument("Invalid job");
     output.clear();
     const auto append = [](std::span<const unsigned char> bytes) {
         output.insert(output.end(), bytes.begin(), bytes.end());
     };
-    if (method == 2) {
+    if (method == 6) {
+        cli::emit_ktx2(append, makeDirectional(candidates, 1));
+    } else if (method == 2) {
         cli::emit_ktx2(append, candidates.dual);
     } else {
         const auto mips = candidates.singleMips(method == 5   ? Choice::vmf

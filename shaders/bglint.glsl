@@ -38,6 +38,25 @@ float glintEvaluateDual(vec4 a, vec4 b, vec3 v, vec3 l) {
     return glintLobe(a, v, l, h) + glintLobe(b, v, l, h);
 }
 
+// Directional RGBA8 only. The 30 to 45 degree transition is in N.H,
+// after texture filtering. Fetch once, then evaluate for each direct light.
+float glintDirectionalRoughness(vec4 data, vec3 n, vec3 h) {
+    float t = smoothstep(0.7071067812, 0.8660254038, dot(n,h));
+    return mix(data.b, data.a, t);
+}
+float glintEvaluateDirectional(vec4 data, vec3 v, vec3 l) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    vec3 h = normalize(v+l);
+    vec3 n = glintNormal(data.rg);
+    return glintGGX(n, glintDirectionalRoughness(data,n,h), v, l, h);
+}
+float glintDirectional(sampler2D material, vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateDirectional(texture(material, uv), v, l);
+}
+float glintDirectionalLod(sampler2D material, vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateDirectional(textureLod(material, uv, lod), v, l);
+}
+
 // One linear RGBA8 or BC7 texture.
 float glintSingle(sampler2D material,
                     vec2 uv, vec3 v, vec3 l) {

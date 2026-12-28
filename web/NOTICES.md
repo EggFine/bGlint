@@ -803,3 +803,9 @@ Mesh data from Microsoft's Water Bottle, 2017, CC0 1.0 Universal.
 https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle
 https://creativecommons.org/publicdomain/zero/1.0/
 Only the mesh buffer is embedded. Studio applies the user's own material.
+
+## Rocks Ground 01
+
+Unmodified 1K OpenGL normal and roughness maps from Poly Haven. CC0.
+https://polyhaven.com/a/rocks_ground_01
+https://polyhaven.com/license

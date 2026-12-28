@@ -83,8 +83,16 @@
     top: auto;
     font: 11px var(--mono);
 }
+#scDegrees {
+    font: 11px var(--mono);
+    color: var(--lime);
+}
+#scGrazing {
+    color: var(--lime);
+}
 .scTransport {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 13px;
     margin-top: 14px;
@@ -153,6 +161,18 @@
     color: #152110;
     font-weight: 600;
 }
+.scMetrics.cost {
+    margin-top: 12px;
+}
+#scTime {
+    color: var(--lime);
+    border-color: #536343;
+}
+#scTimeNote,
+#scNote {
+    display: block;
+}
+#scTimeExport,
 #scExport {
     margin: 0;
 }
@@ -194,6 +214,7 @@
     .scMetrics output {
         font-size: 11px;
     }
+    #scTimeExport,
     #scExport {
         justify-content: center;
         grid-column: 2;

@@ -13,8 +13,8 @@ jobs:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -37,7 +37,7 @@ jobs:
   sanitizers:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: >-
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie"
@@ -51,8 +51,8 @@ jobs:
   camera-math:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install numpy==2.3.5
@@ -64,13 +64,15 @@ jobs:
       - run: python bench/compare_guard.py docs/v06/guard.csv
       - run: python bench/block_report.py docs/v07/blocks.csv
       - run: python bench/scene_report.py docs/v08/scene.csv
+      - run: python bench/directional_report.py docs/v09 --legacy docs/v08/scene.csv
+      - run: python bench/timing_report.py docs/v09/software-timing.json
 
   studio:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install WebAssembly toolchain and browser driver

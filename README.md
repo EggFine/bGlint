@@ -4,9 +4,15 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
-**0.8.0** brings [3D comparisons](docs/scene.md) to the offline Studio. Inspect the actual KTX2 mip chains on an indexed water bottle, a ring or a plane seen at a shallow angle. Drag to rotate or run a 12-frame direct-light measurement and export JSON. The preview supports a studio-light approximation, anisotropic sampling and temporal anti-aliasing. A camera can expose regressions even when a material passes the automatic selector.
+**0.9.0** adds [directional roughness for grazing views](docs/directional.md). One RGBA8 lookup carries normal XY and two roughness values. Use the matching `glintDirectional` shader for direct lights. The mode improved all six 0.8 failure cases and all 16 corresponding cases on eight additional materials. Across 66 standard camera tracks it improved 41 and regressed on 25 versus the single-layer automatic choice. The feature remains opt-in.
 
-![Studio compares the same mesh with two materials and measures both over the full frame.](docs/v08/scene.png)
+![Rocks Ground 01 on the tilted plane, with both methods measured over the same pixels.](docs/v09/rocks.png)
+
+```sh
+./build/bglint examples/rocks_ground_01_nor_gl.png examples/rocks_ground_01_Rough.png --method directional -o rock.ktx2 --json
+```
+
+**0.8.0** brings [3D comparisons](docs/scene.md) to the offline Studio. Inspect the actual KTX2 mip chains on an indexed water bottle, a ring or a plane seen at a shallow angle. Drag to rotate or run a 12-frame direct-light measurement and export JSON. The preview supports a studio-light approximation, anisotropic sampling and temporal anti-aliasing. A camera can expose regressions even when a material passes the automatic selector.
 
 **0.7.0** adds CPU block encoding and [selection after BC5 / BC7 compression](docs/compression.md). Studio includes the same compressor under **GPU 块压缩**. Both layouts are linear, single-layer KTX2. Use fresh paths for both files of a pair.
 
@@ -23,7 +29,9 @@ bGlint builds mipmaps for tangent-space normals and roughness together. It integ
 
 Open `bGlint.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
 
-Choose **3D 场景** to compare a baseline with the selected material. To test a BC layout, compress it first. WebGL 2 needs BPTC for BC7 and RGTC for BC5. The left side always uses uncompressed data. **测量移动误差** compares both materials to a 64-sample reference over the same whole mesh. The split position only changes the preview.
+Try **石质地面** (Rocks Ground 01), wait for the local bake, then choose **3D 场景 → 斜视对比**. This sets up the failure case and starts the measurement. **测量绘制耗时** times separate draws at 24 paired poses. Without a device timer it reports CPU time including a synchronous pixel read. The published runs used software WebGL. Physical GPU cost is still unverified.
+
+Choose **3D 场景** to compare a baseline with the selected material. To test a BC layout, compress it first. WebGL 2 needs BPTC for BC7 and RGTC for BC5. The left side always uses uncompressed data. **测量移动误差** compares both materials to a 64- or 256-sample reference over the same whole mesh. The split position only changes the preview.
 
 Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the archived 0.5 camera results with a 0.4 baseline option. The main preview and exports also work with WebGL disabled.
 
@@ -34,6 +42,7 @@ Choose **着色器对比** to compare the original fit against a candidate with 
 | `fit` | RGBA8 | Baseline GGX fit at each mip footprint |
 | `refine` | Same RGBA8 | Adjust roughness at LOD 1 and above to account for interpolation |
 | `joint` | Same RGBA8 | Jointly correct normal and roughness, with a 3° cap per texel relative to fit |
+| `directional` | One RGBA8 layer with a dedicated shader | Blend two roughness values using N·H and evaluate GGX once |
 | `dual` | Two RGBA8 layers | Separate highlight peaks, twice the payload and two GGX evaluations |
 | `auto --max-layers 1` | RGBA8 | Choose box, vMF, fit, refine or joint per material |
 | `auto` | One or two layers | Compare all six. Dispatch the shader using `layers` |
@@ -64,12 +73,13 @@ With a Visual Studio generator, use `build/Release/bglint.exe` and `build/Releas
 | --- | --- |
 | Normal | 8- or 16-bit PNG, RGB mapped to [−1, 1], tangent space, positive Z hemisphere. Use `--flip-y` to invert Y. |
 | Roughness | Aligned 8- or 16-bit PNG of the same dimensions. Perceptual roughness in red by default. Use `--channel g` for a glTF metallic-roughness map. |
-| Single-layer result | KTX2, uncompressed linear `VK_FORMAT_R8G8B8A8_UNORM`. RGB holds the normalized normal remapped to [0, 1]. A holds roughness. |
+| `--method directional` | Linear RGBA8. RG holds normal XY, B off-peak roughness, A near-peak roughness. Reconstruct positive Z after filtering. |
+| Conventional single-layer result | KTX2, uncompressed linear `VK_FORMAT_R8G8B8A8_UNORM`. RGB holds the normalized normal remapped to [0, 1]. A holds roughness. |
 | `--method dual` | Two-layer linear RGBA8 KTX2 array. Each layer holds remapped normal XY, perceptual roughness and weight. |
 
 Treat both inputs as numeric data. The CLI does no color conversion or UV resampling. The two input depths can differ. Z codes of 127 and 32767 are accepted as quantized zero at 8 and 16 bits. Preserve other channels separately if importing a packed source. The loader must keep the supplied mip chain and disable alpha premultiplication.
 
-For the single-layer layout use
+For the conventional RGB normal and alpha roughness layout use
 
 ```glsl
 vec4 nr = texture(materialMap, uv);
@@ -103,10 +113,11 @@ The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and
 
 The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `boxMips`, `vmfMips`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.8 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.9 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 
 ## Reproduce and inspect
 
+- Run `python3 bench/directional_report.py docs/v09 --legacy docs/v08/scene.csv` to check 132 recorded comparisons and the 0.8 baselines. The [C++ API](include/bglint/directional.hpp) can pack an existing guarded adaptive chain.
 - Run `python3 bench/scene_report.py docs/v08/scene.csv` for the WebGL mesh checks. See [the reproduction notes](docs/scene.md) for the offline browser tests.
 - Run `python3 bench/results.py docs/v05 --previous docs` for the [0.5 benchmark](bench/quality.py). Inspect [per-material decisions](docs/v05/choices.csv) and [1K and 4K resource costs](docs/v05/scale.csv). The [method and reproduction notes](docs/joint.md) cover independent validation, outliers and limitations.
 - [Synthetic benchmark](docs/benchmark.md) covers 192 held-out lighting probes per surface.

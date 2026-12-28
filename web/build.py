@@ -59,7 +59,7 @@ def b64(data):
 
 
 def compile_wasm(sdk, png_root, version, out):
-    sources = ["src/bake.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp",
+    sources = ["src/bake.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp", "src/directional.cpp",
                "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
                     "-mexec-model=reactor", "-DBGLINT_SERIAL", "-DBGLINT_MEMORY_ONLY",
@@ -114,7 +114,7 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "refine", "dual", "joint", "box", "vmf"):
+    for mode in ("fit", "refine", "dual", "joint", "box", "vmf", "directional"):
         path = tmp / (mode + ".ktx2")
         subprocess.run([tool, normal, rough, "--method", mode, "-o", path], check=True)
         baked.append(b64(path.read_bytes()))
@@ -124,13 +124,21 @@ def build(args, tmp):
     if selected.read_bytes() != (tmp / (report["selected"] + ".ktx2")).read_bytes():
         raise ValueError("Automatic output differs from chosen preset")
     waves = [(ROOT / "examples" / (file+".png")).read_bytes() for file in ("normal", "roughness")]
+    manifest = {name: digest for name, digest, _ in
+                (row.split() for row in (ROOT / "bench/unseen.txt").read_text().splitlines())}
+    rocks = []
+    for name in ("rocks_ground_01_nor_gl.png", "rocks_ground_01_Rough.png"):
+        raw = (ROOT / "examples" / name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != manifest[name]:
+            raise ValueError(f"Unexpected Poly Haven input: {name}")
+        rocks.append(raw)
     bottle = (ROOT / "examples/WaterBottle.bin").read_bytes()
     if hashlib.sha256(bottle).hexdigest() != "e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e":
         raise ValueError("Unexpected Water Bottle buffer layout")
-    bundle = {"version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
+    bundle = {"version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
+    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]

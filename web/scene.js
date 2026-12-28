@@ -9,7 +9,8 @@ const Scene = (() => {
     const af = el("scAF"),
         taa = el("scTAA"),
         play = el("scPlay"),
-        run = el("scRun");
+        run = el("scRun"),
+        timingButton = el("scTime");
     const probeW = 192,
         probeH = 108,
         frames = 12;
@@ -56,7 +57,9 @@ const Scene = (() => {
         layout(location=0) out uvec4 metrics;
         #else
         layout(location=0) out vec4 color;
+        #ifndef PROFILE
         layout(location=1) out vec4 motion;
+        #endif
         #endif
 
         // Analytical proxy for a studio HDR environment. Integrate spherical
@@ -72,7 +75,7 @@ const Scene = (() => {
                 +vec3(2.9,3.8,5.8)*panel(r,vec3(.85,.28,-.6),.035,s)
                 +vec3(6.,4.2,2.9)*panel(r,vec3(-.25,.7,-.8),.016,s);
         }
-        vec3 shade(mat3 basis,vec3 n,float rough,vec3 v,vec3 l) {
+        vec3 shade(mat3 basis,vec3 n,float rough,vec3 v,vec3 l,float skyRough) {
             rough=max(.075,rough);
             vec3 h=normalize(v+l);
             vec3 f0=mix(vec3(.04),tint,metallic);
@@ -81,10 +84,11 @@ const Scene = (() => {
             vec3 diffuse=tint*(1.-metallic);
             vec3 value=vec3(3.1,2.97,2.8)*(diffuse*nl/3.141593+f*glintGGX(n,rough,v,l,h));
             if(environment) {
+                skyRough=max(.075,skyRough);
                 vec3 r=basis*reflect(-v,n);
                 float grazing=pow(1.-clamp(dot(n,v),0.,1.),5.);
-                vec3 fresnel=f0+(max(vec3(1.-rough),f0)-f0)*grazing;
-                value+=studio(r,rough)*fresnel+diffuse*(.17+.12*(basis*n).y);
+                vec3 fresnel=f0+(max(vec3(1.-skyRough),f0)-f0)*grazing;
+                value+=studio(r,skyRough)*fresnel+diffuse*(.17+.12*(basis*n).y);
             }
             return value;
         }
@@ -94,8 +98,10 @@ const Scene = (() => {
             vec3 v=transpose(basis)*normalize(eye-P);
             vec3 l=transpose(basis)*light;
             vec2 dx=dFdx(uv),dy=dFdy(uv);
+            #ifndef PROFILE
             vec4 base=textureGrad(leftMap,uv,dx,dy);
             vec3 baseN=normalize(base.rgb*2.-1.);
+            #endif
             #ifdef DUAL
             vec4 a=textureGrad(rightMap,vec3(uv,0.),dx,dy);
             vec4 b=textureGrad(rightMap,vec3(uv,1.),dx,dy);
@@ -104,6 +110,9 @@ const Scene = (() => {
             #ifdef PAIR
             vec3 n=glintNormal(a.rg);
             float rough=textureGrad(roughMap,uv,dx,dy).g;
+            #elif defined(DIRECTIONAL)
+            vec3 n=glintNormal(a.rg);
+            float rough=glintDirectionalRoughness(a,n,normalize(v+l));
             #else
             vec3 n=normalize(a.rgb*2.-1.);
             float rough=a.a;
@@ -111,12 +120,12 @@ const Scene = (() => {
             #endif
             #ifdef PROBE
             // Pixel footprint in UV space. Keep the interpolated frame and
-            // light fixed while integrating 8x8 original texel responses.
+            // light fixed while integrating original texel responses.
             ivec2 extent=textureSize(sourceMap,0);
             float truth=0.;
             vec3 h=normalize(v+l);
-            for(int j=0;j<8;++j)for(int i=0;i<8;++i){
-                vec2 offset=(vec2(i,j)+.5)/8.-.5;
+            for(int j=0;j<SIDE;++j)for(int i=0;i<SIDE;++i){
+                vec2 offset=(vec2(i,j)+.5)/float(SIDE)-.5;
                 vec2 q=fract(uv+dx*offset.x+dy*offset.y);
                 vec4 p=texelFetch(sourceMap,min(ivec2(q*vec2(extent)),extent-1),0);
                 truth+=glintGGX(normalize(p.rgb*2.-1.),p.a,v,l,h);
@@ -124,23 +133,32 @@ const Scene = (() => {
             float lhs=glintGGX(baseN,base.a,v,l,h);
             #ifdef DUAL
             float rhs=glintEvaluateDual(a,b,v,l);
+            #elif defined(DIRECTIONAL)
+            float rhs=glintEvaluateDirectional(a,v,l);
             #else
             float rhs=glintGGX(n,rough,v,l,h);
             #endif
-            metrics=uvec4(floatBitsToUint(vec3(lhs,rhs,truth/64.)),1u);
+            metrics=uvec4(floatBitsToUint(vec3(lhs,rhs,truth/float(SIDE*SIDE))),1u);
             #else
             vec3 radiance;
-            if(gl_FragCoord.x<divider)radiance=shade(basis,baseN,base.a,v,l);
-            else {
+            #ifndef PROFILE
+            if(gl_FragCoord.x<divider)radiance=shade(basis,baseN,base.a,v,l,base.a);
+            else
+            #endif
+            {
                 #ifdef DUAL
-                radiance=a.a*shade(basis,glintNormal(a.rg),a.b,v,l)
-                    +b.a*shade(basis,glintNormal(b.rg),b.b,v,l);
+                radiance=a.a*shade(basis,glintNormal(a.rg),a.b,v,l,a.b)
+                    +b.a*shade(basis,glintNormal(b.rg),b.b,v,l,b.b);
+                #elif defined(DIRECTIONAL)
+                radiance=shade(basis,n,rough,v,l,a.a);
                 #else
-                radiance=shade(basis,n,rough,v,l);
+                radiance=shade(basis,n,rough,v,l,rough);
                 #endif
             }
             color=vec4(radiance/(vec3(1.)+radiance),.1/gl_FragCoord.w);
+            #ifndef PROFILE
             motion=vec4(.5*prior.xy/prior.w+.5,prior.w*.1,1.);
+            #endif
             #endif
         }`;
     const triangle = `#version 300 es
@@ -191,7 +209,8 @@ const Scene = (() => {
             vec3 srgb=pow(max(vec3(0.),c.rgb),vec3(1./2.2));
             result=vec4(c.a>=.999?bg*(1.-.68*shadow):srgb,1.);
         }`;
-    let gl, extensions, geometry, main, buffers, probe, models, maps, right, left, selected;
+    let gl, extensions, geometry, main, buffers, probe, profileTarget, models, maps, right, left, selected;
+    let timingURL;
     let previous,
         index,
         step,
@@ -243,21 +262,24 @@ const Scene = (() => {
         programs.set(name, result);
         return result;
     }
-    function meshProgram(kind, test) {
-        const name = kind + test;
+    function meshProgram(kind, test, profile = false) {
+        const side = test && el("scSamples").value === "256" ? 16 : 8;
+        const name = kind + test + side + profile;
         if (programs.has(name)) return programs.get(name);
         const prefix =
             "#version 300 es\nprecision highp float;\nprecision highp int;\n" +
             "precision highp sampler2D;\nprecision highp sampler2DArray;\n" +
             (kind === "dual" ? "#define DUAL\n" : kind === "pair" ? "#define PAIR\n" : "") +
-            (test ? "#define PROBE\n" : "");
+            (profile ? "#define PROFILE\n" : "") +
+            (kind === "directional" ? "#define DIRECTIONAL\n" : "") +
+            (test ? "#define PROBE\n#define SIDE " + side + "\n" : "");
         return program(name, vertex, prefix + el("glint-glsl").textContent + surface);
     }
-    function target(w, h, count, integer = false) {
+    function target(w, h, count, integer = false, profile = false) {
         const fbo = gl.createFramebuffer(),
             colors = [];
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-        const internal = integer ? gl.RGBA32UI : extensions.hdr ? gl.RGBA16F : gl.RGBA8;
+        const internal = integer ? gl.RGBA32UI : extensions.hdr && !profile ? gl.RGBA16F : gl.RGBA8;
         for (let i = 0; i < count; i++) {
             const tex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -270,7 +292,7 @@ const Scene = (() => {
             colors.push(tex);
         }
         gl.drawBuffers(colors.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-        if (integer || count === 2) {
+        if (integer || count === 2 || profile) {
             const z = gl.createRenderbuffer();
             gl.bindRenderbuffer(gl.RENDERBUFFER, z);
             gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
@@ -311,6 +333,7 @@ const Scene = (() => {
         models = new Map();
         main = target(width, height, 2);
         buffers = [target(width, height, 1), target(width, height, 1)];
+        profileTarget = null;
         probe = target(probeW, probeH, 1, true);
     }
     function geometryFor(name) {
@@ -387,7 +410,9 @@ const Scene = (() => {
     }
     function configure() {
         geometry = geometryFor(mesh.value);
+        el("scDegrees").textContent = el("scLight").value + "°";
         left = el("scBase").value;
+        if (left === "single") left = assessment.single;
         selected = choice.value;
         if (selected === "auto") selected = oneLayer ? assessment.single : assessment.selected;
         el("scLeft").textContent = labels[left];
@@ -401,7 +426,7 @@ const Scene = (() => {
             if (planes.length === 2) upload("rough", compressed(planes[1]));
             el("scRight").textContent = report.format.toUpperCase() + " · " + labels[report.selected];
         } else {
-            right = selected === "dual" ? "dual" : "single";
+            right = ["dual", "directional"].includes(selected) ? selected : "single";
             upload(selected, maps[modes.indexOf(selected)]);
         }
         if (extensions.af)
@@ -424,8 +449,10 @@ const Scene = (() => {
         gl.bindTexture(type, tex);
         gl.uniform1i(loc, slot);
     }
-    function drawMesh(view, offset, test) {
-        const f = test ? probe : main;
+    function drawMesh(view, offset, test, profileSide = null) {
+        const profile = profileSide !== null;
+        const f = profile ? profileTarget : test ? probe : main;
+        const kind = profileSide === 0 ? "single" : right;
         gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
         gl.viewport(0, 0, test ? probeW : width, test ? probeH : height);
         gl.enable(gl.DEPTH_TEST);
@@ -433,9 +460,9 @@ const Scene = (() => {
         if (test) gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array(4));
         else {
             gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]);
-            gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+            if (!profile) gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
         }
-        const { id, uniform: u } = meshProgram(right, test);
+        const { id, uniform: u } = meshProgram(kind, test, profile);
         gl.useProgram(id);
         gl.bindVertexArray(geometry.vao);
         const back = previous || { view, offset };
@@ -455,16 +482,16 @@ const Scene = (() => {
         };
         gl.uniform3fv(u("tint"), colors[surfaceName]);
         gl.uniform1f(u("metallic"), surfaceName === "ceramic" ? 0 : 0.94);
-        gl.uniform1i(u("environment"), Number(el("scEnv").checked));
+        gl.uniform1i(u("environment"), Number(!profile && el("scEnv").checked));
         gl.uniform1f(u("divider"), (Number(split.value) * width) / 100);
         const use = (name, i, key) => {
             const texture = textures.get(key);
             bind(u(name), i, texture.id, texture.type);
         };
-        use("leftMap", 0, left);
-        use("rightMap", 1, selected);
+        if (!profile) use("leftMap", 0, left);
+        use("rightMap", 1, profileSide === 0 ? left : selected);
         if (test) use("sourceMap", 2, "fit");
-        if (right === "pair") use("roughMap", 3, "rough");
+        if (kind === "pair") use("roughMap", 3, "rough");
         gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
@@ -577,7 +604,23 @@ const Scene = (() => {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(frame);
     }
+    const timingNote = (text) => {
+        el("scTimeNote").textContent = text;
+    };
+    function clearCost() {
+        if (timingURL) URL.revokeObjectURL(timingURL);
+        timingURL = null;
+        el("scTimeExport").removeAttribute("href");
+        el("scTimeExport").setAttribute("aria-disabled", "true");
+        el("scMedian").textContent = el("scP95").textContent = "—";
+        timingNote(
+            extensions?.timer
+                ? "设备计时　·　每侧单独绘制，预热后交替测量 24 对画面。"
+                : "同步计时　·　含 CPU 提交与读回，无法单独测量 GPU。",
+        );
+    }
     function clearMetrics() {
+        clearCost();
         if (logURL) URL.revokeObjectURL(logURL);
         logURL = null;
         el("scExport").removeAttribute("href");
@@ -595,9 +638,12 @@ const Scene = (() => {
         clearMetrics();
         refresh();
     }
-    function lock(state) {
+    function lock(state, timing = false) {
         busy = state;
-        run.textContent = state ? "取消测量" : "测量移动误差";
+        run.disabled = state && timing;
+        timingButton.disabled = state && !timing;
+        run.textContent = state && !timing ? "取消测量" : "测量移动误差";
+        timingButton.textContent = state && timing ? "取消计时" : "测量绘制耗时";
         for (const e of dialog.querySelectorAll(
             ".sceneControls input,.sceneControls select,.scTransport button,.scTransport input",
         ))
@@ -607,6 +653,92 @@ const Scene = (() => {
     function cancel() {
         ++ticket;
         lock(false);
+    }
+    function pose(i, count) {
+        const t = i / (count - 1);
+        return [yaw + 0.32 * t, pitch + 0.045 * Math.sin(Math.PI * t)];
+    }
+    async function profile() {
+        if (busy) {
+            cancel();
+            timingNote("已取消计时。");
+            refresh();
+            return;
+        }
+        toggle(false);
+        clearTiming();
+        clearCost();
+        lock(true, true);
+        cancelAnimationFrame(raf);
+        const job = ++ticket,
+            count = 24;
+        try {
+            if (!profileTarget) profileTarget = target(width, height, 1, false, true);
+            const path = Array.from({ length: count }, (_, i) => pose(i, count));
+            const active = () => job === ticket && dialog.open;
+            const measurements = await timeDrawPairs({
+                gl,
+                timer: extensions.timer,
+                active,
+                count,
+                draw: (side, i) => drawMesh(camera(...path[i]), [0, 0], false, side),
+                progress: (i, n, warm) => timingNote((warm ? "预热 " : "交替计时 ") + (i + 1) + " / " + n),
+            });
+            if (!active()) return;
+            const stats = measurements.gpu_ms ?? measurements.sync_ms;
+            const report = {
+                version: assets.version,
+                inputs: names.slice(),
+                renderer: extensions.renderer,
+                software_renderer_detected:
+                    /SwiftShader|llvmpipe|softpipe|software rasterizer|Microsoft Basic Render/i.test(
+                        extensions.renderer,
+                    ),
+                mesh: mesh.value,
+                triangles: geometry.count / 3,
+                resolution: [width, height],
+                framebuffer: "RGBA8",
+                lighting: "direct",
+                taa: false,
+                environment: false,
+                left,
+                right: selected,
+                texture_size: [maps[0][0].w, maps[0][0].h],
+                peak_source: selected === "directional" ? assessment.single : null,
+                compression: selected === "bc" ? Compression.current.report : null,
+                channel: el("channel").value,
+                flip_y: el("flip").checked,
+                tint: el("scTint").value,
+                repeat: Number(el("scRepeat").value),
+                anisotropy: Number(af.value),
+                light_degrees: Number(el("scLight").value),
+                distance: radius,
+                camera_yaw_pitch_radians: path,
+                ...measurements,
+            };
+            timingURL = URL.createObjectURL(
+                new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
+            );
+            el("scTimeExport").href = timingURL;
+            el("scTimeExport").removeAttribute("aria-disabled");
+            for (const [id, key] of [
+                ["scMedian", "median_ms"],
+                ["scP95", "p95_ms"],
+            ])
+                el(id).textContent = stats.map((row) => row[key].toFixed(3)).join(" / ");
+            timingNote(
+                (report.software_renderer_detected ? "软件渲染　·　" : "") +
+                    (measurements.gpu_ms ? "设备计时查询" : "同步耗时（含 CPU 与读回）") +
+                    "　·　24 对独立绘制　·　960 × 540　·　直射光",
+            );
+        } catch (e) {
+            if (job === ticket) timingNote(e.message);
+        } finally {
+            if (job === ticket) {
+                lock(false);
+                refresh();
+            }
+        }
     }
     async function measure() {
         if (busy) {
@@ -633,9 +765,7 @@ const Scene = (() => {
                 note("测量直射高光　" + (i + 1) + " / " + frames);
                 await new Promise(requestAnimationFrame);
                 if (job !== ticket || !dialog.open) return;
-                const t = i / (frames - 1),
-                    theta = yaw + 0.32 * t,
-                    phi = pitch + 0.045 * Math.sin(Math.PI * t);
+                const [theta, phi] = pose(i, frames);
                 drawMesh(camera(theta, phi), [0, 0], true);
                 const raw = new Uint32Array(w * h * 4),
                     values = new Float32Array(raw.buffer);
@@ -689,11 +819,13 @@ const Scene = (() => {
                 channel: el("channel").value,
                 flip_y: el("flip").checked,
                 resolution: [w, h],
-                samples_per_pixel: 64,
+                samples_per_pixel: Number(el("scSamples").value),
+                peak_source: selected === "directional" ? assessment.single : null,
                 lighting: "direct GGX, F=1",
                 taa: false,
                 left,
                 right: selected,
+                texture_size: [maps[0][0].w, maps[0][0].h],
                 compression: selected === "bc" ? Compression.current.report : null,
                 light_degrees: Number(el("scLight").value),
                 repeat: Number(el("scRepeat").value),
@@ -753,12 +885,12 @@ const Scene = (() => {
         try {
             configure();
             alert();
-            run.disabled = false;
+            run.disabled = timingButton.disabled = false;
             refresh();
         } catch (e) {
             toggle(false);
             cancelAnimationFrame(raf);
-            run.disabled = true;
+            run.disabled = timingButton.disabled = true;
             alert(e.message);
         }
     }
@@ -808,6 +940,20 @@ const Scene = (() => {
         clearTiming();
         refresh();
     };
+    el("scGrazing").onclick = () => {
+        mesh.value = "plane";
+        el("scBase").value = "single";
+        choice.value = "directional";
+        el("scLight").value = "32";
+        el("scSamples").value = "64";
+        el("scRepeat").value = "2";
+        af.value = extensions.maxAF >= 4 ? "4" : "1";
+        split.value = "50";
+        el("scRule").style.left = "50%";
+        reset();
+        update();
+        if (!run.disabled) measure();
+    };
     el("scReset").onclick = reset;
     play.onclick = () => {
         if (!playing) clearTiming();
@@ -844,6 +990,7 @@ const Scene = (() => {
         clearMetrics();
         refresh();
     };
+    timingButton.onclick = profile;
     run.onclick = measure;
     return {
         set(value) {
