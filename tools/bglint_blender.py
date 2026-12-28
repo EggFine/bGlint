@@ -5,12 +5,41 @@ Principled BSDF approximates the response. Preserve the original KTX2 for runtim
 """
 
 import argparse
+import hashlib
+import json
+import re
 from pathlib import Path
 import struct
 import sys
 
 
-def read_mip(path, mip):
+def digest(path):
+    with Path(path).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def from_batch(report, asset):
+    # Only the selected local KTX2 is read. No paths from the manifest are followed.
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", asset):
+        raise ValueError("Invalid asset name")
+    data = json.loads(Path(report).read_bytes())
+    if data["schema"] != 1:
+        raise ValueError("Expected a batch report")
+    matches = [j for j in data["jobs"] if j["name"] == asset]
+    if len(matches) != 1:
+        raise ValueError("Select a unique batch asset")
+    path = Path(report).parent / (asset + ".ktx2")
+    meta = matches[0]["outputs"][path.name]
+    if (
+        path.is_symlink()
+        or path.stat().st_size != meta["bytes"]
+        or digest(path) != meta["sha256"]
+    ):
+        raise ValueError("Batch output changed")
+    return path
+
+
+def read_mip(path, mip, *, peak_preview=False):
     with Path(path).open("rb") as f:
         header = f.read(80)
         if len(header) != 80 or not header.startswith(b"\xabKTX 20\xbb\r\n\x1a\n"):
@@ -44,12 +73,27 @@ def read_mip(path, mip):
         tag = f.read(length)
         if len(tag) != length or not tag[4:].startswith(b"KTXwriter\0bGlint "):
             raise ValueError("Unknown KTX2 producer")
+        length_field = struct.unpack_from("<I", tag)[0]
+        if (
+            length_field < 2
+            or (length_field + 3) // 4 * 4 + 4 != length
+            or any(tag[3 + length_field :])
+            or not re.fullmatch(
+                rb"KTXwriter\0bGlint \d+\.\d+\.\d+(?: \([a-z0-9-]+\))?",
+                tag[4 : 3 + length_field],
+            )
+        ):
+            raise ValueError("Malformed writer tag")
         if layers == 2 and b"(ellipse-xyz-r-q-v1)" in tag and b"(dual-" not in tag:
             layout = "ellipse"
         elif (
             layers == 2 and b"(dual-xy-r-weight-v1)" in tag and b"(ellipse-" not in tag
         ):
             layout = "dual"
+        elif not layers and peak_preview and b"(radial-xyz-peak-v1)" in tag:
+            layout = "radial"
+        elif not layers and peak_preview and b"(directional-xy-tail-peak-v1)" in tag:
+            layout = "directional"
         elif not layers and (b"(" not in tag[4:] or b"(clamp-xyz-r-v1)" in tag):
             layout = "single"
         else:
@@ -72,22 +116,37 @@ def read_mip(path, mip):
         return layout, w, h, data, b"(clamp-" in tag
 
 
-def load_material(path, mip=0):
+def load_material(path, mip=0, *, peak_preview=False):
     import bpy
     import numpy as np
 
-    layout, w, h, data, clamp = read_mip(path, mip)
+    layout, w, h, data, clamp = read_mip(path, mip, peak_preview=peak_preview)
     planes = (
         np.frombuffer(data, dtype=np.uint8)
         .reshape(-1, h, w, 4)[:, ::-1]
         .astype(np.float32)
         / 255
     )
+    if layout in ("radial", "directional"):
+        # Only the peak is representable in a Principled node. Preserve alpha.
+        v = planes[0, :, :, :3] * 2 - 1
+        if layout == "directional":
+            v[:, :, 2] = np.sqrt(np.maximum(0, 1 - np.sum(v[:, :, :2] ** 2, axis=2)))
+        planes[0, :, :, :3] = 0.5 + 0.5 * v / np.maximum(
+            1.0e-8, np.linalg.norm(v, axis=2, keepdims=True)
+        )
     name = f"{Path(path).stem} · {layout} · LOD {mip}"
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat["bGlint_layout"] = layout
     mat["bGlint_mip"] = mip
+    mat["bGlint_file"] = Path(path).name
+    mat["bGlint_sha256"] = digest(path)
+    mat["bGlint_preview"] = (
+        "peak only"
+        if layout in ("radial", "directional")
+        else "Principled approximation"
+    )
     nodes = mat.node_tree.nodes
     nodes.clear()
     link = mat.node_tree.links.new
@@ -165,6 +224,14 @@ def main():
 
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("input", type=Path)
+    p.add_argument(
+        "--asset", help="Select a verified job when input is a batch report.json"
+    )
+    p.add_argument(
+        "--peak-preview",
+        action="store_true",
+        help="Allow angular layouts as a peak-only approximation",
+    )
     p.add_argument("--mip", type=int, default=0)
     p.add_argument("--blend", type=Path, required=True)
     p.add_argument("--preview", type=Path)
@@ -174,7 +241,8 @@ def main():
     for path, ext in [(args.blend, ".blend"), (args.preview, ".png")]:
         if path and (path.suffix.lower() != ext or path.exists() or path.is_symlink()):
             raise ValueError(f"Choose a new {ext} file")
-    mat = load_material(args.input, args.mip)
+    path = from_batch(args.input, args.asset) if args.asset is not None else args.input
+    mat = load_material(path, args.mip, peak_preview=args.peak_preview)
     mat.asset_mark()
     scene = bpy.context.scene
     for obj in list(scene.objects):

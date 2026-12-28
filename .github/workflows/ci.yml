@@ -107,6 +107,7 @@ jobs:
       - run: python bench/frame_report.py docs/v10
       - run: python bench/guard_report.py
       - run: python tests/timing.py
+      - run: python tests/study.py
 
   studio:
     runs-on: ubuntu-24.04
@@ -131,6 +132,8 @@ jobs:
       - name: Test offline exports and WebGL 2 with SwiftShader
         run: |
           chrome="$(command -v google-chrome)"
+          python tools/runtime.py out/viewer.html
+          python tests/runtime.py out/viewer.html build/bglint --chromium "$chrome"
           python tests/studio.py out/bGlint.html build/bglint --loopback --chromium "$chrome"
           python tests/webgl.py out/bGlint.html --chromium "$chrome"
           python tests/scene.py out/bGlint.html --chromium "$chrome"

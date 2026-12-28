@@ -18,6 +18,8 @@ endif()
 install(DIRECTORY shaders DESTINATION ${CMAKE_INSTALL_DATADIR}/bGlint)
 if(BGLINT_CLI)
     install(TARGETS bglint bglint_ibl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES tools/runtime.py tools/runtime.html tools/runtime.js
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/bGlint/tools)
     install(FILES tools/bglint_batch.py tools/bglint_blender.py DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY examples DESTINATION ${CMAKE_INSTALL_DATADIR}/bGlint
         FILES_MATCHING PATTERN "*.png" PATTERN "batch.json")

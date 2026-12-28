@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bGlint · KTX2 离线查看器</title>
+<style>
+:root{color-scheme:dark;font:15px/1.6 system-ui;background:#101419;color:#e5ebf3;accent-color:#82e4c6}
+body{max-width:1060px;margin:6vh auto;padding:0 4vw}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:4vw;align-items:start}
+h1{font-size:21px;letter-spacing:.1px;margin:0 0 2em}h1 span,output{color:#82e4c6}
+h2{font-size:22px;overflow-wrap:anywhere}p,small{color:#b1bbc5}
+canvas{display:block;width:100%;background:#171e26;outline:1px solid #31404f}
+label{display:block;margin-top:1.8em}input{display:block;width:100%;margin:.75em 0}
+input::file-selector-button{background:#82e4c6;color:#0e231d;border:none;padding:10px 14px;font-weight:600;border-radius:4px;cursor:pointer}
+output{float:right;font:15px monospace}#notice{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:760px){main{grid-template-columns:auto}body{margin-top:2em}}
+</style>
+<h1><span>bGlint</span>　/　KTX2 离线查看器</h1>
+<main><canvas width="768" height="768" aria-label="切线空间直射高光"></canvas>
+<section><small>WEBGL 2　·　LINEAR RGBA8</small>
+<h2 id="name">打开一份烘焙结果</h2>
+<input id="open" type="file" accept=".ktx2" aria-label="选择 KTX2">
+<p id="notice" role="status">支持单峰、双峰、径向、角度和椭圆布局。文件只在本机读取。</p>
+<label>细节层级 <output id="level"></output><input id="lod" type="range" min="0" max="0" step=".05" value="0"></label>
+<label>光源方位 <output id="degrees"></output><input id="angle" type="range" min="-180" max="180" value="-148"></label>
+<p>着色器直接读取烘焙的各级纹理。滑动到两级之间可观察三线性过滤。这里显示单位菲涅耳的直射高光。</p>
+</section></main>
+<script id="library" type="text/plain">/* GLSL */</script>
+<script>/* RUNTIME */</script>
+<script>
+const el=id=>document.getElementById(id),canvas=document.querySelector("canvas");
+const gl=canvas.getContext("webgl2",{alpha:false,preserveDrawingBuffer:true});
+const library=el("library").textContent;
+let current, generation=0;
+function draw(){
+    if(!current)return;
+    const {program,info,target,texture}=current;
+    gl.useProgram(program);gl.bindTexture(target,texture);
+    const attr=name=>gl.getUniformLocation(program,name);
+    gl.uniform1i(attr("tex"),0);
+    gl.uniform1i(attr("last"),info.last);
+    gl.uniform1i(attr("taps"),1);
+    gl.uniform2f(attr("axis"),1,0);
+    gl.uniform1f(attr("lod"),+el("lod").value);
+    gl.uniform1f(attr("azimuth"),Math.PI*el("angle").value/180);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(gl.getError()!==gl.NO_ERROR)throw Error("WebGL 绘制失败");
+    el("level").value=(+el("lod").value).toFixed(2)+" / "+info.last;
+    el("degrees").value=el("angle").value+"°";
+}
+function release(){
+    if(current){gl.deleteTexture(current.texture);gl.deleteProgram(current.program);current=null;}
+}
+function display(buffer,name){
+    const info=GlintRuntime.parse(buffer);
+    const program=GlintRuntime.program(gl,info,library);
+    let loaded;
+    try{loaded=GlintRuntime.upload(gl,info);}catch(e){gl.deleteProgram(program);throw e;}
+    release();
+    current={info,program,...loaded};
+    el("lod").max=info.last;el("lod").value=0;
+    canvas.width=Math.max(1,Math.round(768*info.width/Math.max(info.width,info.height)));
+    canvas.height=Math.max(1,Math.round(768*info.height/Math.max(info.width,info.height)));
+    draw();
+    el("name").textContent=name;
+    el("notice").textContent=info.width+" × "+info.height+"　/　"+(info.last+1)+" 级　/　"+info.layers+" 层\n"+
+        "glint"+info.mode+"Lod　·　bGlint "+info.version+(info.clamp?"\n边界钳制，单次采样。":"");
+}
+el("open").onchange=async e=>{
+    const file=e.target.files[0], id=++generation;
+    if(!file)return;
+    try{
+        if(file.size>800*1024*1024)throw Error("文件过大");
+        const buffer=await file.arrayBuffer();
+        if(id===generation) display(buffer,file.name);
+    }catch(err){
+        if(id!==generation)return;
+        release();gl.clear(gl.COLOR_BUFFER_BIT);
+        el("name").textContent="未载入";el("notice").textContent=err.message;
+        el("lod").max=0;el("level").value="";
+    }
+};
+el("angle").oninput=el("lod").oninput=draw;
+if(!gl){el("notice").textContent="需要 WebGL 2。";el("open").disabled=true;}
+</script></html>

@@ -12,6 +12,9 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("tool", type=Path)
 p.add_argument("panoramas", type=Path)
 p.add_argument("out", type=Path)
+p.add_argument(
+    "--expanded", action="store_true", help="Four additional Poly Haven CC0 skies"
+)
 args = p.parse_args()
 root = Path(__file__).resolve().parents[1] / "examples"
 with (
@@ -31,7 +34,28 @@ with (
             "studio_small_08",
             "f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba",
         ),
-    ]:
+    ] + (
+        [
+            (
+                "brown_photostudio_02",
+                "469abc5e6035b6c450bae8adbb448f8d1fa7c51d9e384e501516c28352c91b58",
+            ),
+            (
+                "kiara_1_dawn",
+                "ee70fb8c8fb3e34566802191d83b299e179ecc392b97639e6c750f66e161c8e2",
+            ),
+            (
+                "kloppenheim_06",
+                "e3f27189b1e8fdeeaa7aa1f4dc4aad54a4c4294870dc89ad23479d563e3a0f70",
+            ),
+            (
+                "spruit_sunrise",
+                "38199a31e945906f6778431e989256a92d9d78b0cfc0f902accad9f5244bf50f",
+            ),
+        ]
+        if args.expanded
+        else []
+    ):
         hdr = args.panoramas / (sky + ".hdr")
         assert hashlib.sha256(hdr.read_bytes()).hexdigest() == digest
         for name, n, r in [

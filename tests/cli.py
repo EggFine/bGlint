@@ -328,6 +328,7 @@ with tempfile.TemporaryDirectory() as tmp:
             except ValueError:
                 continue
             raise AssertionError("Angular data was mistaken for a normal map")
+    assert read_mip(path,1,peak_preview=True)[:3]==("radial",64,64)
     truncated = dst / "truncated.ktx2"
     truncated.write_bytes(ellipse.read_bytes()[:-8])
     for path, lod in [(truncated, 0), (ellipse, 8), (output, 1)]:
