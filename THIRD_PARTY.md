@@ -64,3 +64,10 @@ Spruit Sunrise. [ambientCG](https://ambientcg.com/license) publishes the
 manifests hold URLs and checksums. The optional device kit also includes
 the unmodified Stacked Stone Wall and Rocks Ground 01 PNG controls.
 Third-party terms refer only to their respective components.
+
+The 2.5 regression and 2.6 motion evaluation use [previously recorded controls](bench/validation21.txt)
+and [24 additional pairs](bench/validation26.txt) from [Poly Haven, CC0](https://polyhaven.com/license).
+The local device kit includes unchanged Stacked Stone Wall and Concrete Block Wall 02
+normal and roughness PNGs in addition to Rocks Ground 01. See [angles](bench/angles.txt),
+[validation21](bench/validation21.txt) and [unseen](bench/unseen.txt) for original URLs
+and file hashes. The batch trials reuse the documented ambientCG and Poly Haven 2.3 manifests.

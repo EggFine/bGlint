@@ -1,0 +1,18 @@
+{
+  "checks": 352,
+  "max_lod": 4,
+  "native_checks": 144,
+  "actual_renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "device_class": "software",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "chromium_version": "156.0.8078.79",
+  "shader_checks": [
+    "fit",
+    "radial",
+    "directional",
+    "dual",
+    "ellipse"
+  ],
+  "atlas_taps": 8,
+  "native_af": 4
+}

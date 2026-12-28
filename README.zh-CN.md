@@ -4,11 +4,11 @@
 
 bGlint 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
 
-**2.4.0** 新增[安装、迁移与回退说明](docs/v24/README.md)、[最小工程](examples/minimal)、[独立 KTX2 查看器](tools/runtime.py)和本地诊断导出。主许可证及对外试用范围待所有者确认。
+**2.8.0** 新增[运动诊断](docs/v25/README.md)、可保存的相机与灯光轨迹、[批处理复核与可选 CI 拦截](docs/v26/README.md)、[设备测试](docs/v27/README.md)和[本地试用记录](docs/v28/README.md)。保留原有布局和默认策略。主许可证及对外试用范围待所有者确认。
 
-[120 条新轨迹](docs/v22/README.md)中，补采样比 2.0 guarded 的合并高光误差低 5.34%，但相对常规单层有 9 条轨迹超过 1% 的退化上限，候选未采用。**移动光源请优先复测帧间误差。** 原策略在一条反向扫光轨迹上也退化了 30.28%。可用 `--method auto --max-layers 1` 回退到常规单层。[两套共 100 种真实材质](docs/v23/README.md)已通过增量重建与回滚验证。实机预算与外部团队持续复用仍待验证。
+**选用径向之前先测扫光。** 24 种新材质的 288 条独立验收轨迹中，原 guarded 相对常规单层的合并高光误差降低 1.87%，有 9 条扫光轨迹的帧间误差超过 1% 退化上限。预先固定的复核规则将 9 种径向选择全部回退，合并高光误差比原 guarded 高 1.90%。该策略已停止。可查看[完整数据](docs/v26/results.json)，用项目镜头复测后再选布局。用 `--method auto --max-layers 1` 导出常规单层。实机预算与外部团队持续复用仍待验证。
 
-本版本 提供[可离线构建的 C++23 SDK](docs/sdk.md)、[批处理与缓存](docs/batch.md)、[UV 岛留边](docs/atlas.md)、[压缩布局](docs/compression.md)和[实拍 HDR 环境光验证](docs/ibl.md)。Windows x64、Linux x86-64 和离线 Studio 的构建产物可在 [GitHub Actions](https://github.com/EggFine/bGlint/actions/workflows/ci.yml) 中下载。Studio 用于单材质预览和导出。图集、批处理和真实环境光积分通过原生工具运行。
+本版本提供[可离线构建的 C++23 SDK](docs/sdk.md)、[批处理与缓存](docs/batch.md)、[UV 岛留边](docs/atlas.md)、[压缩布局](docs/compression.md)和[实拍 HDR 环境光验证](docs/ibl.md)。Windows x64、Linux x86-64 和离线 Studio 的构建产物可在 [GitHub Actions](https://github.com/EggFine/bGlint/actions/workflows/ci.yml) 中下载。Studio 用于单材质预览和导出。图集、批处理和真实环境光积分通过原生工具运行。
 
 默认使用 `fit`。**guarded** 对每种材质复核一次，在常规单层和径向拟合间选择。[8 种新增材质、80 条轨迹](docs/v2/README.md)中，相对 1.0 单层 auto，高光误差平均降低 2.76%，帧间误差降低 1.57%，最差高光误差增加 0.113%。旧留出组全部使用径向拟合时，最差增加 14.58%。采用 guarded 后，同组最差增加 0.042%。上述结果来自软件 WebGL。
 

@@ -1,0 +1,168 @@
+{
+  "source": "bench/compute.py 4096",
+  "wall_ms": 157566.36,
+  "bake_ms": 153870,
+  "backend": {
+    "cli": "dd54a7413cad89960ee7e8881a55284c9bbee2274dc14bbf9e8009709fab675c",
+    "validator": "6c2bc3e2808a064988ba6c71c17a07dedbaa0f869ef1ccd78cfb0b4af8cd4e92",
+    "studio": "752a85c513525b841cdd348a2fbf23f76a4d6483f691be9b6ed551c017c6fae6",
+    "shader": "42d7606abd1ee50fb65fd74398b368b824ea2d3a1b9816fd45aee90c3a988e2a",
+    "browser": "156.0.8078.79",
+    "software_requested": true,
+    "repeats": 2,
+    "api": "WebGL2"
+  },
+  "binding": {
+    "key": "67c30a2716de14a914d7eec62ec0c07e2f20d18a1db0a168270877b24d39e346",
+    "inputs": {
+      "normal": {
+        "bytes": 5829407,
+        "sha256": "aa1641712ee8f3bf4c66b87d1171c7179b9518db4a81f904be39fe14e7315255"
+      },
+      "roughness": {
+        "bytes": 1162341,
+        "sha256": "95b0bbab44b4a42255492c4323bb650df96630221d30fbd41433db71ab36647c"
+      }
+    },
+    "options": {
+      "method": "guarded",
+      "comparison": true,
+      "format": "rgba8"
+    },
+    "outputs": {
+      "tile4k.ktx2": {
+        "bytes": 89478996,
+        "sha256": "88fb2bcafe89283249548a8346ef294c9c56779c38a09266d9eeacd6d4d7f126"
+      },
+      "tile4k-second.ktx2": {
+        "bytes": 89479016,
+        "sha256": "517924472fe4ccf56a9eff586202eada3b8295b8e974c18ee29c695e27115f02"
+      }
+    },
+    "peak_source": "vmf",
+    "guarded": "single-xyz-r-v1",
+    "device": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "maxAF": 16,
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "shading": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)"
+    }
+  },
+  "status": "pass",
+  "checks": [
+    {
+      "name": "check-camera",
+      "status": "pass",
+      "runs": [
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.07870059936364146,
+            0.07871368835230888
+          ],
+          "delta_log_rmse": [
+            0.05768071435803135,
+            0.05770148289014536
+          ],
+          "overlap": 22779,
+          "covered": 24897
+        },
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.07870059936364146,
+            0.07871368835230888
+          ],
+          "delta_log_rmse": [
+            0.05768071435803135,
+            0.05770148289014536
+          ],
+          "overlap": 22779,
+          "covered": 24897
+        }
+      ]
+    },
+    {
+      "name": "check-light",
+      "status": "pass",
+      "runs": [
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.14020784000915013,
+            0.14009011354680412
+          ],
+          "delta_log_rmse": [
+            0.18995539423290195,
+            0.18985518481746236
+          ],
+          "overlap": 144573,
+          "covered": 157716
+        },
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.14020784000915013,
+            0.14009011354680412
+          ],
+          "delta_log_rmse": [
+            0.18995539423290195,
+            0.18985518481746236
+          ],
+          "overlap": 144573,
+          "covered": 157716
+        }
+      ]
+    },
+    {
+      "name": "check-joint",
+      "status": "pass",
+      "runs": [
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.10172953009196117,
+            0.10169617218994677
+          ],
+          "delta_log_rmse": [
+            0.10651241288440279,
+            0.10646741172736907
+          ],
+          "overlap": 46852,
+          "covered": 51667
+        },
+        {
+          "texture_size": [
+            4096,
+            4096
+          ],
+          "log_rmse": [
+            0.10172953009196117,
+            0.10169617218994677
+          ],
+          "delta_log_rmse": [
+            0.10651241288440279,
+            0.10646741172736907
+          ],
+          "overlap": 46852,
+          "covered": 51667
+        }
+      ]
+    }
+  ]
+}

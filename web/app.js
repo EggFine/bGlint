@@ -297,8 +297,15 @@ async function run() {
         if (!current || job === current) fail(e.message);
     }
 }
+function studyPanel(motion) {
+    el("studyFrame").srcdoc = motion ? assets.motion : assets.validation;
+    el("studyMotion").setAttribute("aria-pressed", String(motion));
+    el("studyArchive").setAttribute("aria-pressed", String(!motion));
+}
+el("studyArchive").onclick = () => studyPanel(false);
+el("studyMotion").onclick = () => studyPanel(true);
 el("validation").onclick = () => {
-    el("studyFrame").srcdoc = assets.validation;
+    studyPanel(true);
     el("study").showModal();
 };
 el("bake").onclick = run;

@@ -85,6 +85,12 @@ def test(page, html, native, folder, screenshots, url=None):
 
     loc("#validation").click()
     study = page.frame_locator("#studyFrame")
+    study.locator("#trace circle").first.wait_for()
+    assert study.locator("#summary tr").count() == 4
+    assert "10 → 11" in study.locator("#pair").text_content()
+    if screenshots:
+        loc("#study").screenshot(path=screenshots / "motion.png")
+    loc("#studyArchive").click()
     study.locator("#summary strong").first.wait_for()
     assert study.locator("tbody tr").count() == 120
     assert study.locator("#summary strong").first.text_content() == "+6.264%"

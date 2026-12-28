@@ -12,6 +12,7 @@ import struct
 import subprocess
 import tempfile
 from validation import render as validation_report
+from motion_report import render as motion_report
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -143,7 +144,7 @@ def build(args, tmp):
     bottle = (ROOT / "examples/WaterBottle.bin").read_bytes()
     if hashlib.sha256(bottle).hexdigest() != "e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e":
         raise ValueError("Unexpected Water Bottle buffer layout")
-    bundle = {"validation": validation_report(), "version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
+    bundle = {"motion": motion_report(), "validation": validation_report(), "version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
     for name in ("style.css", "diagnosis.js", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "motion.js", "scene.js", "scene.html", "scene.css", "mesh.js"):

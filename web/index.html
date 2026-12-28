@@ -113,8 +113,12 @@
 <footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><button id="results">0.5 实测存档</button></footer>
 @@scene.html@@
 <dialog id="study" aria-label="材质验证">
-<form method="dialog"><button aria-label="关闭" class="close">×</button></form>
-<iframe title="2.4 材质验证" sandbox="allow-scripts" id="studyFrame"></iframe>
+<form method="dialog">
+    <button type="button" id="studyMotion">运动复核 · 24 种新材质</button>
+    <button type="button" id="studyArchive">历史验证</button>
+    <button aria-label="关闭" class="close">×</button>
+</form>
+<iframe title="2.8 材质验证" sandbox="allow-scripts" id="studyFrame"></iframe>
 </dialog>
 <dialog id="diagnosis" aria-labelledby="diagTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
