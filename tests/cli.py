@@ -295,6 +295,8 @@ with tempfile.TemporaryDirectory() as tmp:
             params+=["--roughness-output",dst/"second.ktx2"]
         d = json.loads(run(*files,*params,"-o",output))
         proposal, initial, score = d["perceptual"],d["feedback"],d["assessment"][d["selected"]]
+        assert 0 <= proposal["applied_blocks"] <= proposal["proposed_blocks"]
+        assert proposal["accepted"] == bool(proposal["applied_blocks"])
         assert proposal["local_before"] >= proposal["local_proposal"]
         assert score["highlight"] <= initial["initial_highlight"] and score["motion"] <= initial["initial_motion"]
         run(*files,*params,"--feedback","-o",dst/"rejected.ktx2",ok=False)

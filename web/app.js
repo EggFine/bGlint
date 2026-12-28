@@ -25,6 +25,7 @@ function busy(value) {
         c.disabled = value;
 }
 function changed() {
+    Diagnosis.reset();
     Compression.reset(false);
     assessment = null;
     el("radialAudit").textContent = "";
@@ -35,7 +36,7 @@ function changed() {
     document.querySelector(".verdict").classList.add("pending");
     el("stats").replaceChildren();
     el("points").textContent = "重新烘焙后显示整张材质的采样结果。";
-    for (const id of ["save0", "save1", "save2", "save3", "save4", "save5", "save6", "save7", "recommended", "json"]) {
+    for (const id of ["save0", "save1", "save2", "save3", "save4", "save5", "save6", "save7", "save8", "recommended", "json"]) {
         el(id).removeAttribute("href");
         el(id).setAttribute("aria-disabled", "true");
     }
@@ -137,7 +138,7 @@ function complete(results, report, text) {
         if (downloads[i]) URL.revokeObjectURL(downloads[i]);
         downloads[i] = URL.createObjectURL(new Blob([data], { type: "image/ktx2" }));
         const link = el("save" + i);
-        link.download = names[0].replace(/\.png$/i, "") + "-" + modes[i] + ".ktx2";
+        link.download = names[0].replace(/\.png$/i, "") + "-" + (i === 8 ? "ellipse" : modes[i]) + ".ktx2";
         link.href = downloads[i];
         link.removeAttribute("aria-disabled");
         link.querySelector("small").textContent =
@@ -146,6 +147,7 @@ function complete(results, report, text) {
                 : (data.byteLength / 1024).toFixed(1) + " KiB";
     });
     assessment = report;
+    el("diagnose").disabled = false;
     const risk = report.radial_audit;
     el("radialAudit").textContent = "径向拟合预检　" + risk.risky + " / " + risk.directions +
         " 组有退化风险。建议在 3D 场景中扫光复测。";

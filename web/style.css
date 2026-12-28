@@ -1246,3 +1246,38 @@ pre {
 #blocks select, #compress { width: 100%; margin-top: 7px; }
 #bcLinks a { margin: 9px 0 0; padding: 7px; font-size: 12px; }
 #bcLinks a small { font-size: 11px; }
+
+/* Per-material diagnostics */
+#diagnose { width:100%; color:var(--lime); margin:6px 0; }
+#diagnosis { width:min(880px,96vw); }
+#diagnosis h2 { margin:0; }
+#diagnosis .diagTop { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; }
+#diagName { font:600 20px/1.8 var(--mono); }
+#diagWhy, #diagBudget, #diagnosis small, #diagUV { font-size:12px; color:#b4bdc4; }
+#guardDownload { padding:10px 16px; font-weight:600; background:var(--lime); border-radius:8px; text-decoration:none; color:#1b2408; }
+.diagGrid { display:grid; grid-template-columns:minmax(0,1fr) 180px; gap:32px; border-top:1px solid var(--border); padding:19px 0; }
+.diagLegend { font-size:13px; }
+.diagLegend i { color:var(--lime); font-style:normal; }
+.diagLegend span { color:var(--orange); }
+#probes { margin:10px 0; }
+#probes code { color:var(--dim); font-size:11px; }
+#probes div { display:grid; grid-template-columns:repeat(32,minmax(0,1fr)); gap:3px; margin:3px 0 6px; }
+#probes button { min-width:0; padding:0; height:26px; background:#475159; border:0; border-radius:3px; }
+#probes .risk { background:var(--orange); }
+#probes .win { background:#92bc63; }
+#probes button:is(:hover,:focus-visible,[aria-pressed=true]) { outline:2px solid white; outline-offset:1px; }
+.diagSide { align-self:center; }
+#hit { position:relative; margin:0 0 8px; }
+#hitImage { width:100%; height:180px; display:block; border-radius:8px; }
+#hit i { width:14px; height:14px; position:absolute; border:2px solid white; border-radius:50%; box-shadow:0 0 0 2px #16181a; transform:translate(-50%,-50%); }
+#diagStats, #diagScores { font:13px/1.9 var(--mono); white-space:pre-wrap; }
+#diagStats { padding:12px 14px; border-radius:8px; background:var(--bg); }
+#diagScores { margin-top:10px; color:#d7ded0; }
+@media (max-width:680px) {
+    #diagnosis { padding:18px; }
+    .diagGrid { grid-template-columns:1fr; gap:12px; }
+    .diagSide { max-width:160px; margin:auto; }
+    #hitImage { height:160px; }
+    #probes div { gap:2px; }
+    #diagStats, #diagScores { font-size:11px; }
+}

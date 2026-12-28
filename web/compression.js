@@ -69,7 +69,7 @@ const Compression = (() => {
                     prefix + layout + ".json", "压缩报告");
                 result = { planes, report };
                 status.textContent = angle ? labels[angle] + "　已改善 " + audit.optimized_blocks + " 块。请使用配套着色器。" : "压缩前后　" + labels[audit.before_compression] + " → " +
-                    labels[audit.selected] + (audit.perceptual ? (audit.perceptual.accepted ? "　高光优化已采用 " + audit.perceptual.proposed_blocks + " 块" : "　独立复核未通过，已保留标准编码") : audit.feedback.accepted ? "　已采用二次编码" : "");
+                    labels[audit.selected] + (audit.perceptual ? (audit.perceptual.accepted ? "　高光优化已采用 " + audit.perceptual.applied_blocks + " 块" : "　独立复核未通过，已保留标准编码") : audit.feedback.accepted ? "　已采用二次编码" : "");
                 button.textContent = "重新压缩";
                 method.disabled = select.disabled = false;
                 el("bcFeedback").disabled = Boolean(angle);

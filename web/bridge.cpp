@@ -1,4 +1,5 @@
 #include "assessment.hpp"
+#include "inspect.hpp"
 // One WebAssembly reactor per job. All buffers live until the worker exits.
 #include "ktx2.hpp"
 #include "png.hpp"
@@ -43,14 +44,15 @@ API(compare) const char* compare(float minImprovement, float minDrop) try {
     // The base and the GGX fit are shared by the candidate exports.
     candidates =
         bakeAdaptive(source.pixels, source.width, source.height, {{1, minImprovement, minDrop}, true});
-    source = {};
     radial = makeRadial(candidates, 1);
-    const auto risk = auditRadial(candidates, radial);
+    const auto audit = inspect(candidates, radial);
+    const auto risk = audit.legacy;
     report = cli::assessmentJson(candidates.assessment);
     report.pop_back();
     report += R"(,"radial_audit":{"directions":)" + std::to_string(risk.directions) + R"(,"risky":)" +
               std::to_string(risk.risky) + R"(,"worst_increase":)" +
-              std::to_string(risk.worstIncrease) + "}}";
+              std::to_string(risk.worstIncrease) + R"(},"inspection":)" + cli::inspectionJson(audit) +
+              "}";
     return report.c_str();
 } catch (const std::exception& e) {
     error = e.what();
@@ -58,13 +60,15 @@ API(compare) const char* compare(float minImprovement, float minDrop) try {
 }
 
 API(encode) unsigned char* encode(unsigned method) try {
-    if (candidates.dual.base.pixels.empty() || method > 7)
+    if (candidates.dual.base.pixels.empty() || method > 8)
         throw std::invalid_argument("Invalid job");
     output.clear();
     const auto append = [](std::span<const unsigned char> bytes) {
         output.insert(output.end(), bytes.begin(), bytes.end());
     };
-    if (method == 7) {
+    if (method == 8) {
+        cli::emit_ktx2(append, bakeAnisotropic(source.pixels, source.width, source.height, 1));
+    } else if (method == 7) {
         cli::emit_ktx2(append, radial);
     } else if (method == 6) {
         cli::emit_ktx2(append, makeDirectional(candidates, 1));

@@ -170,7 +170,7 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#file1").set_input_files(r)
     loc("#bake").click()
     successful()
-    for i, mode in enumerate(("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial", "auto")):
+    for i, mode in enumerate(("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial", "ellipse", "auto")):
         web = save("recommended" if mode == "auto" else "save"+str(i), mode+"-browser.ktx2")
         expected = folder / (mode + "-native.ktx2")
         subprocess.run([native.resolve(), n, r, "-o", expected, "--method", mode], check=True)
@@ -185,7 +185,24 @@ def test(page, html, native, folder, screenshots, url=None):
         for metric in ("highlight", "motion"):
             assert abs(result["assessment"][candidate][metric] -
                        report["assessment"][candidate][metric]) < 1e-7
-    print("Recovered from mismatched inputs and verified all nine exports and the JSON report")
+    guard = folder / "guarded.ktx2"
+    native_info = json.loads(subprocess.check_output([native.resolve(), n, r, "-o", guard,
+                                                 "--method", "guarded", "--json"]))["inspection"]
+    inspect = report["assessment"]["inspection"]
+    assert native_info["use_radial"] == inspect["use_radial"]
+    assert native_info["risky"] == inspect["risky"]
+    loc("#diagnose").click()
+    assert loc("#probes button").count() == len(inspect["probes"]) == 96
+    loc("#probes button").nth(25).click()
+    assert "LOD" in loc("#diagStats").text_content()
+    assert save("guardDownload","guarded-browser.ktx2").read_bytes() == guard.read_bytes()
+    loc("#compareBC").click()
+    page.wait_for_function("document.querySelector('#diagScores').childElementCount === 2",timeout=45000)
+    assert "建议" in loc("#diagBudget").text_content()
+    if screenshots:
+        loc("#diagnosis").screenshot(path=screenshots / "diagnosis.png")
+    loc("#diagnosis .close").click()
+    print("Verified eleven exports, guarded probes, budget estimates and the JSON report")
     loc("#blocks summary").click()
     for method, layout in (("auto", "bc7"), ("auto", "bc5-bc7"),
                            ("directional", "bc7"), ("radial", "bc5-bc7")):
@@ -211,6 +228,16 @@ def test(page, html, native, folder, screenshots, url=None):
             assert bc["angular_method"] == info["angular_method"] == method
             assert bc["optimized_blocks"] == info["optimized_blocks"]
     loc("#bcMethod").select_option("auto")
+    loc("#layout").select_option("bc7")
+    loc("#bcFeedback").select_option("2")
+    loc("#compress").click()
+    page.wait_for_function("document.getElementById('bcLinks').childElementCount===2", timeout=45000)
+    check_bc = folder / "bc-optimized.ktx2"
+    native_bc = json.loads(subprocess.check_output([native.resolve(), n, r, "--method", "auto", "--format",
+                        "bc7", "--perceptual", "--json", "-o", check_bc]))
+    assert save("bcLinks a:first-child","bc-opt-browser.ktx2").read_bytes() == check_bc.read_bytes()
+    audit = json.loads(save("bcLinks a:last-child","bc-opt.json").read_bytes())
+    assert native_bc["perceptual"]["applied_blocks"] == audit["perceptual"]["applied_blocks"]
     loc("#compress").click()
     loc("#compress").click()
     assert loc("#bcLinks a").count() == 0

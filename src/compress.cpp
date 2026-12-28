@@ -122,16 +122,22 @@ struct Candidate {
 // Evaluate a counterfactual replacement at each block. Neighbor taps and the
 // adjacent mip are frozen for this pass. Re-evaluate the assembled texture
 // independently against source texels before committing any replacements.
-void decideBlocks(const Packed& target, const std::vector<RGBA8>& base, const Candidate& original,
-                  Candidate& trial, unsigned threads, CompressedChain& out,
-                  const std::array<Candidate, 5>& options) {
+std::array<std::size_t, 4> decideBlocks(const Packed& target, const std::vector<RGBA8>& base,
+                                        const Candidate& original, Candidate& trial, unsigned threads,
+                                        CompressedChain& out, const std::array<Candidate, 5>& options) {
     const bool pair = out.layout == Layout::bc5_bc7;
     const Light lights[] = {{0, 5, 13},    {0, 16, 87}, {16, -7, 202},  {60, -36, 301},
                             {72, -58, 64}, {69, 41, 9}, {49, -18, 137}, {25, 19, 10}};
     const std::array<const Candidate*, 6> choices{&options[0], &options[1], &options[2],
                                                   &options[3], &options[4], &trial};
     const auto winner = std::size_t(&original - options.data());
+    // Only change levels observable by the independent [0, 3.8] LOD pass.
+    std::array<std::size_t, 4> changes{};
     for (std::size_t k = 0; k < trial.blocks.size(); ++k) {
+        if (k >= changes.size()) {
+            trial.blocks[k] = original.blocks[k];
+            continue;
+        }
         auto& blocks = trial.blocks[k];
         const auto grid = target.levels[k + 1];
         const auto stride = groups(grid.w);
@@ -195,7 +201,7 @@ void decideBlocks(const Packed& target, const std::vector<RGBA8>& base, const Ca
             out.initialLoss += scores[i][winner];
             out.finalLoss += scores[i][best];
             if (best != winner)
-                ++out.optimizedBlocks;
+                ++changes[k];
             if (best < 5) {
                 blocks.primary[i] = choices[best]->blocks[k].primary[i];
                 if (pair)
@@ -203,12 +209,15 @@ void decideBlocks(const Packed& target, const std::vector<RGBA8>& base, const Ca
             }
         }
     }
+    for (auto n : changes)
+        out.optimizedBlocks += n;
     std::size_t offset = 0;
     for (const auto& blocks : trial.blocks) {
         const auto size = std::size_t(blocks.width) * blocks.height;
         unpack(blocks, out.layout, std::span(trial.decoded).subspan(offset, size));
         offset += size;
     }
+    return changes;
 }
 
 struct Sampler {
@@ -418,19 +427,46 @@ CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width
         !picked.blocks.empty()) {
         out.attemptedFeedback = true;
         auto trial = build(unsigned(winner), picked.decoded);
+        std::array<std::size_t, 4> changes{};
         if (options.perceptual)
-            decideBlocks(detail::Packed(chain.dual.base, chain.singleMips(a.selected)), base, picked,
-                         trial, options.threads, out, candidates);
-        std::swap(trial, picked);
-        const auto b = detail::assess(original, false, true, true, sampler);
-        if (b.selected == a.selected &&
-            (!options.perceptual || score(b).regressions <= score(a).regressions) &&
-            score(b).highlight <= score(a).highlight && score(b).motion <= score(a).motion &&
-            score(b).highlight + score(b).motion < score(a).highlight + score(a).motion) {
+            changes = decideBlocks(detail::Packed(chain.dual.base, chain.singleMips(a.selected)), base,
+                                   picked, trial, options.threads, out, candidates);
+        const auto accept = [&] {
+            const auto b = detail::assess(original, false, true, true, sampler);
+            if (b.selected != a.selected ||
+                (options.perceptual && score(b).regressions > score(a).regressions) ||
+                score(b).highlight > score(a).highlight || score(b).motion > score(a).motion ||
+                score(b).highlight + score(b).motion >= score(a).highlight + score(a).motion)
+                return false;
             out.usedFeedback = true;
             a = b;
-        } else
+            return true;
+        };
+        std::swap(trial, picked);
+        if (accept())
+            out.appliedBlocks = out.optimizedBlocks;
+        else {
             std::swap(picked, trial);
+            // Keep the same veto at every step. A poor level need not discard
+            // gains on other levels. Neighbors reflect all accepted changes.
+            std::size_t offset = 0;
+            for (std::size_t k = 0; k < std::min(changes.size(), picked.blocks.size()); ++k) {
+                const auto n = std::size_t(picked.blocks[k].width) * picked.blocks[k].height;
+                if (changes[k]) {
+                    const auto exchange = [&] {
+                        std::swap(picked.blocks[k], trial.blocks[k]);
+                        auto first = picked.decoded.begin() + offset;
+                        std::swap_ranges(first, first + n, trial.decoded.begin() + offset);
+                    };
+                    exchange();
+                    if (accept())
+                        out.appliedBlocks += changes[k];
+                    else
+                        exchange();
+                }
+                offset += n;
+            }
+        }
     }
     out.assessment = a;
     for (auto& level : picked.blocks)

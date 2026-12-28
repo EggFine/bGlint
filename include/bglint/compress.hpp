@@ -30,7 +30,7 @@ struct CompressedChain {
     // Angle layouts use XY in BC5 and ZW in RG of the companion BC7.
     // selected then identifies the peak source, not the decoder.
     std::optional<DirectionalLayout> angles;
-    std::size_t optimizedBlocks = 0;
+    std::size_t optimizedBlocks = 0, appliedBlocks = 0;
     double initialLoss = 0, finalLoss = 0;
     bool perceptual = false;
 };

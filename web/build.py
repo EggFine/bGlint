@@ -59,7 +59,7 @@ def b64(data):
 
 
 def compile_wasm(sdk, png_root, version, out):
-    sources = ["src/bake.cpp", "src/inspect.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp", "src/directional.cpp",
+    sources = ["src/bake.cpp", "src/inspect.cpp", "src/anisotropic.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp", "src/directional.cpp",
                "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
                     "-mexec-model=reactor", "-DBGLINT_SERIAL", "-DBGLINT_MEMORY_ONLY",
@@ -114,7 +114,7 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial"):
+    for mode in ("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial", "ellipse"):
         path = tmp / (mode + ".ktx2")
         command = [tool, normal, rough, "--method", mode, "-o", path]
         if mode == "radial":
@@ -126,6 +126,8 @@ def build(args, tmp):
     report = json.loads(subprocess.check_output(
         [tool, normal, rough, "--method", "auto", "--json", "-o", selected]))["assessment"]
     report["radial_audit"] = audit
+    report["inspection"] = json.loads(subprocess.check_output(
+        [tool, normal, rough, "--method", "guarded", "--json", "-o", tmp/"guarded.ktx2"]))["inspection"]
     if selected.read_bytes() != (tmp / (report["selected"] + ".ktx2")).read_bytes():
         raise ValueError("Automatic output differs from chosen preset")
     waves = [(ROOT / "examples" / (file+".png")).read_bytes() for file in ("normal", "roughness")]
@@ -143,7 +145,7 @@ def build(args, tmp):
     bundle = {"version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
+    for name in ("style.css", "diagnosis.js", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]

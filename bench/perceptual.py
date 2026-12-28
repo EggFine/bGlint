@@ -13,7 +13,7 @@ p.add_argument('out',type=Path)
 args=p.parse_args()
 with args.out.open('x',newline='',buffering=1) as f:
     writer=csv.writer(f,lineterminator="\n")
-    writer.writerow("material layout selected proposed accepted local_before local_trial before_log after_log before_motion after_motion".split())
+    writer.writerow("material layout selected proposed applied accepted local_before local_trial before_log after_log before_motion after_motion".split())
     for name in ('rocks_ground_01','double_brick_floor','stone_wall_04','exterior_wall_cladding_03'):
         for layout in ('bc7','bc5-bc7'):
             with tempfile.TemporaryDirectory() as tmp:
@@ -29,5 +29,5 @@ with args.out.open('x',newline='',buffering=1) as f:
                 score=info['assessment'][info['selected']]
                 assert a['local_proposal']<=a['local_before']
                 assert score['highlight']<=b['initial_highlight'] and score['motion']<=b['initial_motion']
-                writer.writerow([name,layout,info['selected'],a['proposed_blocks'],int(a['accepted']),a['local_before'],
+                writer.writerow([name,layout,info['selected'],a['proposed_blocks'],a['applied_blocks'],int(a['accepted']),a['local_before'],
                                  a['local_proposal'],b['initial_highlight'],score['highlight'],b['initial_motion'],score['motion']])

@@ -52,6 +52,9 @@
 </details>
 <a id="save6" download><svg><use href="#arrow"/></svg>角度拟合 KTX2 <small></small></a>
 <a id="save7" download><svg><use href="#arrow"/></svg>径向拟合 KTX2 <small></small></a>
+<button id="diagnose" disabled>材质诊断与格式建议　↗</button>
+<a id="save8" download><svg><use href="#arrow"/></svg>各向异性 KTX2 <small></small></a>
+<small>各向异性使用两层纹理和 glintEllipse，仅导出。</small>
 <small id="radialAudit" role="status"></small>
 <small>角度与径向拟合需各自的专用着色器，可在 3D 场景中对比。</small>
 <a id="save4" download><svg><use href="#arrow"/></svg>面积平均 KTX2 <small></small></a>
@@ -109,6 +112,21 @@
 </main>
 <footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
 @@scene.html@@
+<dialog id="diagnosis" aria-labelledby="diagTitle">
+<form method="dialog"><button aria-label="关闭" class="close">×</button></form>
+<h2 id="diagTitle">材质诊断　/　单层纹理</h2>
+<div class="diagTop"><div><strong id="diagName"></strong><div id="diagWhy"></div></div>
+<a download id="guardDownload"></a></div>
+<div class="diagGrid">
+<div><div class="diagLegend">径向拟合相对常规单层　<i>误差降低</i>　<span>有退化风险</span></div>
+<div id="probes"></div>
+<small>每行按方位角排列。左右两组分别模拟 1× 和 4× 过滤，每格取 64 对移动采样点。点击查看该组数据。</small></div>
+<div class="diagSide"><div id="hit"><img id="hitImage" alt="输入法线图上的最大径向误差采样点"><i></i></div><code id="diagUV"></code></div>
+</div>
+<div id="diagStats" aria-live="polite"></div>
+<section><div class="diagTop"><h2>压缩预算</h2><button id="compareBC">实测两种格式</button></div>
+<div id="diagBudget" role="status"></div><div id="diagScores"></div></section>
+</dialog>
 <dialog id="gpu" aria-labelledby="glTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2 id="glTitle">着色器对比 <small>WebGL 2</small></h2>
@@ -190,6 +208,7 @@
 <script>@@mesh.js@@</script>
 <script>@@timing.js@@</script>
 <script>@@scene.js@@</script>
+<script>@@diagnosis.js@@</script>
 <script>@@app.js@@</script>
 <script>@@results.js@@</script>
 </body></html>
