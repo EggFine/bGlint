@@ -37,4 +37,8 @@ struct Options {
 [[nodiscard]] std::vector<Level> bake(std::span<const Texel> pixels, std::uint32_t width,
                                       std::uint32_t height, Options options = {});
 
+// Pass std::move(level) to normalize in place and transfer its buffer to mip zero.
+// Same input contract and output as bake(). The caller may discard the moved-from image.
+[[nodiscard]] std::vector<Level> bakeOwned(Level input, Options options = {});
+
 } // namespace bglint

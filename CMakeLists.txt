@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(bGlint VERSION 0.13.0 LANGUAGES CXX)
+project(bGlint VERSION 0.14.0 LANGUAGES CXX)
 
 option(BGLINT_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(BGLINT_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -80,6 +80,7 @@ if(BGLINT_TESTS)
     endif()
     if(BGLINT_CLI)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME batch COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/batch.py $<TARGET_FILE:bglint>)
         add_test(NAME ibl_cli COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ibl_cli.py $<TARGET_FILE:bglint_ibl>)
         add_test(NAME cli COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.py $<TARGET_FILE:bglint>)

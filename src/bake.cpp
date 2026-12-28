@@ -1,4 +1,5 @@
 #include "sampling.hpp"
+#include <utility>
 
 namespace bglint {
 RGBA8 packSingle(Texel p) {
@@ -9,46 +10,49 @@ RGBA8 packSingle(Texel p) {
 }
 
 namespace detail {
-Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h) {
-    if (!w || !h || std::uint64_t(w) * h != input.size())
+void validateSize(std::size_t count, std::uint32_t w, std::uint32_t h) {
+    if (!w || !h || std::uint64_t(w) * h != count)
         throw std::invalid_argument("Image dimensions must match a non-empty pixel buffer");
-    Level top{w, h, {}};
-    top.pixels.reserve(input.size());
-    for (const auto& p : input) {
+}
+void normalizePixels(Level& top) {
+    for (auto& p : top.pixels) {
         const auto n = normal(p);
         const double length = n.length();
         if (!(length > 0 && std::isfinite(length)) || n.z < 0 ||
             !(p.roughness >= 0 && p.roughness <= 1))
             throw std::invalid_argument(
                 "Expected finite nonzero upper-hemisphere normals and roughness in [0,1]");
-        top.pixels.push_back(texel(n * (1 / length), p.roughness));
+        p = texel(n * (1 / length), p.roughness);
     }
+}
+Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h) {
+    validateSize(input.size(), w, h);
+    Level top{w, h, {input.begin(), input.end()}};
+    normalizePixels(top);
     return top;
 }
-} // namespace detail
 
-std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
-                        Options options) {
+std::vector<Level> buildMips(const Level& base, Options options) {
+    auto w = base.width, h = base.height;
     const bool correct = options.method == Method::refine || options.method == Method::joint;
     if (options.method != Method::box && options.method != Method::vmf &&
         options.method != Method::fit && !correct)
         throw std::invalid_argument("Unknown filtering method");
     std::vector<Level> levels;
     levels.reserve(std::bit_width(std::max(w, h)));
-    levels.push_back(detail::normalized(input, w, h));
     while (w > 1 || h > 1) {
         w = std::max(1u, w / 2);
         h = std::max(1u, h / 2);
         levels.emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
     }
-    detail::reduce(levels.front(), std::span(levels).subspan(1), options.threads,
+    detail::reduce(base, std::span(levels), options.threads,
                    [method = correct ? Method::fit : options.method](const detail::Footprint& region,
                                                                      std::size_t, std::size_t) {
                        return detail::filter(region, method);
                    });
     if (correct) {
-        auto tail = std::span(levels).subspan(1);
-        const detail::Packed packed(levels.front(), tail);
+        auto tail = std::span(levels);
+        const detail::Packed packed(base, tail);
         if (options.method == Method::joint)
             detail::refine(packed, {}, options.threads, tail);
         else
@@ -56,5 +60,19 @@ std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint
     }
     return levels;
 }
+} // namespace detail
 
+std::vector<Level> bakeOwned(Level input, Options options) {
+    detail::validateSize(input.pixels.size(), input.width, input.height);
+    detail::normalizePixels(input);
+    auto levels = detail::buildMips(input, options);
+    levels.insert(levels.begin(), std::move(input));
+    return levels;
+}
+
+std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
+                        Options options) {
+    detail::validateSize(input.size(), w, h);
+    return bakeOwned({w, h, {input.begin(), input.end()}}, options);
+}
 } // namespace bglint

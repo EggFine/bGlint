@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "jobs": [
+    {"name": "waves", "normal": "normal.png", "roughness": "roughness.png", "method": "auto", "max_layers": 1},
+    {"name": "waves_bc", "normal": "normal.png", "roughness": "roughness.png", "format": "bc5-bc7"},
+    {"name": "rock", "normal": "rocks_ground_01_nor_gl.png", "roughness": "rocks_ground_01_Rough.png", "method": "fit"}
+  ]
+}

@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 using namespace bglint;
@@ -289,8 +290,8 @@ int main(int argc, char** argv) try {
     std::vector<std::uint16_t> islands;
     if (!args.islands.empty())
         islands = cli::decodeIslands(read(args.islands), maskW, maskH);
-    const auto src = cli::decode(read(args.normal), read(args.roughness), args.channel, args.flip,
-                                 8192ull * 8192, islands);
+    auto src = cli::decode(read(args.normal), read(args.roughness), args.channel, args.flip,
+                           8192ull * 8192, islands);
     if (!islands.empty() && (maskW != src.width || maskH != src.height))
         throw std::invalid_argument("UV mask dimensions differ");
     const auto start = std::chrono::steady_clock::now();
@@ -301,7 +302,7 @@ int main(int argc, char** argv) try {
     if (args.address == "clamp") {
         AtlasChain result;
         if (islands.empty())
-            result.levels = bake(src.pixels, src.width, src.height, args.options);
+            result.levels = bakeOwned(std::move(src), args.options);
         else
             result = bakeAtlas(src.pixels, islands, src.width, src.height,
                                {args.options.method, args.padding, args.options.threads});
@@ -313,11 +314,12 @@ int main(int argc, char** argv) try {
                                                                             : "mixed_footprint";
         if (args.json)
             std::cout << R"({"schema":4,"address":"clamp","method":")" << args.method
-                      << R"(","levels":)" << result.levels.size() << R"(,"width":)" << src.width
-                      << R"(,"height":)" << src.height << R"(,"layers":1,"padding":)"
-                      << (islands.empty() ? 0 : args.padding) << R"(,"stop":")" << reason
-                      << R"(","max_lod":)" << result.levels.size() - 1 << R"(,"bytes":)"
-                      << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms << "}\n";
+                      << R"(","levels":)" << result.levels.size() << R"(,"width":)"
+                      << result.levels.front().width << R"(,"height":)" << result.levels.front().height
+                      << R"(,"layers":1,"padding":)" << (islands.empty() ? 0 : args.padding)
+                      << R"(,"stop":")" << reason << R"(","max_lod":)" << result.levels.size() - 1
+                      << R"(,"bytes":)" << std::filesystem::file_size(args.output) << R"(,"bake_ms":)"
+                      << ms << "}\n";
         else
             std::cout << args.output << " clamp, max LOD " << result.levels.size() - 1 << "  " << reason
                       << "\n";
@@ -385,10 +387,10 @@ int main(int argc, char** argv) try {
         bglint::cli::write_ktx2(args.output, chain);
         report(args, src, chain.mips.size() + 1, ms, &chain);
     } else {
-        const auto levels = bglint::bake(src.pixels, src.width, src.height, args.options);
+        const auto levels = bglint::bakeOwned(std::move(src), args.options);
         const double ms = elapsed();
         bglint::cli::write_ktx2(args.output, levels);
-        report(args, src, levels.size(), ms);
+        report(args, levels.front(), levels.size(), ms);
     }
 } catch (const std::exception& e) {
     std::cerr << "bglint: " << e.what() << '\n';

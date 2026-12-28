@@ -86,9 +86,7 @@ AdaptiveChain bakeAdaptive(std::span<const Texel> input, std::uint32_t width, st
     detail::refine(packed, result.refinedMips, options.dual.threads, result.jointMips);
     if (options.guard) {
         const auto tail = [&](Method method) {
-            auto chain = bake(input, width, height, {method, options.dual.threads});
-            chain.erase(chain.begin());
-            return chain;
+            return detail::buildMips(result.dual.base, {method, options.dual.threads});
         };
         result.boxMips = tail(Method::box);
         result.vmfMips = tail(Method::vmf);

@@ -6,6 +6,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace bglint;
@@ -100,6 +101,21 @@ void parallel(unsigned w, unsigned h) {
         }
     }
 }
+void owned() {
+    for (auto method : {Method::box, Method::vmf, Method::fit, Method::refine, Method::joint}) {
+        Level input{3, 1, {{0, 0, 3, .2f}, {.2f, 0, 1, .6f}, {2, 0, 1, .1f}}};
+        const auto* ptr = input.pixels.data();
+        const auto copy = bake(input.pixels, 3, 1, {method, 1});
+        const auto moved = bakeOwned(std::move(input), {method, 1});
+        check(moved.front().pixels.data() == ptr && moved.size() == copy.size(), "mip zero was copied");
+        for (std::size_t i = 0; i < copy.size(); ++i)
+            for (std::size_t j = 0; j < copy[i].pixels.size(); ++j)
+                check(packSingle(moved[i].pixels.at(j)) == packSingle(copy[i].pixels.at(j)),
+                      "ownership changed mip");
+    }
+    reject([] { (void)bakeOwned({1, 2, {{}}}); });
+    reject([] { (void)bakeOwned({1, 1, {{0, 0, -1, .5f}}}); });
+}
 void invalid() {
     const auto nan = std::numeric_limits<float>::quiet_NaN();
     reject([] { (void)bake({}, 0, 1); });
@@ -123,6 +139,7 @@ int main() try {
     parallel(65, 64);
     parallel(4097, 1);
     parallel(1, 4097);
+    owned();
     invalid();
     std::cout << "All core checks passed.\n";
 } catch (const std::exception& e) {
