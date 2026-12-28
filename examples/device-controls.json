@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "jobs": [
+    {
+      "name": "rocks_ground_01",
+      "normal": "rocks_ground_01_nor_gl.png",
+      "roughness": "rocks_ground_01_Rough.png",
+      "method": "guarded",
+      "comparison": true
+    },
+    {
+      "name": "stacked_stone_wall",
+      "normal": "stacked_stone_wall_nor_gl.png",
+      "roughness": "stacked_stone_wall_Rough.png",
+      "method": "guarded",
+      "comparison": true
+    },
+    {
+      "name": "concrete_block_wall_02",
+      "normal": "concrete_block_wall_02_nor_gl.png",
+      "roughness": "concrete_block_wall_02_Rough.png",
+      "method": "guarded",
+      "comparison": true
+    }
+  ]
+}

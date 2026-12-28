@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>bGlint 2.8 · 运动复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111619;color:#ecf0ea;font:15px/1.65 system-ui,sans-serif;--lime:#c8ed84;--muted:#afbec0;--orange:#ffa269;--line:#324146}
+main{max-width:1192px;margin:auto;padding:32px 32px 70px}nav,header,.tools,.steps{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:34px}
+nav b{font:700 23px system-ui;letter-spacing:-.9px}nav b i{color:var(--lime);font-style:normal}small,label,nav span,th,footer{font-size:13px;color:var(--muted)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,38px);line-height:1.35;letter-spacing:-.6px}
+h2{font-size:21px;margin-bottom:6px}h3{font-weight:500;font-size:15px}header p,section>p,footer{color:var(--muted);margin-top:7px}
+section{margin-top:34px}a{color:var(--lime)}button,select{background:#202b2f;color:#e3e9ea;font:inherit;border:1px solid #415256;border-radius:6px;padding:7px 11px;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:var(--lime);color:#132013;border-color:var(--lime)}.tools{justify-content:flex-start;margin:18px 0;gap:9px}.tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0;align-items:stretch}
+article,.panel{background:#192125;border:1px solid var(--line);border-radius:10px;padding:18px}article strong{font-variant-numeric:tabular-nums;display:block;font-size:29px;font-weight:600;line-height:1.5;margin-top:5px}
+.panel{padding:12px 20px 18px}.over{color:var(--orange)}.good{color:var(--lime)}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:14px}
+td,th{padding:11px 10px;border-bottom:1px solid var(--line);font-weight:400}td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child{padding-right:0}th:last-child{padding-right:0}tr:last-child td{border:0}summary{cursor:pointer;color:var(--lime);margin:12px 0}
+#trace{display:block;width:100%;height:auto;min-width:610px}#cost{padding-top:10px}#detail{display:block;margin-top:12px;color:var(--muted)}#material{max-width:min(306px,75vw)}#count{margin-left:auto}
+footer{border-top:1px solid var(--line);padding-top:18px;margin-top:25px}
+@media(max-width:680px){main{padding:18px 14px 40px}.steps{grid-template-columns:1fr;gap:8px}article{padding:12px 16px}article strong{font-size:24px}button{font-size:13px}.panel{padding:10px}#count{margin-left:0}table{font-size:13px}}
+</style>
+<main>
+<nav><b><i>b</i>Glint　<small>2.8</small></b><span>材质验证　/　直射 GGX　/　SwiftShader · WebGL 2</span></nav>
+<header><div><h1>移镜通过，扫光仍可能超限</h1><p>24 种新材质，各 12 条独立验收轨迹。比较常规单层与径向解码的高光和帧间误差。</p></div></header>
+<div class="steps">
+<article><h3>原 guarded 选用径向</h3><strong>9 / 24</strong><small>合并高光误差降低 1.87%</small></article>
+<article><h3>超过 1% 的轨迹</h3><strong class="over">9 / 288</strong><small>全部来自固定镜头扫光</small></article>
+<article><h3>预设复核规则保留的径向材质</h3><strong>0 / 9</strong><small>全部回退，未达到替换原策略的门槛</small></article>
+</div>
+<section>
+<h2>哪一种运动带来风险</h2>
+<div class="tools" id="filters"><button data-k="all" aria-pressed="true">全部轨迹</button><button data-k="camera">仅移镜</button><button data-k="light">仅扫光</button><button data-k="joint">移镜＋扫光</button><small id="count"></small></div>
+<div class="panel scroll"><table><thead><tr><th>整张选择</th><th>径向占比</th><th>平均高光 RMSE</th><th>平均帧间 RMSE</th><th>单项最大增幅</th><th>超限轨迹</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="interval"></p>
+<details><summary>查看独立轨迹与最差帧对</summary>
+<div class="tools"><label>材质<select id="material"></select></label><span id="route"></span></div>
+<div class="panel scroll"><table><thead><tr><th>轨迹</th><th>AF</th><th>高光　常规 → 径向</th><th>帧间　常规 → 径向</th><th>高光帧</th><th>帧间对</th><th>径向判断</th></tr></thead><tbody id="tracks"></tbody></table></div>
+<p>此表始终展示强制径向与常规单层，便于看到发生回退时放弃了什么。帧号从 1 开始，按 RMSE 增量最大定位。</p>
+</details></section>
+<section>
+<h2>回到失效的那一帧</h2>
+<p>旧组 9 条回归轨迹，独立于上方 24 种材质。选择过滤倍率和参考密度，检查变化是否仍然存在。</p>
+<div class="tools"><label>回归样例<select id="case"></select></label><label>各向异性<select id="af"><option>4</option><option>1</option></select></label><label>参考点<select id="samples"><option>64</option><option>256</option></select></label></div>
+<div class="panel">
+<div class="tools"><h3 id="pair"></h3><small>帧间 RMSE　<span class="good">● 常规单层</span>　<span class="over">● 径向</span></small></div>
+<div class="scroll"><svg id="trace" viewBox="0 0 970 205" role="img" aria-label="11 对相邻帧的误差曲线"></svg></div>
+<small id="detail"></small>
+<div class="scroll" id="cost"><table><thead><tr><th>诊断对照</th><th>高光 RMSE</th><th>相对径向</th><th>帧间 RMSE</th><th>相对径向</th></tr></thead><tbody id="terms"></tbody></table></div>
+</div>
+<p>每次只替换一项。负值表示该项误差降低。分项之间可能相互影响，原因仍未确定。若项目镜头超限，可在 Studio 导出常规单层并绑定 glintSingle。</p>
+</section>
+<footer>相邻帧只比较重叠像素，关闭时序抗锯齿。误差按直接光照响应的 log1p 计算，不能直接换算为肉眼可见的闪烁强度。预设复核另用 72 条轨迹，未用于验收统计。软件渲染不能代表物理显卡性能。</footer>
+</main>
+<script>
+const {paths,diagnostic,results}=@@records@@;
+const el=id=>document.getElementById(id);
+const fmt=v=>Number(v).toFixed(6);
+const pct=v=>(v>0?"+":"")+v.toFixed(2)+"%";
+const delta=(x,b)=>!b?"—":pct(100*(x/b-1));
+function rows(id,values) {
+ el(id).replaceChildren(...values.map(cells=>{
+    const row=document.createElement("tr");
+    for(const v of cells) {
+      const td=row.insertCell();
+      td.textContent=String(v);
+      if(/^\+|^超限/.test(v))td.className="over";
+      if(/^-[\d]/.test(v))td.className="good";
+    }
+    return row;
+ }));
+}
+let motion="all";
+for(const name of Object.keys(results.materials))el("material").add(new Option(name,name));
+el("material").value=results.by_motion.all.guarded.delta.worst.split("/")[0];
+function update(){
+ const group=results.by_motion[motion];
+ const labels={single:"常规单层",guarded:"2.4 guarded",checked:"预设复核后",radial:"强制径向"};
+ for(const b of document.querySelectorAll("[data-k]"))b.setAttribute("aria-pressed",b.dataset.k===motion);
+ el("count").textContent=(motion==="all"?288:96)+" 条独立轨迹";
+ rows("summary",Object.entries(group).map(([k,d])=>[labels[k],d.radial_count+" / 24",fmt(d.log.mean_rmse),fmt(d.delta.mean_rmse),pct(Math.max(d.log.max_loss_pct,d.delta.max_loss_pct)),d.failed_paths]));
+ const gain=group.guarded.log.gain_vs_single;
+ el("interval").textContent="guarded 对常规单层的合并高光收益 "+pct(gain.pct)+"，95% 区间 "+gain.ci95.map(pct).join(" 至 ")+"。按材质整体重采样 10,000 次。";
+ const name=el("material").value;
+ const list=paths.filter(r=>r.material===name&&r.stage==="eval"&&(motion==="all"||r.motion===motion));
+ el("route").textContent=results.materials[name].guarded?"guarded 选择径向，预设复核回退":"guarded 选择常规单层";
+ rows("tracks",list.map(r=>[r.track,r.af+"×",fmt(r.single_log)+" → "+fmt(r.radial_log),fmt(r.single_delta)+" → "+fmt(r.radial_delta),r.worst_frame,(r.worst_pair_end-1)+" → "+r.worst_pair_end,r.status==="pass"?"未超限":"超限"]));
+}
+for(const b of document.querySelectorAll("[data-k]"))b.onclick=()=>{motion=b.dataset.k;update()};
+el("material").onchange=update;
+for(const r of diagnostic.filter(r=>r.anisotropy===4&&r.samples_per_pixel===64)){
+ el("case").add(new Option(r.material+" · "+(r.path==="light"?"扫光":"移镜"),r.track));
+ if(r.material==="concrete_block_wall_02")el("case").value=r.track;
+}
+function diagnose(){
+ const r=diagnostic.find(r=>r.track===el("case").value&&r.anisotropy==el("af").value&&r.samples_per_pixel==el("samples").value);
+ const d=r.diagnosis, data=r.frames.slice(1).map(f=>f.delta_rmse);
+ el("pair").textContent="最大帧间增量　"+d.pair.join(" → ")+"　·　整条轨迹帧间误差 "+delta(...r.delta_log_rmse.slice().reverse());
+ const max=Math.max(...data.flat(),1e-12)*1.08;
+ const x=i=>100+83*i,y=v=>163-148*v/max;
+ const axis=[0,.5,1].map(k=>'<path d="M88 '+y(k*max)+' H950" stroke="#3b484f"/><text x="0" y="'+(y(k*max)+4)+'">'+fmt(k*max)+'</text>').join("");
+ const marks=data.map((v,i)=>'<text x="'+x(i)+'" text-anchor="middle" y="190">'+(i+1)+"→"+(i+2)+'</text>').join("");
+ const lines=["#c8ed84","#ffa269"].map((c,j)=>'<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+data.map((v,i)=>x(i)+","+y(v[j])).join(" ")+'"/>'+data.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v[j])+'" r="4" fill="'+c+'"><title>'+fmt(v[j])+'</title></circle>').join("")).join("");
+ el("trace").innerHTML='<rect x="'+(x(d.pair[0]-1)-25)+'" width="50" height="168" rx="6" fill="#3d3730"/><g fill="#afbec0" font-size="13">'+axis+marks+lines+'</g>';
+ const p=d.footprints[1];
+ el("detail").textContent="末帧 UV "+p.uv.map(v=>v.toFixed(4)).join(", ")+"　·　各向同性 LOD 估计 "+p.isotropic_lod_estimate.toFixed(2)+"　·　重叠像素 "+r.frames[d.pair[1]-1].overlap+"　·　灯光 "+d.pair.map(n=>r.frames[n-1].light_degrees.toFixed(1)+"°").join(" → ");
+ const labels=["改用常规法线方向","关闭长度亏损修正","离峰权重固定为 1","视线权重固定为 1"];
+ const cells=(name,a,b)=>[name,fmt(a),delta(a,r.log_rmse[1]),fmt(b),delta(b,r.delta_log_rmse[1])];
+ rows("terms",[cells("常规单层",r.log_rmse[0],r.delta_log_rmse[0]),cells("原径向",r.log_rmse[1],r.delta_log_rmse[1]),...d.variants.map((v,i)=>cells(labels[i],v.log_rmse,v.delta_log_rmse))]);
+}
+for(const id of ["case","af","samples"])el(id).onchange=diagnose;
+update();diagnose();
+</script></html>

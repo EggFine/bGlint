@@ -65,3 +65,19 @@ with tempfile.TemporaryDirectory() as stage:
     print(
         "Verified paired timing groups, duplicate rejection, software and invalid clocks"
     )
+
+    # The moving-light path must stay separate, with a fixed camera.
+    sweep=[]
+    for item in files[1:10]:
+        r=json.loads(item.read_bytes())
+        r.update(motion_path="light",light_path_degrees=[-148+180*i/23 for i in range(24)],
+                 camera_yaw_pitch_radians=[[.54,.36]]*24,launch="light-"+r["launch"])
+        dest=item.with_name("light-"+item.name)
+        dest.write_text(json.dumps(r))
+        sweep.append(dest)
+    combined=merge(files[1:10]+sweep)
+    assert len(combined["groups"])==2 and not combined["rejected"]
+    r["light_path_degrees"][-1]=31
+    dest.write_text(json.dumps(r))
+    assert merge(sweep)["rejected"]
+    assert merge(sweep)["groups"][0]["status"]=="missing runs"

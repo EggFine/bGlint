@@ -148,9 +148,11 @@ jobs:
           python tests/webgl.py out/bGlint.html --chromium "$chrome"
           python tests/scene.py out/bGlint.html --chromium "$chrome"
           python tests/verify.py --html out/bGlint.html --cli build/bglint --chromium "$chrome"
+          python web/motion_report.py out/motion.html
+          python tests/motion_report.py out/motion.html --chromium "$chrome"
       - name: Exercise WebGL timer queries and reject SwiftShader as hardware
         run: |
-          python bench/measure_timing.py out/bGlint.html out/query.json --method radial --software-test --chromium "$(command -v google-chrome)"
+          python bench/measure_timing.py out/bGlint.html out/query.json --motion light --method radial --software-test --chromium "$(command -v google-chrome)"
           python bench/timing_report.py out/query.json
       - name: Prepare offline Studio
         id: package
@@ -158,6 +160,8 @@ jobs:
           echo "version=$(build/bglint --version)" >> "$GITHUB_OUTPUT"
           cp web/open_studio.py THIRD_PARTY.md out/
           cp tools/bglint_trial.py out/
+          mkdir -p out/tools
+          cp tools/bglint_{verify,batch}.py out/tools/
           if [ -f LICENSE ]; then cp LICENSE out/; fi
           cp -R shaders docs bench examples out/
           mkdir -p out/web

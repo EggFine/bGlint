@@ -58,6 +58,10 @@ def extract(raw, output):
                 "peak",
                 *KEYS,
                 "status",
+                "worst_frame",
+                "worst_pair_end",
+                "highlight_difference",
+                "temporal_difference",
             ]
         )
         for name in NAMES:
@@ -111,6 +115,10 @@ def extract(raw, output):
                         *r["log_rmse"],
                         *r["delta_log_rmse"],
                         r["motion"]["status"],
+                        r["motion"]["worst_frame"]["frame"],
+                        r["motion"]["worst_pair"]["frame"],
+                        r["motion"]["highlight"]["difference"],
+                        r["motion"]["temporal"]["difference"],
                     ]
                 )
 
@@ -142,6 +150,9 @@ def read():
             fail = any(
                 r["radial_" + k] > 1.01 * r["single_" + k] for k in ("log", "delta")
             )
+            assert 1<=int(r["worst_frame"])<=12 and 2<=int(r["worst_pair_end"])<=12
+            assert math.isclose(float(r["highlight_difference"]), r["radial_log"]-r["single_log"])
+            assert math.isclose(float(r["temporal_difference"]), r["radial_delta"]-r["single_delta"])
             assert r["status"] == ("exceeded" if fail else "pass")
         guarded = group[0]["guarded"] == "1"
         veto = [

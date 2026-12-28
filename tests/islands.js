@@ -41,5 +41,7 @@
         }
         gl.deleteProgram(program);
     }
-    return {checks,max_lod:info.last};
+    const identity=gl.getExtension("WEBGL_debug_renderer_info");
+    return {checks,max_lod:info.last,native_checks:16*(2*info.last+1),
+        actual_renderer:identity && gl.getParameter(identity.UNMASKED_RENDERER_WEBGL)};
 }

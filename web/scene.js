@@ -774,14 +774,17 @@ const Scene = (() => {
             count = 24;
         try {
             if (!profileTarget) profileTarget = target(width, height, 1, false, true);
-            const path = Array.from({ length: count }, (_, i) => pose(i, count));
+            const sweep = el("scTimePath").value === "light";
+            const path = Array.from({ length: count }, (_, i) => sweep ? [yaw, pitch] : pose(i, count));
+            const lights = Array.from({ length: count }, (_, i) =>
+                sweep ? -148 + 180 * i / (count - 1) : Number(el("scLight").value));
             const active = () => job === ticket && dialog.open;
             const measurements = await timeDrawPairs({
                 gl,
                 timer: extensions.timer,
                 active,
                 count,
-                draw: (side, i) => drawMesh(camera(...path[i]), [0, 0], false, side),
+                draw: (side, i) => drawMesh(camera(...path[i]), [0, 0], false, side, lights[i]),
                 progress: (i, n, warm) => timingNote((warm ? "预热 " : "交替计时 ") + (i + 1) + " / " + n),
             });
             if (!active()) return;
@@ -813,6 +816,8 @@ const Scene = (() => {
                 anisotropy: Number(af.value),
                 light_degrees: Number(el("scLight").value),
                 distance: radius,
+                motion_path: sweep ? "light" : "camera",
+                light_path_degrees: lights,
                 camera_yaw_pitch_radians: path,
                 ...measurements,
             };
@@ -1161,6 +1166,7 @@ const Scene = (() => {
         clearMetrics();
         refresh();
     };
+    el("scTimePath").oninput = clearCost;
     timingButton.onclick = profile;
     el("scImport").onclick = () => el("scFile").click();
     let project = [];

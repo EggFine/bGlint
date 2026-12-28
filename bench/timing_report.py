@@ -56,12 +56,23 @@ def validate(data, require_device_timer=False):
         or not 0 <= data["discarded_pairs"] <= 4
     ):
         raise ValueError("Wrong sample count")
+    motion = data.get("motion_path", "camera")
+    lights = data.get("light_path_degrees", [data["light_degrees"]] * 24)
+    if motion not in ("camera", "light") or len(lights) != 24:
+        raise ValueError("Unexpected timing path")
     for i, (pose, pair) in enumerate(zip(path, pairs)):
         t = i / 23
         if len(pose) != 2 or not all(
             type(x) in (int, float) and isfinite(x) for x in pose
         ):
             raise ValueError(f"Invalid camera pose {i}")
+        light = -148 + 180 * t if motion == "light" else data["light_degrees"]
+        if type(lights[i]) not in (int, float) or not isclose(
+            lights[i], light, abs_tol=1e-9
+        ):
+            raise ValueError(f"Invalid light sample {i}")
+        if motion == "light":
+            t = 0
         if not isclose(pose[0], path[0][0] + 0.32 * t, abs_tol=1e-9) or not isclose(
             pose[1], path[0][1] + 0.045 * sin(pi * t), abs_tol=1e-9
         ):
@@ -90,6 +101,7 @@ def merge(files):
     from math import ceil
 
     keys = "version renderer chromium_version os driver_reported_by_operator device_class power resolution mesh texture_size input_sha256 left guard_radial repeat anisotropy light_degrees distance camera_yaw_pitch_radians".split()
+    keys += ["motion_path", "light_path_degrees", "studio_sha256", "bake_key"]
     groups = defaultdict(lambda: defaultdict(list))
     invalid = []
     seen = set()
@@ -145,6 +157,10 @@ def merge(files):
                 or d["right"] != expected
             ):
                 raise ValueError("Inconsistent routing")
+            d.setdefault("motion_path", "camera")
+            d.setdefault("light_path_degrees", [d["light_degrees"]] * 24)
+            for k in ("bake_key", "studio_sha256"):
+                d.setdefault(k, "legacy")
             key = json.dumps({k: d[k] for k in keys}, allow_nan=False)
             if d["launch"] in seen:
                 raise ValueError("Duplicate browser launch")
@@ -175,7 +191,15 @@ def merge(files):
             for col in zip(*pairs):
                 med.append(median(col))
                 p95.append(sorted(col)[ceil(0.95 * len(col)) - 1])
+            launches = [
+                [
+                    100 * (run["gpu_ms"][1][k] / run["gpu_ms"][0][k] - 1)
+                    for k in ("median_ms", "p95_ms")
+                ]
+                for run in runs
+            ]
             info[role] = {
+                "run_overhead_pct": launches,
                 "pairs": len(pairs),
                 "discarded": sum(d["discarded_pairs"] for d in runs),
                 "median_ms": med,
@@ -183,10 +207,21 @@ def merge(files):
                 "overhead_pct": [100 * (b / a - 1) for a, b in (med, p95)],
             }
         delta = info["guarded"]["overhead_pct"]
-        noise = [abs(x) for x in info["single"]["overhead_pct"]]
+        noise = [
+            max(abs(x) for x in column)
+            for column in zip(*info["single"]["run_overhead_pct"])
+        ]
+        info["control_noise_pct"] = noise
+        split = any(
+            min(column) <= budget < max(column)
+            for column, budget in zip(
+                zip(*info["guarded"]["run_overhead_pct"]), (5, 10)
+            )
+        )
         info["status"] = (
             "inconclusive"
-            if any(
+            if split
+            or any(
                 n >= abs(x) or abs(x - budget) <= n
                 for n, x, budget in zip(noise, delta, (5, 10))
             )

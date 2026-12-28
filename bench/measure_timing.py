@@ -4,6 +4,7 @@ import argparse
 import json
 import base64
 import platform
+import sys
 import uuid
 from hashlib import sha256
 from pathlib import Path
@@ -17,7 +18,34 @@ from timing_report import GPU, SOFTWARE, renderer_identified, validate
 def capture(page, html, args):
     page.set_content(html)
     loc = page.locator
-    if args.material:
+    if args.pairs:
+        # Unchanged, verified files across all fresh browser launches.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        from bglint_verify import open_pair, pair
+
+        if not args.material:
+            raise ValueError("--pairs needs the control PNG paths")
+        hashes = [sha256(p.read_bytes()).hexdigest() for p in args.material]
+        batch = json.loads((args.pairs / "report.json").read_bytes())
+        jobs = [
+            j
+            for j in batch["jobs"]
+            if [j["inputs"][k]["sha256"] for k in ("normal", "roughness")] == hashes
+        ]
+        if len(jobs) != 1 or jobs[0]["options"] != {
+            "method": "guarded",
+            "comparison": True,
+            "format": "rgba8",
+        }:
+            raise ValueError("Expected one matching default guarded pair")
+        job = jobs[0]
+        loc("#one").click()
+        open_pair(page, pair(args.pairs, job), job["bake"])
+        single, guard = (
+            job["bake"]["peak_source"],
+            job["bake"]["inspection"]["use_radial"],
+        )
+    elif args.material:
         for i, source in enumerate(args.material):
             loc(f"#file{i}").set_input_files(source)
         loc("#bake").click()
@@ -28,22 +56,24 @@ def capture(page, html, args):
             sha256(base64.b64decode(s)).hexdigest()
             for s in page.evaluate("assets.png[3]")
         ]
-    page.wait_for_function(
-        "assessment || el('status').classList.contains('problem')", timeout=180000
-    )
-    if not loc("#openScene").is_enabled():
-        raise RuntimeError(loc("#status").text_content())
-    single, guard = page.evaluate(
-        "[assessment.single,assessment.inspection.use_radial]"
-    )
+    if not args.pairs:
+        page.wait_for_function(
+            "assessment || el('status').classList.contains('problem')", timeout=180000
+        )
+        if not loc("#openScene").is_enabled():
+            raise RuntimeError(loc("#status").text_content())
+        single, guard = page.evaluate(
+            "[assessment.single,assessment.inspection.use_radial]"
+        )
+        loc("#openScene").click()
     method = (
         ("radial" if guard else "single") if args.method == "guarded" else args.method
     )
-    loc("#openScene").click()
     if loc("#sceneAlert").text_content():
         raise RuntimeError(loc("#sceneAlert").text_content())
     for control, value in (
         ("scMesh", args.mesh),
+        ("scTimePath", args.motion),
         ("scBase", "single"),
         ("scChoice", method),
         ("scAF", "4"),
@@ -58,6 +88,7 @@ def capture(page, html, args):
     report = json.loads(download.value.path().read_bytes())
     expected = {
         "mesh": args.mesh,
+        "motion_path": args.motion,
         "left": single,
         "right": single if method == "single" else method,
         "repeat": 2,
@@ -68,6 +99,8 @@ def capture(page, html, args):
     }
     report.update(
         route=args.method,
+        studio_sha256=sha256(html.encode()).hexdigest(),
+        bake_key=job["key"] if args.pairs else "wasm",
         guard_radial=guard,
         input_sha256=hashes,
         os=platform.platform(),
@@ -147,6 +180,10 @@ def main():
     parser.add_argument(
         "--material", nargs=2, type=Path, metavar=("NORMAL", "ROUGHNESS")
     )
+    parser.add_argument(
+        "--pairs", type=Path, help="Optional paired bglint_batch.py folder"
+    )
+    parser.add_argument("--motion", choices=("camera", "light"), default="camera")
     parser.add_argument("--device-class", choices=("integrated", "discrete"))
     parser.add_argument("--power")
     parser.add_argument(

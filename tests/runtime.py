@@ -9,6 +9,8 @@ import struct
 import subprocess
 import tempfile
 import zlib
+import sys
+import re
 from playwright.sync_api import sync_playwright
 
 CHECK = r"""async () => {
@@ -132,7 +134,21 @@ def run(args, tmp, page):
     info = load(dst)
     assert info[0] == "Atlas" and info[2] == report["max_lod"] + 1 and info[2] > 1
     print("Two UV charts", info, flush=True)
-    print(page.evaluate((root / "tests/islands.js").read_text()), flush=True)
+    result = page.evaluate((root / "tests/islands.js").read_text())
+    if result["actual_renderer"] != args.renderer:
+        raise ValueError("Renderer changed during UV tests")
+    print(result, flush=True)
+    if args.evidence:
+        result.update(
+            device_class=args.hardware or "software",
+            renderer=args.renderer,
+            chromium_version=args.version,
+            shader_checks=cases,
+            atlas_taps=8,
+            native_af=4,
+        )
+        with args.evidence.open("x", encoding="utf-8") as f:
+            json.dump(result, f, indent=2)
     if args.production:
         with args.csv.open("x", newline="", buffering=1) as f:
             w = csv.writer(f, lineterminator="\n")
@@ -159,10 +175,35 @@ if __name__ == "__main__":
     p.add_argument("--production", type=Path)
     p.add_argument("--csv", type=Path)
     p.add_argument("--chromium", default=shutil.which("chromium"))
+    p.add_argument(
+        "--hardware",
+        choices=("integrated", "discrete"),
+        help="Run headed on a physical GPU",
+    )
+    p.add_argument("--evidence", type=Path)
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=args.chromium, args=["--enable-unsafe-swiftshader"]
+            executable_path=args.chromium,
+            args=["--enable-gpu"]
+            if args.hardware
+            else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+            headless=not args.hardware,
         )
-        run(args, Path(folder), browser.new_page(offline=True))
+        page = browser.new_page(offline=True)
+        args.version = browser.version
+        args.renderer = page.evaluate("""()=>{
+            const g=document.createElement("canvas").getContext("webgl2");
+            const ext=g?.getExtension("WEBGL_debug_renderer_info");
+            return ext && g.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+        }""")
+        if args.hardware:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
+            from timing_report import SOFTWARE, renderer_identified
+
+            if not renderer_identified(args.renderer) or SOFTWARE.search(args.renderer):
+                raise ValueError("A named hardware renderer is required")
+        elif not args.renderer or not re.search("swiftshader", args.renderer, re.I):
+            raise ValueError("Expected the software control")
+        run(args, Path(folder), page)
         browser.close()
