@@ -12,12 +12,12 @@ script = Path(sys.argv[2]) if len(sys.argv) > 2 else root/"tools"/"bglint_batch.
 cli = Path(sys.argv[1]).resolve()
 
 
-def run(name, jobs, *, memory=512, success=True):
+def run(name, jobs, *, memory=512, success=True, extra=()):
     manifest = folder / "jobs.json"
     manifest.write_text(json.dumps({"schema": 1, "jobs": jobs}), encoding="utf-8")
     dest = folder/name
     result = subprocess.run([sys.executable, script, manifest, "--cli", cli, "--jobs", "3",
-                             "--out", dest, "--cache", cache, "--memory-mib", str(memory)],
+                             "--out", dest, "--cache", cache, "--memory-mib", str(memory), *extra],
                             capture_output=True)
     assert result.returncode == (0 if success else 1), (name, result.stdout, result.stderr)
     assert not list(folder.glob(".bglint-*"))
@@ -60,6 +60,23 @@ with tempfile.TemporaryDirectory(prefix="bGlint batch ") as path:
                 dict(a, bad_option=1), dict(a, name="NUL"), dict(a, max_layers=True)):
         run("bad", [a,b,bad], success=False)
     run("limit", [a], memory=1, success=False)
+    # Rename without relying on the cache. A broken plane invalidates the whole pair.
+    before = folder/"hot"
+    (before/"pair-second.ktx2").write_bytes(b"truncated")
+    paired.unlink()
+    delta = run("delta", [dict(a,name="new"),b,dict(a,name="next",method="vmf")],
+                extra=["--previous",before])
+    assert [r["source"] for r in delta] == ["previous","bake","bake"]
+    assert (folder/"delta/new.ktx2").read_bytes() == (before/"wave.ktx2").read_bytes()
+    assert (folder/"delta/pair-second.ktx2").read_bytes() == (folder/"cold/pair-second.ktx2").read_bytes()
+    assert (before/"pair-second.ktx2").read_bytes() == b"truncated"
+    foreign = cache/("0"*64 + ".zip")
+    with zipfile.ZipFile(foreign,"w") as z:
+        z.writestr("other","data")
+    run("trim",jobs,extra=["--cache-mib","0"])
+    assert list(cache.glob("*.zip")) == [foreign]
+    run("negative",jobs,extra=["--cache-mib","-1"],success=False)
+    run("missing",jobs,extra=["--previous",folder/"none"],success=False)
     (folder/"broken.png").write_bytes((folder/"normal.png").read_bytes()[:26])
     run("broken", [a,dict(b, normal="broken.png")], success=False)
     shutil.copyfile(folder/"normal.png", folder/"roughness.png")

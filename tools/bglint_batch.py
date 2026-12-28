@@ -160,15 +160,97 @@ def save(path, targets, meta):
         name.unlink(missing_ok=True)
 
 
+def read_previous(folder, binary):
+    if not folder:
+        return {}
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    if (not isinstance(report, dict) or report.get("schema") != 1
+            or not isinstance(report.get("jobs"), list)):
+        raise ValueError("Expected a previous bGlint batch report")
+    if report.get("cli_sha256") != binary:
+        return {}
+    by_key = {}
+    for entry in report["jobs"]:
+        if isinstance(entry, dict) and isinstance(entry.get("key"), str):
+            by_key.setdefault(entry["key"], []).append(entry)
+    return by_key
+
+
+def previous_files(args, entry, targets):
+    for old in args.index.get(entry["key"], []):
+        try:
+            if (old["inputs"] != entry["inputs"] or old["options"] != entry["opts"]
+                    or not isinstance(old["bake"], dict)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}", old["name"])):
+                continue
+            # Derive file names ourselves. Never follow paths supplied by the report.
+            names = [old["name"] + suffix for suffix in (".ktx2", "-second.ktx2")[:len(targets)]]
+            files = [old["outputs"][n] for n in names]
+            for name, target, record in zip(names, targets, files):
+                src = args.previous / name
+                if not src.is_file() or src.is_symlink() or src.stat().st_size != record["bytes"]:
+                    raise ValueError("Missing previous output")
+                shutil.copyfile(src, target)
+                if content(target) != record:
+                    raise ValueError("Stale previous output")
+            return dict(key=entry["key"], bake=old["bake"], files=files)
+        except (OSError, ValueError, TypeError, KeyError):
+            for target in targets:
+                target.unlink(missing_ok=True)
+    return None
+
+
+def trim_cache(folder, limit):
+    # Count and remove only identifiable bGlint entries. An interrupted write
+    # or an unrelated ZIP in the same directory is never a pruning candidate.
+    entries = []
+    for path in folder.glob("*.zip"):
+        if path.is_symlink() or not re.fullmatch("[a-f0-9]{64}", path.stem):
+            continue
+        try:
+            with zipfile.ZipFile(path) as z:
+                if z.getinfo("metadata").file_size > MIB:
+                    continue
+                meta = json.loads(z.read("metadata"))
+                if (meta["key"] != path.stem or not isinstance(meta["bake"], dict)
+                        or z.namelist() != ["metadata"] + [str(i) for i in range(len(meta["files"]))]):
+                    continue
+            stat = path.stat()
+            entries.append((stat.st_mtime_ns, path, stat.st_size))
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, EOFError, zipfile.BadZipFile):
+            continue
+    total = sum(size for _, _, size in entries)
+    evicted = 0
+    for timestamp, path, size in sorted(entries):
+        if total <= limit * MIB:
+            break
+        try:
+            if path.stat().st_mtime_ns != timestamp:
+                continue
+            path.unlink()
+            total -= size
+            evicted += 1
+        except FileNotFoundError:
+            continue
+    return dict(limit_mib=limit, evicted=evicted, remaining_bytes=total)
+
+
 def bake(args, folder, entry):
     start = time.monotonic()
     key, paths, opts = entry["key"], entry["paths"], entry["opts"]
     first, outputs = entry["targets"][0]
     targets = [folder / x for x in outputs]
     cached = args.cache / (key + ".zip") if args.cache else None
-    meta = restore(cached, targets, key) if cached else None
-    hit = meta is not None
-    if not hit:
+    meta = previous_files(args, entry, targets)
+    origin = "previous"
+    if meta is None and cached:
+        meta = restore(cached, targets, key)
+        if meta:
+            origin = "cache"
+            if args.cache_mib is not None:
+                cached.touch(exist_ok=True)
+    if meta is None:
+        origin = "bake"
         cmd = [args.cli, paths["normal"], paths["roughness"], "--json", "--threads",
                str(args.threads), "-o", targets[0]]
         for k, v in sorted(opts.items()):
@@ -194,7 +276,7 @@ def bake(args, folder, entry):
                 shutil.copyfile(src, folder / dst)
         records[name] = dict(name=name, key=key, options=opts, inputs=entry["inputs"],
                              estimated_mib=entry["cost"], bake=meta["bake"],
-                             source=("reuse" if name != first else "cache" if hit else "bake"),
+                             source=("reuse" if name != first else origin),
                              outputs=dict(zip(files, meta["files"])))
     records[first]["wall_ms"] = round(1000*(time.monotonic()-start), 2)
     return records
@@ -208,7 +290,10 @@ def run(args):
         raise ValueError("Choose a new output directory")
     if args.cache and (args.cache == args.out or args.out in args.cache.parents):
         raise ValueError("The cache cannot be inside the output directory")
+    if args.cache_mib is not None and (not args.cache or args.cache_mib < 0):
+        raise ValueError("--cache-mib needs --cache and a non-negative size")
     cli_hash = digest_file(args.cli)
+    args.index = read_previous(args.previous, cli_hash)
     groups, order = prepare(args, cli_hash)
     if args.cache:
         args.cache.mkdir(parents=True, exist_ok=True)
@@ -228,10 +313,15 @@ def run(args):
                 peak = max(used, peak)
             for task in running:
                 records.update(task.result())
+        if digest_file(args.cli) != cli_hash:
+            raise ValueError("CLI changed while baking")
+        stats = trim_cache(args.cache, args.cache_mib) if args.cache_mib is not None else None
         report = dict(schema=1, cli_sha256=cli_hash, threads=args.threads, workers=args.jobs,
                       budget_mib=args.memory_mib, estimated_peak_mib=peak,
                       wall_ms=round(1000*(time.monotonic()-start), 2),
                       jobs=[records[n] for n in order])
+        if stats is not None:
+            report["cache"] = stats
         (folder/"report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
         if args.out.exists() or args.out.is_symlink():
             raise ValueError("Output directory already exists")
@@ -249,6 +339,8 @@ def main():
         "bglint.exe" if os.name == "nt" else "bglint"))
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cache", type=Path)
+    parser.add_argument("--previous", type=Path, help="reuse verified files from a previous batch directory")
+    parser.add_argument("--cache-mib", type=int, help="prune oldest bGlint entries after a successful batch")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--memory-mib", type=int, default=2048)
