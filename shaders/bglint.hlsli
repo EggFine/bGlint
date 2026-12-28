@@ -57,6 +57,31 @@ float glintDirectionalLod(Texture2D<float4> material, SamplerState s, float2 uv,
     return glintEvaluateDirectional(material.SampleLevel(s, uv, lod), v, l);
 }
 
+// Radial RGBA8. Filter *before* extracting the normal length.
+// Match the tail only when the view and light are close together.
+float glintRadialRoughness(float4 data, float3 n, float3 h, float vl) {
+    float offPeak = 1.0 - smoothstep(0.7071067812, 0.8660254038, dot(n,h));
+    float confidence = smoothstep(0.5, 0.8660254038, vl);
+    float loss = clamp(1.0 - length(data.rgb*2.0-1.0), 0.0, 0.22);
+    return data.a - min(data.a, 0.85*loss) * offPeak * confidence;
+}
+float3 glintRadialNormal(float4 data) {
+    float3 n = data.rgb*2.0-1.0;
+    return dot(n,n) < 1e-12 ? float3(0.0,0.0,1.0) : normalize(n);
+}
+float glintEvaluateRadial(float4 data, float3 v, float3 l) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    float3 h = normalize(v+l);
+    float3 n = glintRadialNormal(data);
+    return glintGGX(n,glintRadialRoughness(data,n,h,dot(v,l)),v,l,h);
+}
+float glintRadial(Texture2D<float4> material, SamplerState s, float2 uv, float3 v, float3 l) {
+    return glintEvaluateRadial(material.Sample(s, uv), v, l);
+}
+float glintRadialLod(Texture2D<float4> material, SamplerState s, float2 uv, float3 v, float3 l, float lod) {
+    return glintEvaluateRadial(material.SampleLevel(s, uv, lod), v, l);
+}
+
 // One linear RGBA8 or BC7 texture.
 float glintSingle(Texture2D<float4> material, SamplerState filterState,
                     float2 uv, float3 v, float3 l) {

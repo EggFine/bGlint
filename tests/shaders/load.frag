@@ -10,6 +10,8 @@ void main() {
     spec = glintSpecular(maps, uv, v, l) + glintSpecularLod(maps, uv, v, l, 1.25)
          + glintSingle(mono, uv, v, l)
          + glintDirectional(mono, uv, v, l)
+         + glintRadial(mono, uv, v, l)
+         + glintRadialLod(mono, uv, v, l, 2.3)
          + glintDirectionalLod(mono, uv, v, l, 2.3) + glintSingleLod(mono, uv, v, l, 2.3)
          + glintPair(mono, mono, uv, v, l) + glintPairLod(mono, mono, uv, v, l, 2.3);
 }

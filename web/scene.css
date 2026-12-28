@@ -250,3 +250,44 @@
         flex-wrap: wrap;
     }
 }
+#scHeat:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(185px, 32%) minmax(0, 1fr);
+    gap: 17px;
+    padding: 14px;
+    background: #101517;
+    align-items: center;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-top: 12px;
+}
+#scMap {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+}
+#scHeat .benefit {
+    color: #52dfca;
+}
+#scHeat .worse {
+    color: var(--orange);
+}
+#scHeat label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+#scFrame {
+    min-width: 0;
+    flex: 1;
+}
+#scDetail {
+    display: block;
+    margin-top: 7px;
+    color: var(--dim);
+}
+@media (max-width: 700px) {
+    #scHeat:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

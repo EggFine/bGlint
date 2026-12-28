@@ -110,6 +110,9 @@ const Scene = (() => {
             #ifdef PAIR
             vec3 n=glintNormal(a.rg);
             float rough=textureGrad(roughMap,uv,dx,dy).g;
+            #elif defined(RADIAL)
+            vec3 n=glintRadialNormal(a);
+            float rough=glintRadialRoughness(a,n,normalize(v+l),dot(v,l));
             #elif defined(DIRECTIONAL)
             vec3 n=glintNormal(a.rg);
             float rough=glintDirectionalRoughness(a,n,normalize(v+l));
@@ -133,6 +136,8 @@ const Scene = (() => {
             float lhs=glintGGX(baseN,base.a,v,l,h);
             #ifdef DUAL
             float rhs=glintEvaluateDual(a,b,v,l);
+            #elif defined(RADIAL)
+            float rhs=glintEvaluateRadial(a,v,l);
             #elif defined(DIRECTIONAL)
             float rhs=glintEvaluateDirectional(a,v,l);
             #else
@@ -149,7 +154,7 @@ const Scene = (() => {
                 #ifdef DUAL
                 radiance=a.a*shade(basis,glintNormal(a.rg),a.b,v,l,a.b)
                     +b.a*shade(basis,glintNormal(b.rg),b.b,v,l,b.b);
-                #elif defined(DIRECTIONAL)
+                #elif defined(DIRECTIONAL) || defined(RADIAL)
                 radiance=shade(basis,n,rough,v,l,a.a);
                 #else
                 radiance=shade(basis,n,rough,v,l,rough);
@@ -271,6 +276,7 @@ const Scene = (() => {
             "precision highp sampler2D;\nprecision highp sampler2DArray;\n" +
             (kind === "dual" ? "#define DUAL\n" : kind === "pair" ? "#define PAIR\n" : "") +
             (profile ? "#define PROFILE\n" : "") +
+            (kind === "radial" ? "#define RADIAL\n" : "") +
             (kind === "directional" ? "#define DIRECTIONAL\n" : "") +
             (test ? "#define PROBE\n#define SIDE " + side + "\n" : "");
         return program(name, vertex, prefix + el("glint-glsl").textContent + surface);
@@ -304,7 +310,11 @@ const Scene = (() => {
     }
     function boot() {
         if (gl && !gl.isContextLost() && probe) return;
-        gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
+        gl = canvas.getContext("webgl2", {
+            alpha: false,
+            antialias: false,
+            depth: false,
+        });
         if (!gl || gl.isContextLost()) throw new Error("当前浏览器无法运行 WebGL 2，仍可使用主工作台。");
         const ext = (key) => gl.getExtension(key);
         const device = ext("WEBGL_debug_renderer_info");
@@ -426,7 +436,7 @@ const Scene = (() => {
             if (planes.length === 2) upload("rough", compressed(planes[1]));
             el("scRight").textContent = report.format.toUpperCase() + " · " + labels[report.selected];
         } else {
-            right = ["dual", "directional"].includes(selected) ? selected : "single";
+            right = ["dual", "directional", "radial"].includes(selected) ? selected : "single";
             upload(selected, maps[modes.indexOf(selected)]);
         }
         if (extensions.af)
@@ -449,7 +459,7 @@ const Scene = (() => {
         gl.bindTexture(type, tex);
         gl.uniform1i(loc, slot);
     }
-    function drawMesh(view, offset, test, profileSide = null) {
+    function drawMesh(view, offset, test, profileSide = null, degrees = Number(el("scLight").value)) {
         const profile = profileSide !== null;
         const f = profile ? profileTarget : test ? probe : main;
         const kind = profileSide === 0 ? "single" : right;
@@ -472,7 +482,7 @@ const Scene = (() => {
         gl.uniform3f(u("lens"), radius, (2.45 * height) / width, 2.45);
         gl.uniform3f(u("eye"), radius * view[6], radius * view[7], radius * view[8]);
         gl.uniform1f(u("repeatCount"), Number(el("scRepeat").value));
-        const a = radians(Number(el("scLight").value));
+        const a = radians(degrees);
         gl.uniform3f(u("light"), Math.sin(a) * 0.8, 0.6, Math.cos(a) * 0.8);
         const surfaceName = el("scTint").value;
         const colors = {
@@ -619,7 +629,49 @@ const Scene = (() => {
                 : "同步计时　·　含 CPU 提交与读回，无法单独测量 GPU。",
         );
     }
+    function showHeat(maps, report) {
+        const slider = el("scFrame"),
+            list = report.frames;
+        const loss = (f) => f.rmse[1] - f.rmse[0];
+        const worst = list.reduce((best, f, i) => (loss(f) > loss(list[best]) ? i : best), 0);
+        const bad = list.filter((f) => f.rmse[1] > 1.01 * f.rmse[0]).length;
+        report.risk = {
+            frames_above_one_percent: bad,
+            largest_increase_frame: worst + 1,
+        };
+        el("scRisk").textContent = list.length + " 帧中有 " + bad + " 帧高光误差上升超过 1%。";
+        el("scRisk").classList.toggle("worse", bad > 0);
+        slider.max = list.length;
+        slider.value = worst + 1;
+        slider.oninput = () => {
+            const index = Number(slider.value) - 1,
+                f = list[index];
+            const ctx = el("scMap").getContext("2d");
+            const image = ctx.createImageData(probeW, probeH);
+            for (let i = 0; i < maps[index].length; i++) {
+                const d = maps[index][i];
+                const k = 4 * ((probeH - 1 - Math.floor(i / probeW)) * probeW + (i % probeW));
+                const t = Math.min(1, Math.abs(d) / Math.max(1e-6, report.log_rmse[0]));
+                image.data[k] = 15 + t * (d > 0 ? 240 : 26);
+                image.data[k + 1] = 21 + t * (d > 0 ? 102 : 205);
+                image.data[k + 2] = 26 + t * (d > 0 ? 22 : 178);
+                image.data[k + 3] = 255;
+            }
+            ctx.putImageData(image, 0, 0);
+            el("scDetail").textContent =
+                "第 " +
+                slider.value +
+                " 帧　灯光 " +
+                f.light_degrees.toFixed(1) +
+                "°　左 / 右　" +
+                f.rmse.map((x) => x.toFixed(5)).join(" / ");
+        };
+        slider.oninput();
+        el("scHeat").hidden = false;
+    }
     function clearMetrics() {
+        el("scHeat").hidden = true;
+        el("scFrame").oninput = null;
         clearCost();
         if (logURL) URL.revokeObjectURL(logURL);
         logURL = null;
@@ -704,7 +756,7 @@ const Scene = (() => {
                 left,
                 right: selected,
                 texture_size: [maps[0][0].w, maps[0][0].h],
-                peak_source: selected === "directional" ? assessment.single : null,
+                peak_source: ["directional", "radial"].includes(selected) ? assessment.single : null,
                 compression: selected === "bc" ? Compression.current.report : null,
                 channel: el("channel").value,
                 flip_y: el("flip").checked,
@@ -717,7 +769,9 @@ const Scene = (() => {
                 ...measurements,
             };
             timingURL = URL.createObjectURL(
-                new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
+                new Blob([JSON.stringify(report, null, 2)], {
+                    type: "application/json",
+                }),
             );
             el("scTimeExport").href = timingURL;
             el("scTimeExport").removeAttribute("aria-disabled");
@@ -740,7 +794,7 @@ const Scene = (() => {
             }
         }
     }
-    async function measure() {
+    async function measure(sweep = false) {
         if (busy) {
             cancel();
             note("已取消测量。");
@@ -753,6 +807,7 @@ const Scene = (() => {
         cancelAnimationFrame(raf);
         const job = ++ticket;
         const path = [],
+            heat = [],
             w = probeW,
             h = probeH;
         const sums = [0, 0],
@@ -765,8 +820,11 @@ const Scene = (() => {
                 note("测量直射高光　" + (i + 1) + " / " + frames);
                 await new Promise(requestAnimationFrame);
                 if (job !== ticket || !dialog.open) return;
-                const [theta, phi] = pose(i, frames);
-                drawMesh(camera(theta, phi), [0, 0], true);
+                const [theta, phi] = sweep ? [yaw, pitch] : pose(i, frames);
+                const degrees = sweep ? 32 - (180 * i) / (frames - 1) : Number(el("scLight").value);
+                const map = new Float32Array(w * h);
+                heat.push(map);
+                drawMesh(camera(theta, phi), [0, 0], true, null, degrees);
                 const raw = new Uint32Array(w * h * 4),
                     values = new Float32Array(raw.buffer);
                 gl.readPixels(0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
@@ -781,6 +839,7 @@ const Scene = (() => {
                         const e = Math.log1p(values[k + j]) - target;
                         if (!Number.isFinite(e)) throw new Error("高光读回无效。");
                         per[j] += e * e;
+                        map[k / 4] += j ? Math.abs(e) : -Math.abs(e);
                         if (prior && prior.raw[k + 3] === 1) {
                             const d = e - (Math.log1p(prior.values[k + j]) - Math.log1p(prior.values[k + 2]));
                             deltas[j] += d * d;
@@ -791,7 +850,13 @@ const Scene = (() => {
                 if (!pixels) throw new Error("当前角度无有效像素，请调整镜头。");
                 for (let j = 0; j < 2; j++) sums[j] += per[j];
                 count += pixels;
-                path.push({ yaw: theta, pitch: phi, pixels, rmse: per.map((x) => Math.sqrt(x / pixels)) });
+                path.push({
+                    yaw: theta,
+                    pitch: phi,
+                    light_degrees: degrees,
+                    pixels,
+                    rmse: per.map((x) => Math.sqrt(x / pixels)),
+                });
                 prior = { raw, values };
             }
             if (!pairs) throw new Error("相邻帧没有重叠覆盖。");
@@ -820,7 +885,7 @@ const Scene = (() => {
                 flip_y: el("flip").checked,
                 resolution: [w, h],
                 samples_per_pixel: Number(el("scSamples").value),
-                peak_source: selected === "directional" ? assessment.single : null,
+                peak_source: ["directional", "radial"].includes(selected) ? assessment.single : null,
                 lighting: "direct GGX, F=1",
                 taa: false,
                 left,
@@ -835,10 +900,15 @@ const Scene = (() => {
                 overlap: pairs,
                 log_rmse: rms,
                 delta_log_rmse: delta,
+                path: sweep ? "light" : "camera",
                 frames: path,
             };
+            if (sweep) report.light_degrees = null;
+            showHeat(heat, report);
             logURL = URL.createObjectURL(
-                new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
+                new Blob([JSON.stringify(report, null, 2)], {
+                    type: "application/json",
+                }),
             );
             el("scExport").href = logURL;
             el("scExport").removeAttribute("aria-disabled");
@@ -991,7 +1061,13 @@ const Scene = (() => {
         refresh();
     };
     timingButton.onclick = profile;
-    run.onclick = measure;
+    el("scSweep").onclick = () => {
+        el("scBase").value = "single";
+        choice.value = "radial";
+        update();
+        if (!run.disabled) measure(true);
+    };
+    run.onclick = () => measure();
     return {
         set(value) {
             maps = value;

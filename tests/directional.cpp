@@ -93,7 +93,37 @@ void invariants() {
             check(i || code[2] == code[3], "Two roughnesses at level 0");
         }
     }
+    const auto radial = makeRadial(chain, 3);
+    const auto audit = auditRadial(chain, radial);
+    check(audit.directions == 16 && audit.risky <= 16 && std::isfinite(audit.worstIncrease),
+          "Audit failure");
+    rejects([&] { (void)auditRadial(chain, a); });
+    const auto serial = bakeRadial(field, 65, 65, 1);
+    check(radial.layout == DirectionalLayout::radial && a.layout == DirectionalLayout::xy, "Tag");
+    for (std::size_t j = 0; j < radial.levels.size(); ++j) {
+        const auto& packed = radial.levels[j].pixels;
+        check(packed == serial.levels[j].pixels, "Radial thread mismatch");
+        for (std::size_t i = 0; i < packed.size(); ++i) {
+            const auto source = packSingle((j ? nearMips[j - 1] : chain.dual.base).pixels[i]);
+            const auto drop = std::clamp(int(source[3]) - int(a.levels[j].pixels[i][2]), 0, 102);
+            check(packed[i][3] == source[3], "Radial changed peak");
+            for (int c = 0; c < 3; ++c)
+                check(std::abs(packed[i][c] - (127.5 + (source[c] - 127.5) * (1 - drop / 255.))) <=
+                          .500001,
+                      "Radial direction mismatch");
+        }
+    }
+    check(radialRoughness(.5f, .5f, .5f, .7f) == .7f, "Wide separation");
+    check(radialRoughness(.9f, 1.f, .5f, .7f) == .7f, "Peak");
+    check(std::abs(radialRoughness(.4f, 1.f, .5f, .7f) - .513f) < 1.e-6f, "Bounded tail");
+    for (int i = 0; i < 1000; ++i) {
+        const float x = i / 1000.f;
+        const float y = radialRoughness(.5f, x, .68f, .19f);
+        check(y >= 0 && y <= .19f && y - radialRoughness(.5f, x + .001f, .68f, .19f) < .001f,
+              "Continuity");
+    }
     chain.assessment.guarded = false;
+    rejects([&] { (void)makeRadial(chain); });
     rejects([&] { (void)makeDirectional(chain); });
     chain.assessment.guarded = true;
     chain.vmfMips[0].pixels.pop_back();

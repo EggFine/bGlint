@@ -1,0 +1,141 @@
+"""Rebake and replay radial, XY and normal-selection controls against the same reference."""
+import argparse
+import csv
+import json
+import shutil
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
+from urllib.request import urlopen
+
+from directional import ROOT, SWEEP, TRACKS, manifest, names
+
+HELD = tuple(n.removesuffix("_nor_gl.png") for n in manifest("validation10.txt") if n.endswith("_nor_gl.png"))
+FIELDS = "material mesh af light samples peak auto_log test_log auto_delta test_delta".split()
+
+
+def bake(args, name):
+    folder = args.bakes / name
+    folder.mkdir(parents=True)
+    paths = []
+    files = {**manifest("unseen.txt"), **manifest("angles.txt"), **manifest("validation10.txt")}
+    for suffix in ("_nor_gl.png", "_Rough.png"):
+        path = args.materials / (name + suffix)
+        digest, url = files[path.name]
+        if not path.exists() and args.download:
+            data = urlopen(url, timeout=60).read()
+            if sha256(data).hexdigest() != digest:
+                raise ValueError(f"Invalid input from {url}")
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(data)
+        if sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Wrong input {path}")
+        paths.append(path)
+    for method in (("auto", "radial") if name in HELD else ("auto", "radial", "directional")):
+        out = folder / (method + ".ktx2")
+        cmd = [args.cli.resolve(), *paths, "--method", method, "--threads", "1", "--json", "-o", out]
+        if method == "auto":
+            cmd += ["--max-layers", "1"]
+        (folder / (method + ".json")).write_bytes(subprocess.check_output(cmd))
+        if validator := shutil.which("ktx"):
+            subprocess.run([validator, "validate", "--warnings-as-errors", out], check=True)
+    print("Baked", name, flush=True)
+
+
+def tracks(name):
+    for mesh, af, angle in (*TRACKS, *SWEEP):
+        yield mesh, af, angle, 64
+    if name in HELD:
+        return
+    for file in ("angles", "sweep"):
+        with (ROOT / "docs/v09" / (file + ".csv")).open(encoding="utf-8") as source:
+            for r in csv.DictReader(source):
+                if r["material"] != name:
+                    continue
+                if r["samples"] == "256" or any(float(r["directional_" + k]) >
+                                               1.05 * float(r["auto_" + k]) for k in ("log", "delta")):
+                    yield r["mesh"], int(r["af"]), int(r["light"]), 256
+
+
+def run(page, args, name, writer):
+    folder = args.bakes / name
+    peak = json.loads((folder / 'auto.json').read_bytes())['assessment']['single']
+    method = 'radial' if args.case == 'radial' else 'directional'
+    page.evaluate("""() => {
+        const i = document.createElement('input');
+        i.type='file'; i.multiple=true; i.id='loadBakes'; document.body.append(i);
+    }""")
+    page.locator('#loadBakes').set_input_files([folder / 'auto.ktx2', folder / (method + '.ktx2')])
+    page.evaluate("""async ([peak,method])=>{
+        const [base,alt]=await Promise.all([...el('loadBakes').files].map(
+            async f=>parseKTX(await f.arrayBuffer(),1)));
+        el('loadBakes').remove();
+        assessment.single=peak; assessment.selected=peak;
+        Scene.set(modes.map(m=>m===method?alt:base));
+        el('scTAA').checked=false; el('scBase').value='single'; el('openScene').click();
+    }""", [peak, method])
+    for mesh, af, light, samples in tracks(name):
+        page.evaluate("""cfg=>{
+            for (const [id,value] of Object.entries(cfg)) el(id).value=value;
+            el('scMesh').dispatchEvent(new Event('input'));
+            el('scRun').click();
+        }""", dict(scMesh=mesh, scAF=af, scLight=light, scChoice=method, scSamples=samples))
+        page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+        if not page.locator("#scExport").get_attribute("href"):
+            raise RuntimeError(page.evaluate("el('sceneAlert').textContent+el('scNote').textContent"))
+        t = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+        assert (t['left'], t['right'], t['mesh'], t['anisotropy'], t['light_degrees'],
+                t['samples_per_pixel']) == (peak, method, mesh, af, light, samples)
+        assert t['texture_size'] == [1024, 1024] and len(t['frames']) == 12
+        writer.writerow([name, mesh, af, light, samples, peak, *t['log_rmse'], *t['delta_log_rmse']])
+    page.evaluate("el('scene').close()")
+    page.wait_for_function("!el('scExport').getAttribute('href')")
+    print(name, 'measured', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('bakes', type=Path)
+    parser.add_argument('--cli', type=Path)
+    parser.add_argument('--materials', type=Path)
+    parser.add_argument('--download', action='store_true')
+    parser.add_argument('--html', type=Path)
+    parser.add_argument('--out', type=Path)
+    parser.add_argument('--case', choices=('radial', 'directional', 'controls'), default='radial')
+    parser.add_argument('--held', action='store_true')
+    parser.add_argument('--chromium', default=shutil.which('chromium'))
+    args = parser.parse_args()
+    if bool(args.cli) != bool(args.materials) or bool(args.out) != bool(args.html) or not (args.cli or args.html):
+        parser.error("pass --cli and --materials, or --html and --out, or both pairs")
+    if args.held and args.case != "radial":
+        parser.error("held-out set is for the frozen radial method only")
+    materials = HELD if args.held else names()
+    if args.cli:
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(lambda n: bake(args, n), materials))
+    if not args.html:
+        return
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw, args.out.open("x", newline="", encoding="utf-8", buffering=1) as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(FIELDS if args.case != 'controls' else
+                        FIELDS[:6] + ['xy_log', 'mean_log', 'xy_delta', 'mean_delta'])
+        browser = pw.chromium.launch(executable_path=args.chromium, args=['--enable-unsafe-swiftshader'])
+        page = browser.new_page(offline=True, viewport={'width': 1420, 'height': 1030})
+        html = args.html.read_text(encoding="utf-8")
+        if args.case == 'controls':
+            # B and C differ only by the source of XY. Both have the same A.
+            line = 'float rhs=glintEvaluateDirectional(a,v,l);'
+            assert html.count(line) == 1
+            html = html.replace(line, 'lhs=glintGGX(glintNormal(base.rg),base.a,v,l,h);\n'
+                                      'float rhs=glintGGX(n,a.a,v,l,h);')
+        page.set_content(html)
+        page.locator('#one').click()
+        for name in materials:
+            run(page, args, name, writer)
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()

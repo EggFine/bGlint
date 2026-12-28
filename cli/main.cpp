@@ -24,6 +24,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             fit (default), roughness or joint normal + roughness
                             correction, two lobes, automatic selection, variance
                             or area average
+  --method radial           Single RGBA8, normal length stores tail correction (glintRadial)
   --method directional      Single RGBA8 (normal XY, off-peak R, peak R)
                             Requires glintDirectional and repeat addressing
   --format rgba8|bc7|bc5-bc7  Linear RGBA8 (default), BC7 RGBA or BC5 XY + BC7 roughness
@@ -102,7 +103,7 @@ Args parse(int argc, char** argv) {
             a.format = v;
         } else if (key == "--method") {
             a.method = v;
-            if (v == "fit" || v == "dual" || v == "auto" || v == "directional")
+            if (v == "fit" || v == "dual" || v == "auto" || v == "directional" || v == "radial")
                 a.options.method = Method::fit;
             else if (v == "joint")
                 a.options.method = Method::joint;
@@ -113,8 +114,8 @@ Args parse(int argc, char** argv) {
             else if (v == "box")
                 a.options.method = Method::box;
             else
-                throw std::invalid_argument(
-                    "Expected --method fit, refine, joint, dual, auto, vmf, box or directional");
+                throw std::invalid_argument("Expected --method fit, refine, joint, dual, auto, vmf, "
+                                            "box, directional or radial");
         } else if (key == "--max-layers") {
             if (v != "1" && v != "2")
                 throw std::invalid_argument("Expected --max-layers 1 or 2");
@@ -145,7 +146,7 @@ Args parse(int argc, char** argv) {
         throw std::invalid_argument("--format bc5-bc7 requires a separate --roughness-output FILE");
     if (!a.roughOutput.empty() && (a.roughOutput == a.output || std::filesystem::exists(a.roughOutput)))
         throw std::invalid_argument("Choose a distinct new roughness file");
-    if (a.method == "directional" && a.format != "rgba8")
+    if ((a.method == "directional" || a.method == "radial") && a.format != "rgba8")
         throw std::invalid_argument("Directional layout requires --format rgba8");
     if (a.format != "rgba8" && (a.maxLayers == 2 || a.method == "dual" || a.legacy || a.thresholdSet))
         throw std::invalid_argument("Compressed formats require single-layer methods or guarded auto");
@@ -271,20 +272,35 @@ int main(int argc, char** argv) try {
             opts.method = args.options.method;
         const auto chain = bakeCompressed(src.pixels, src.width, src.height, opts);
         saveCompressed(args, chain, elapsed());
-    } else if (args.method == "directional") {
-        const auto chain = bakeDirectional(src.pixels, src.width, src.height, args.options.threads);
+    } else if (args.method == "directional" || args.method == "radial") {
+        const bool radial = args.method == "radial";
+        const auto source =
+            bakeAdaptive(src.pixels, src.width, src.height, {{args.options.threads}, false});
+        const auto chain = (radial ? makeRadial : makeDirectional)(source, args.options.threads);
+        RadialAudit audit{};
+        if (radial && args.json)
+            audit = auditRadial(source, chain);
         const auto ms = elapsed();
         cli::write_ktx2(args.output, chain);
         if (args.json) {
-            std::cout << R"({"schema":3,"method":"directional","layout":"directional-xy-tail-peak-v1",)"
-                      << R"("peak_source":")" << cli::name(chain.peak) << R"(","width":)" << src.width
-                      << R"(,"height":)" << src.height << R"(,"levels":)" << chain.levels.size()
-                      << R"(,"layers":1,"bytes":)" << std::filesystem::file_size(args.output)
-                      << R"(,"bake_ms":)" << ms << "}\n";
+            std::cout
+                << (radial
+                        ? R"({"schema":3,"method":"radial","layout":"radial-xyz-peak-v1",)"
+                        : R"({"schema":3,"method":"directional","layout":"directional-xy-tail-peak-v1",)")
+                << R"("peak_source":")" << cli::name(chain.peak) << R"(","width":)" << src.width
+                << R"(,"height":)" << src.height << R"(,"levels":)" << chain.levels.size()
+                << R"(,"layers":1,"bytes":)" << std::filesystem::file_size(args.output)
+                << R"(,"bake_ms":)" << ms;
+            if (radial)
+                std::cout << R"(,"audit":{"directions":)" << audit.directions << R"(,"risky":)"
+                          << audit.risky << R"(,"worst_increase":)" << audit.worstIncrease << "}";
+            std::cout << "}\n";
         } else {
             std::cout << args.output << "  " << src.width << 'x' << src.height << "  "
-                      << chain.levels.size() << " levels  directional RGBA8 (XY, tail, peak)  "
-                      << "glintDirectional  bake " << ms << " ms\n";
+                      << chain.levels.size() << " levels  "
+                      << (radial ? "radial RGBA8  glintRadial"
+                                 : "directional RGBA8 (XY, tail, peak)  glintDirectional")
+                      << "  bake " << ms << " ms\n";
         }
     } else if (args.method == "auto") {
         const auto chain = bakeAdaptive(src.pixels, src.width, src.height,

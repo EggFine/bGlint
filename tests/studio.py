@@ -170,7 +170,7 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#file1").set_input_files(r)
     loc("#bake").click()
     successful()
-    for i, mode in enumerate(("fit", "refine", "dual", "joint", "box", "vmf", "directional", "auto")):
+    for i, mode in enumerate(("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial", "auto")):
         web = save("recommended" if mode == "auto" else "save"+str(i), mode+"-browser.ktx2")
         expected = folder / (mode + "-native.ktx2")
         subprocess.run([native.resolve(), n, r, "-o", expected, "--method", mode], check=True)
@@ -178,12 +178,14 @@ def test(page, html, native, folder, screenshots, url=None):
     report = json.loads(save("json", "sample.json").read_bytes())
     result = json.loads(subprocess.check_output([native.resolve(), n, r, "-o", folder/"check.ktx2",
                                                 "--method", "auto", "--json"]))
+    assert report["assessment"]["radial_audit"]["directions"] == 16
+    assert loc("#radialAudit").text_content()
     assert result["assessment"]["selected"] == report["selected"]
     for candidate in ("fit", "refine", "dual", "joint", "box", "vmf"):
         for metric in ("highlight", "motion"):
             assert abs(result["assessment"][candidate][metric] -
                        report["assessment"][candidate][metric]) < 1e-7
-    print("Recovered from mismatched inputs and verified all eight exports and the JSON report")
+    print("Recovered from mismatched inputs and verified all nine exports and the JSON report")
     loc("#blocks summary").click()
     for layout in ("bc7", "bc5-bc7"):
         loc("#layout").select_option(layout)

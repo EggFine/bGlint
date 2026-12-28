@@ -186,7 +186,25 @@ def smoke(page, screenshots):
     if screenshots:
         wait_preview(page)
         loc("#scene").screenshot(path=screenshots / "rocks.png")
+    loc("#scSweep").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+    data = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+    assert data["path"] == "light" and data["right"] == "radial" and data["left"] == "joint"
+    assert data["light_degrees"] is None
+    assert data["frames"][0]["light_degrees"] == 32 and data["frames"][-1]["light_degrees"] == -148
+    assert len({f["yaw"] for f in data["frames"]}) == 1
+    assert data["risk"]["frames_above_one_percent"] == sum(
+        f["rmse"][1] > 1.01*f["rmse"][0] for f in data["frames"])
+    assert loc("#scHeat").is_visible()
+    loc("#scFrame").fill("1")
+    first = loc("#scMap").evaluate("e=>e.toDataURL()")
+    loc("#scFrame").fill("12")
+    assert first != loc("#scMap").evaluate("e=>e.toDataURL()")
+    if screenshots:
+        loc("#scFrame").fill("1")
+        loc("#scene").screenshot(path=screenshots / "heat.png")
     loc("#scLight").fill("-148")
+    assert not loc("#scHeat").is_visible()
     assert loc("#scDegrees").text_content() == "-148°" and not loc("#scExport").get_attribute("href")
     loc("#scene .close").click()
     page.set_viewport_size({"width": 320, "height": 820})

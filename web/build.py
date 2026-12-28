@@ -114,13 +114,18 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "refine", "dual", "joint", "box", "vmf", "directional"):
+    for mode in ("fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial"):
         path = tmp / (mode + ".ktx2")
-        subprocess.run([tool, normal, rough, "--method", mode, "-o", path], check=True)
+        command = [tool, normal, rough, "--method", mode, "-o", path]
+        if mode == "radial":
+            audit = json.loads(subprocess.check_output([*command, "--json"]))["audit"]
+        else:
+            subprocess.run(command, check=True)
         baked.append(b64(path.read_bytes()))
     selected = tmp / "auto.ktx2"
     report = json.loads(subprocess.check_output(
         [tool, normal, rough, "--method", "auto", "--json", "-o", selected]))["assessment"]
+    report["radial_audit"] = audit
     if selected.read_bytes() != (tmp / (report["selected"] + ".ktx2")).read_bytes():
         raise ValueError("Automatic output differs from chosen preset")
     waves = [(ROOT / "examples" / (file+".png")).read_bytes() for file in ("normal", "roughness")]

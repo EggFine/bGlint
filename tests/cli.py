@@ -153,6 +153,13 @@ with tempfile.TemporaryDirectory() as folder:
     assert extra["layout"] == "directional-xy-tail-peak-v1" and extra["layers"] == 1
     assert extra["layout"].encode() in directional.read_bytes()[:512]
     assert extra["bytes"] == directional.stat().st_size
+    radial = root / "radial.ktx2"
+    info = json.loads(run(n, r, "--method", "radial", "-o", radial, "--json"))
+    assert info["layout"] == "radial-xyz-peak-v1" and info["layout"].encode() in radial.read_bytes()[:512]
+    assert info["audit"]["directions"] == 16 and info["audit"]["risky"] <= 16
+    levels = read_levels(radial, 16, 8)
+    assert levels[0] == read_levels(root / "auto1.ktx2", 16, 8)[0]
+    assert info["peak_source"] == decision["single"] and info["bytes"] == radial.stat().st_size
     variant = read_levels(directional, 16, 8)
     assert variant[0][2::4] == variant[0][3::4]
     for a, b, c in zip(variant, read_levels(vmf6, 16, 8), read_levels(root / "auto1.ktx2", 16, 8)):

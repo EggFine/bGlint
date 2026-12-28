@@ -1,6 +1,6 @@
 const fromBase64 = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-const modes = ["fit", "refine", "dual", "joint", "box", "vmf", "directional"];
-const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合", joint: "联合校正", box: "面积平均", vmf: "vMF", directional: "角度拟合" };
+const modes = ["fit", "refine", "dual", "joint", "box", "vmf", "directional", "radial"];
+const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合", joint: "联合校正", box: "面积平均", vmf: "vMF", directional: "角度拟合", radial: "径向拟合" };
 let assessment,
     diagnostics,
     oneLayer = false;
@@ -27,6 +27,7 @@ function busy(value) {
 function changed() {
     Compression.reset(false);
     assessment = null;
+    el("radialAudit").textContent = "";
     el("shader").disabled = true;
     el("openScene").disabled = true;
     el("choice").textContent = "待评估";
@@ -34,7 +35,7 @@ function changed() {
     document.querySelector(".verdict").classList.add("pending");
     el("stats").replaceChildren();
     el("points").textContent = "重新烘焙后显示整张材质的采样结果。";
-    for (const id of ["save0", "save1", "save2", "save3", "save4", "save5", "save6", "recommended", "json"]) {
+    for (const id of ["save0", "save1", "save2", "save3", "save4", "save5", "save6", "save7", "recommended", "json"]) {
         el(id).removeAttribute("href");
         el(id).setAttribute("aria-disabled", "true");
     }
@@ -124,7 +125,7 @@ function complete(results, report, text) {
         dual = parseKTX(results[2], 2);
     const joint = parseKTX(results[3], 1);
     Preview(fit, refined, dual, joint);
-    const maps = [fit, refined, dual, joint, parseKTX(results[4], 1), parseKTX(results[5], 1), parseKTX(results[6], 1)];
+    const maps = [fit, refined, dual, joint, parseKTX(results[4], 1), parseKTX(results[5], 1), parseKTX(results[6], 1), parseKTX(results[7], 1)];
     ShaderView.set(maps);
     Scene.set(maps);
     el("openScene").disabled = false;
@@ -145,6 +146,10 @@ function complete(results, report, text) {
                 : (data.byteLength / 1024).toFixed(1) + " KiB";
     });
     assessment = report;
+    const risk = report.radial_audit;
+    el("radialAudit").textContent = "径向拟合预检　" + risk.risky + " / " + risk.directions +
+        " 组有退化风险。建议在 3D 场景中扫光复测。";
+    el("radialAudit").style.color = risk.risky ? "var(--orange)" : "var(--dim)";
     Compression.reset(true);
     recommendation();
     notice(text);
@@ -253,7 +258,7 @@ async function run() {
                 return;
             }
             if (data.stage) {
-                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入七组 KTX2…");
+                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入八组 KTX2…");
                 return;
             }
             stop();
@@ -261,7 +266,7 @@ async function run() {
                 complete(
                     data.results,
                     data.assessment,
-                    "七种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
+                    "八种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
                 );
             } catch (e) {
                 fail(e.message);

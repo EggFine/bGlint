@@ -57,6 +57,31 @@ float glintDirectionalLod(sampler2D material, vec2 uv, vec3 v, vec3 l, float lod
     return glintEvaluateDirectional(textureLod(material, uv, lod), v, l);
 }
 
+// Radial RGBA8. Filter *before* extracting the normal length.
+// Match the tail only when the view and light are close together.
+float glintRadialRoughness(vec4 data, vec3 n, vec3 h, float vl) {
+    float offPeak = 1.0 - smoothstep(0.7071067812, 0.8660254038, dot(n,h));
+    float confidence = smoothstep(0.5, 0.8660254038, vl);
+    float loss = clamp(1.0 - length(data.rgb*2.0-1.0), 0.0, 0.22);
+    return data.a - min(data.a, 0.85*loss) * offPeak * confidence;
+}
+vec3 glintRadialNormal(vec4 data) {
+    vec3 n = data.rgb*2.0-1.0;
+    return dot(n,n) < 1e-12 ? vec3(0.0,0.0,1.0) : normalize(n);
+}
+float glintEvaluateRadial(vec4 data, vec3 v, vec3 l) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    vec3 h = normalize(v+l);
+    vec3 n = glintRadialNormal(data);
+    return glintGGX(n,glintRadialRoughness(data,n,h,dot(v,l)),v,l,h);
+}
+float glintRadial(sampler2D material, vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateRadial(texture(material, uv), v, l);
+}
+float glintRadialLod(sampler2D material, vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateRadial(textureLod(material, uv, lod), v, l);
+}
+
 // One linear RGBA8 or BC7 texture.
 float glintSingle(sampler2D material,
                     vec2 uv, vec3 v, vec3 l) {

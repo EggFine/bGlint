@@ -16,6 +16,7 @@
                 <label for="scSplit">分界线</label>
                 <input type="range" id="scSplit" aria-label="分界线" min="0" max="100" value="50">
                 <button id="scGrazing" title="单层推荐和角度拟合，斜视平面，同向光，自动测量">斜视对比</button>
+                <button id="scSweep" title="固定镜头，光源转过 180°，比较单层推荐和径向拟合">径向扫光</button>
                 <button id="scReset">重置镜头</button>
             </div>
         </div>
@@ -25,7 +26,7 @@
                 <option value="plane">斜视平面</option></select></label>
             <label>左侧<select id="scBase"><option value="box">面积平均</option><option value="vmf">vMF</option><option value="fit">原单峰</option><option value="single">单层推荐</option></select></label>
             <label>右侧<select id="scChoice">
-                <option value="auto">自动推荐</option><option value="directional">角度拟合</option><option value="joint">联合校正</option>
+                <option value="auto">自动推荐</option><option value="radial">径向拟合</option><option value="directional">角度拟合</option><option value="joint">联合校正</option>
                 <option value="refine">校正单峰</option><option value="dual">双峰拟合</option>
                 <option value="vmf">vMF</option><option value="box">面积平均</option>
                 <option value="bc" disabled>压缩结果</option></select></label>
@@ -46,6 +47,14 @@
         <a id="scExport" download="bGlint-scene.json" aria-disabled="true">导出 JSON</a>
     </div>
     <small id="scNote" role="status"></small>
+    <section id="scHeat" hidden>
+        <canvas id="scMap" width="192" height="108" aria-label="每像素高光误差变化"></canvas>
+        <div><b>高光误差变化</b>　<span class="benefit">青色改善</span>　<span class="worse">橙色退化</span>
+            <p id="scRisk"></p>
+            <label>检查帧 <input id="scFrame" type="range" min="1" max="12" value="1"></label>
+            <output id="scDetail"></output>
+        </div>
+    </section>
     <div class="scMetrics cost">
         <button id="scTime">测量绘制耗时</button>
         <div><small>中位数　左 / 右（ms）</small><output id="scMedian">—</output></div>
@@ -54,6 +63,7 @@
     </div>
     <small id="scTimeNote" role="status"></small>
     <details><summary>测试条件与压缩预览</summary>
+        <p>“径向扫光”固定当前镜头，比较单层推荐与径向拟合，灯光从 32° 转至 −148°。测量后可拖动检查帧查看每像素绝对对数误差的变化。亮度按整段轨迹的基准均方根误差归一化。默认展示误差增加量最大的帧。</p>
         <p>“斜视对比”会重置镜头，切换到斜视平面、32° 灯光和 2 × 2 平铺，比较单层推荐和角度拟合。设备支持时使用 4× 各向异性。将灯光改为 −148° 后重新测量，可检查反向光照。</p>
         <p>拖动模型改变视角，滚轮改变距离。上方预览包含直射光、近似摄影棚环境反射和可选的时序抗锯齿。要比较压缩纹理，请先在工作台导出区运行 GPU 块压缩。</p>
         <p>下方独立测量从当前视角出发，沿 12 个镜头位置重新绘制 192 × 108 的三角网格。以每个像素覆盖区域的 64 或 256 个原始层采样点为直射高光参考，计算对数残差与相邻帧残差变化的均方根。移动指标只统计连续两帧都有几何覆盖的像素。测量不计入环境反射、色调映射与时序抗锯齿。左右均在完整画面上测量。</p>

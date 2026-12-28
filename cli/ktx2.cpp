@@ -7,6 +7,7 @@
 #endif
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace bglint::cli {
 namespace {
@@ -71,7 +72,7 @@ struct Size {
 };
 
 Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37,
-             bool directional = false) {
+             std::string_view tag = {}) {
     Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
     const auto count = std::uint32_t(levels.size());
     const Bytes dfd = descriptor(format);
@@ -79,8 +80,8 @@ Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37
     Bytes metadata;
     if (layers == 2)
         writer += " (dual-xy-r-weight-v1)";
-    if (directional)
-        writer += " (directional-xy-tail-peak-v1)";
+    if (!tag.empty())
+        writer += " (" + std::string(tag) + ")";
     u32(metadata, std::uint32_t(writer.size() + 1));
     metadata.insert(metadata.end(), writer.begin(), writer.end());
     metadata.push_back(0);
@@ -124,8 +125,8 @@ Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37
 
 template <class Get>
 void write(const Sink& sink, std::span<const Size> levels, unsigned layers, Get pixel,
-           bool directional = false) {
-    const auto prefix = header(levels, layers, 37, directional);
+           std::string_view tag = {}) {
+    const auto prefix = header(levels, layers, 37, tag);
     sink(prefix);
     for (std::size_t lod = levels.size(); lod-- > 0;) {
         const auto [w, h] = levels[lod];
@@ -216,7 +217,9 @@ void emit_ktx2(const Sink& sink, const DirectionalChain& chain) {
     }
     write(
         sink, sizes, 1,
-        [&](std::size_t lod, std::size_t i, unsigned) { return chain.levels[lod].pixels[i]; }, true);
+        [&](std::size_t lod, std::size_t i, unsigned) { return chain.levels[lod].pixels[i]; },
+        chain.layout == DirectionalLayout::radial ? "radial-xyz-peak-v1"
+                                                  : "directional-xy-tail-peak-v1");
 }
 
 void emit_ktx2(const Sink& sink, const DualChain& chain) {

@@ -49,7 +49,9 @@
 <small id="bcStatus" role="status"></small><div id="bcLinks"></div>
 </details>
 <a id="save6" download><svg><use href="#arrow"/></svg>角度拟合 KTX2 <small></small></a>
-<small>角度拟合需专用着色器，可在 3D 场景中对比。</small>
+<a id="save7" download><svg><use href="#arrow"/></svg>径向拟合 KTX2 <small></small></a>
+<small id="radialAudit" role="status"></small>
+<small>角度与径向拟合需各自的专用着色器，可在 3D 场景中对比。</small>
 <a id="save4" download><svg><use href="#arrow"/></svg>面积平均 KTX2 <small></small></a>
 <a id="save5" download><svg><use href="#arrow"/></svg>vMF KTX2 <small></small></a>
 <a id="save0" download><svg><use href="#arrow"/></svg>原单峰 KTX2 <small></small></a>
@@ -158,7 +160,7 @@
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2>怎样比较烘焙结果</h2>
 <p>选择内置示例，或把两张相同尺寸的 8 位或 16 位 PNG 分别拖入左侧。法线为切线空间 RGB，Z 朝向正半球。粗糙度贴图默认为红色通道，使用 glTF 素材时可改为绿色。每个文件最多 32 MiB，解码后最多 4,194,304 个像素。大图请优先使用原生 CLI。</p>
-<p>点“烘焙并评估”后，七种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
+<p>点“烘焙并评估”后，八种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
 <h3>怎样选择方案</h3>
 <p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过 vMF 的 1.08 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
 <p>点“仅单层”可排除双峰，无需重算。推荐随纹理预算切换，预览滑杆只影响当前画面。六种常规方案与独立的角度拟合均可手动导出。联合校正尝试同时修正法线和粗糙度，缩小层的法线相对原单峰最多偏转 3°，第零级保持不变。</p>
