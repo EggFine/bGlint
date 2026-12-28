@@ -4,6 +4,8 @@ on:
   pull_request:
 permissions:
   contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   native:
@@ -45,16 +47,29 @@ jobs:
           python tests/batch.py "prefix/bin/bglint$ext" prefix/bin/bglint_batch.py
           python prefix/bin/bglint_batch.py prefix/share/bGlint/examples/batch.json --out sample-export --jobs 2 --threads 2
           prefix/bin/bglint_bench --check
-          cp -R docs examples bench README.md README.zh-CN.md THIRD_PARTY.md prefix/
+          cp -R docs examples bench tools tests shaders README.md README.zh-CN.md THIRD_PARTY.md prefix/
           if [ -f LICENSE ]; then cp LICENSE prefix/; fi
           mkdir -p prefix/web
           cp web/NOTICES.md prefix/web/
           if [ "$RUNNER_OS" = Linux ]; then tar -C prefix -czf sdk.tar.gz .; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bGlint-${{ steps.package.outputs.version }}-${{ matrix.os }}
           path: ${{ runner.os == 'Linux' && 'sdk.tar.gz' || 'prefix/' }}
           if-no-files-found: error
+
+  core-only:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compile and consume the standalone SDK without fetching the PNG decoder
+        run: |
+          cmake -S . -B core -DBGLINT_CLI=OFF -DBGLINT_BENCH=OFF -DBGLINT_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build core --parallel 4
+          cmake --install core --prefix core-sdk
+          cmake -S tests/consumer -B client -DCMAKE_PREFIX_PATH="$PWD/core-sdk" -DCMAKE_BUILD_TYPE=Release
+          cmake --build client
+          ctest --test-dir client --output-on-failure
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -127,9 +142,11 @@ jobs:
           echo "version=$(build/bglint --version)" >> "$GITHUB_OUTPUT"
           cp web/open_studio.py THIRD_PARTY.md out/
           if [ -f LICENSE ]; then cp LICENSE out/; fi
-          cp -R shaders docs out/
+          cp -R shaders docs bench examples out/
+          mkdir -p out/web
+          cp web/NOTICES.md out/web/
           rm out/query.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bGlint-${{ steps.package.outputs.version }}-Studio
           path: out/
