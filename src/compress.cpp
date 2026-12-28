@@ -78,15 +78,18 @@ BlockLevel encode(const Level& level, Layout layout, unsigned threads,
     return output;
 }
 
-void unpack(const BlockLevel& level, Layout layout, std::span<RGBA8> dest) {
+void unpack(const BlockLevel& level, Layout layout, std::span<RGBA8> dest, bool angles = false) {
     const auto stride = groups(level.width);
     for (std::size_t i = 0; i < level.primary.size(); ++i) {
         Tile tile{};
         if (layout == Layout::bc5_bc7) {
             decodeBC5(level.primary[i], tile);
             const auto r = decodeBC7(level.roughness[i]);
-            for (unsigned j = 0; j < 16; ++j)
+            for (unsigned j = 0; j < 16; ++j) {
+                if (angles)
+                    tile[j][2] = r[j][0];
                 tile[j][3] = r[j][1];
+            }
         } else
             tile = decodeBC7(level.primary[i]);
         for (unsigned t = 0; t < 16; ++t) {
@@ -141,7 +144,7 @@ struct Sampler {
 };
 } // namespace
 
-std::vector<RGBA8> decodeBlocks(const BlockLevel& level, Layout layout) {
+static std::vector<RGBA8> decode(const BlockLevel& level, Layout layout, bool angles) {
     check(layout);
     const auto w = level.width, h = level.height;
     const auto count = std::uint64_t(groups(w)) * groups(h);
@@ -150,8 +153,124 @@ std::vector<RGBA8> decodeBlocks(const BlockLevel& level, Layout layout) {
         std::uint64_t(w) * h > std::vector<RGBA8>().max_size())
         throw std::invalid_argument("Invalid block level");
     std::vector<RGBA8> result(std::size_t(w) * h);
-    unpack(level, layout, result);
+    unpack(level, layout, result, angles);
     return result;
+}
+
+std::vector<RGBA8> decodeBlocks(const BlockLevel& level, Layout layout) {
+    return decode(level, layout, false);
+}
+std::vector<RGBA8> decodeAngleBlocks(const BlockLevel& level, Layout layout) {
+    return decode(level, layout, true);
+}
+namespace {
+struct EncodedTile {
+    Block first{}, second{};
+    Tile decoded{};
+    EncodedTile(Tile tile, bool pair) {
+        if (!pair) {
+            first = encodeBC7(tile);
+            decoded = decodeBC7(first);
+        } else {
+            first = encodeBC5(tile);
+            decodeBC5(first, decoded);
+            for (auto& p : tile)
+                p = {p[2], p[3], p[2], p[3]};
+            second = encodeBC7(tile);
+            const auto zw = decodeBC7(second);
+            for (unsigned i = 0; i < 16; ++i) {
+                decoded[i][2] = zw[i][0];
+                decoded[i][3] = zw[i][1];
+            }
+        }
+    }
+};
+
+// Favor the filtered material response, with a small penalty on code errors
+// to constrain behavior outside the probe set. Compare decoded candidates.
+double angularLoss(const Tile& ref, const Tile& test, bool radial) {
+    static const Light lights[] = {{0, 0, 0},    {38, -31, 77}, {65, -52, 161}, {68, 49, 9},
+                                   {68, 49, 99}, {68, 49, 189}, {68, 49, 279}};
+    double sum = 0;
+    for (unsigned i = 0; i < 16; ++i) {
+        Sample a, b;
+        a.add(ref[i], 1);
+        b.add(test[i], 1);
+        for (unsigned c = 0; c < 4; ++c)
+            sum += .01 * square((int(ref[i][c]) - test[i][c]) / 255.);
+        for (const auto& ray : lights) {
+            auto value = [&](Sample s) {
+                const auto n = radial ? s.normalRGB() : s.normalXY();
+                const auto nh = float(n.dot(ray.h));
+                const auto r =
+                    radial ? radialRoughness(nh, float(ray.v.dot(ray.l)),
+                                             float((s.rgb * (1 / 127.5) + Vec{-1, -1, -1}).length()),
+                                             float(s.alpha / 255.))
+                           : directionalRoughness(nh, float(s.rgb.z / 255.), float(s.alpha / 255.));
+                return std::log1p(ray.response(n, r));
+            };
+            sum += square(value(a) - value(b));
+        }
+    }
+    return sum;
+}
+} // namespace
+
+CompressedChain compressAngles(const DirectionalChain& input, Layout layout, unsigned threads) {
+    check(layout);
+    if (input.levels.empty() ||
+        (input.layout != DirectionalLayout::radial && input.layout != DirectionalLayout::xy))
+        throw std::invalid_argument("Missing or invalid angular chain");
+    CompressedChain out{};
+    out.layout = layout;
+    out.selected = out.beforeCompression = input.peak;
+    out.angles = input.layout;
+    const bool pair = layout == Layout::bc5_bc7, radial = input.layout == DirectionalLayout::radial;
+    unsigned w = input.levels.front().width, h = input.levels.front().height;
+    if (input.levels.size() != std::bit_width(std::max(w, h)))
+        throw std::invalid_argument("Incomplete angular chain");
+    for (const auto& level : input.levels) {
+        if (!w || !h || level.width != w || level.height != h ||
+            std::uint64_t(w) * h != level.pixels.size())
+            throw std::invalid_argument("Invalid angular level");
+        const auto stride = groups(w), count = stride * groups(h);
+        BlockLevel dst{w, h, std::vector<Block>(count), {}};
+        if (pair)
+            dst.roughness.resize(count);
+        std::vector<std::array<double, 2>> losses(count);
+        parallel(count, threads, [&](std::size_t i) {
+            Tile ref{};
+            for (unsigned t = 0; t < 16; ++t) {
+                const auto x = std::min<std::size_t>(w - 1, (i % stride) * 4 + t % 4);
+                const auto y = std::min<std::size_t>(h - 1, (i / stride) * 4 + t / 4);
+                ref[t] = level.pixels[y * w + x];
+            }
+            const EncodedTile first(ref, pair);
+            Tile trial = ref;
+            for (unsigned j = 0; j < 16; ++j)
+                for (unsigned c = 0; c < 4; ++c) {
+                    int v = ref[j][c], d = std::clamp(v - first.decoded[j][c], -16, 16);
+                    trial[j][c] = std::uint8_t(std::clamp(v + d / 2, 0, 255));
+                }
+            const EncodedTile other(trial, pair);
+            const double a = angularLoss(ref, first.decoded, radial),
+                         b = angularLoss(ref, other.decoded, radial);
+            const auto& chosen = b < a ? other : first;
+            dst.primary[i] = chosen.first;
+            if (pair)
+                dst.roughness[i] = chosen.second;
+            losses[i] = {a, std::min(a, b)};
+        });
+        for (auto [a, b] : losses) {
+            out.initialLoss += a;
+            out.finalLoss += b;
+            out.optimizedBlocks += b < a;
+        }
+        out.levels.push_back(std::move(dst));
+        w = std::max(1u, w / 2);
+        h = std::max(1u, h / 2);
+    }
+    return out;
 }
 
 CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width, std::uint32_t height,

@@ -46,3 +46,16 @@ python3 bench/compression.py out/trial --cli build/bglint --materials out/materi
 python3 bench/block_report.py out/blocks/blocks.csv
 python3 bench/block_report.py docs/v07/feedback.csv
 ```
+
+## 0.11 · 角度拟合和径向拟合
+
+```sh
+build/bglint examples/normal.png examples/roughness.png --method radial --format bc7 -o r.ktx2 --json
+build/bglint examples/normal.png examples/roughness.png --method directional --format bc5-bc7 -o xy.ktx2 --roughness-output zw.ktx2 --json
+```
+
+两种方法都支持上面两种格式。始终禁用 sRGB 和预乘。BC7 单贴图沿用原四通道及原着色器。双贴图需要用对应的 `glintRadialPair` 或 `glintDirectionalPair`，显式层级用 PairLod。第一张 BC5 存储四通道数据的 XY，第二张 BC7 将 ZW 复制为 ZWZW，采样其 RG。径向拟合的 XY 来自带长度信息的法线。在读到第二张的 Z 之前不得归一化。两个文件不可和普通 BC5 法线 + BC7 粗糙度混用。KTXwriter 标记分别指明方法、平面与编码。
+
+在 Studio 的 GPU 块压缩区选择拟合方式。SDK 调用 `compressAngles`，输出用 `decodeAngleBlocks` 检查。JSON 的 `angular_method` 指定着色器，`selected` 标记峰值来源。每块先编码一次，解码后把各通道误差的一半反向补入输入，幅度最多 8 个码值。再次编码并解码，在 7 个视照方向上比较对数响应残差平方和，加 0.01 倍归一化通道误差平方和。只保留严格更优的块。这个局部评分包含边缘复制的纹素，不保证三线性过滤后的每条轨迹都变好。普通自动模式的可选二次编码仍用独立的选择流程。
+
+运行 `python3 bench/angle_blocks.py build/bglint out/materials out/blocks` 可在 3 组 1K 材质上复测，输入复用[径向实验](radial.md)的原始目录。

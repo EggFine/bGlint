@@ -107,7 +107,10 @@ const Scene = (() => {
             vec4 b=textureGrad(rightMap,vec3(uv,1.),dx,dy);
             #else
             vec4 a=textureGrad(rightMap,uv,dx,dy);
-            #ifdef PAIR
+            #if defined(PAIR) && (defined(RADIAL) || defined(DIRECTIONAL))
+            a.ba=textureGrad(roughMap,uv,dx,dy).rg;
+            #endif
+            #if defined(PAIR) && !defined(RADIAL) && !defined(DIRECTIONAL)
             vec3 n=glintNormal(a.rg);
             float rough=textureGrad(roughMap,uv,dx,dy).g;
             #elif defined(RADIAL)
@@ -274,10 +277,10 @@ const Scene = (() => {
         const prefix =
             "#version 300 es\nprecision highp float;\nprecision highp int;\n" +
             "precision highp sampler2D;\nprecision highp sampler2DArray;\n" +
-            (kind === "dual" ? "#define DUAL\n" : kind === "pair" ? "#define PAIR\n" : "") +
+            (kind === "dual" ? "#define DUAL\n" : kind.endsWith("pair") ? "#define PAIR\n" : "") +
             (profile ? "#define PROFILE\n" : "") +
-            (kind === "radial" ? "#define RADIAL\n" : "") +
-            (kind === "directional" ? "#define DIRECTIONAL\n" : "") +
+            (kind.startsWith("radial") ? "#define RADIAL\n" : "") +
+            (kind.startsWith("directional") ? "#define DIRECTIONAL\n" : "") +
             (test ? "#define PROBE\n#define SIDE " + side + "\n" : "");
         return program(name, vertex, prefix + el("glint-glsl").textContent + surface);
     }
@@ -431,10 +434,10 @@ const Scene = (() => {
         upload(left, maps[modes.indexOf(left)]);
         if (selected === "bc") {
             const { planes, report } = Compression.current;
-            right = planes.length === 2 ? "pair" : "single";
+            right = (report.angular_method || "") + (planes.length === 2 ? "pair" : "single");
             upload("bc", compressed(planes[0]));
             if (planes.length === 2) upload("rough", compressed(planes[1]));
-            el("scRight").textContent = report.format.toUpperCase() + " · " + labels[report.selected];
+            el("scRight").textContent = report.format.toUpperCase() + " · " + labels[report.angular_method || report.selected];
         } else {
             right = ["dual", "directional", "radial"].includes(selected) ? selected : "single";
             upload(selected, maps[modes.indexOf(selected)]);
@@ -501,7 +504,7 @@ const Scene = (() => {
         if (!profile) use("leftMap", 0, left);
         use("rightMap", 1, profileSide === 0 ? left : selected);
         if (test) use("sourceMap", 2, "fit");
-        if (kind === "pair") use("roughMap", 3, "rough");
+        if (kind.endsWith("pair")) use("roughMap", 3, "rough");
         gl.drawElements(gl.TRIANGLES, geometry.count, gl.UNSIGNED_SHORT, 0);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);

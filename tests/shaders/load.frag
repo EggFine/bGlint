@@ -13,5 +13,9 @@ void main() {
          + glintRadial(mono, uv, v, l)
          + glintRadialLod(mono, uv, v, l, 2.3)
          + glintDirectionalLod(mono, uv, v, l, 2.3) + glintSingleLod(mono, uv, v, l, 2.3)
+         + glintRadialPair(mono, mono, uv, v, l)
+         + glintRadialPairLod(mono, mono, uv, v, l, 1.5)
+         + glintDirectionalPair(mono, mono, uv, v, l)
+         + glintDirectionalPairLod(mono, mono, uv, v, l, 1.5)
          + glintPair(mono, mono, uv, v, l) + glintPairLod(mono, mono, uv, v, l, 2.3);
 }

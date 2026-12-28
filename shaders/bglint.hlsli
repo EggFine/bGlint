@@ -82,6 +82,20 @@ float glintRadialLod(Texture2D<float4> material, SamplerState s, float2 uv, floa
     return glintEvaluateRadial(material.SampleLevel(s, uv, lod), v, l);
 }
 
+// Angular BC5 + BC7: the second sampler returns Z and W in RG.
+float glintRadialPair(Texture2D<float4> xy, Texture2D<float4> zw, SamplerState s, float2 uv, float3 v, float3 l) {
+    return glintEvaluateRadial(float4(xy.Sample(s, uv).rg, zw.Sample(s, uv).rg), v, l);
+}
+float glintRadialPairLod(Texture2D<float4> xy, Texture2D<float4> zw, SamplerState s, float2 uv, float3 v, float3 l, float lod) {
+    return glintEvaluateRadial(float4(xy.SampleLevel(s, uv, lod).rg, zw.SampleLevel(s, uv, lod).rg), v, l);
+}
+float glintDirectionalPair(Texture2D<float4> xy, Texture2D<float4> zw, SamplerState s, float2 uv, float3 v, float3 l) {
+    return glintEvaluateDirectional(float4(xy.Sample(s, uv).rg, zw.Sample(s, uv).rg), v, l);
+}
+float glintDirectionalPairLod(Texture2D<float4> xy, Texture2D<float4> zw, SamplerState s, float2 uv, float3 v, float3 l, float lod) {
+    return glintEvaluateDirectional(float4(xy.SampleLevel(s, uv, lod).rg, zw.SampleLevel(s, uv, lod).rg), v, l);
+}
+
 // One linear RGBA8 or BC7 texture.
 float glintSingle(Texture2D<float4> material, SamplerState filterState,
                     float2 uv, float3 v, float3 l) {

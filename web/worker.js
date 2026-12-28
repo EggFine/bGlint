@@ -39,7 +39,7 @@ self.onmessage = async ({ data }) => {
         self.postMessage({ stage: "fit" });
         if (data.layout) {
             const pair = data.layout === "bc5-bc7";
-            const info = api.compress(Number(pair), Number(data.feedback));
+            const info = api.compress(Number(pair), Number(data.feedback), data.method === "radial" ? 1 : data.method === "directional" ? 2 : 0);
             if (!info) fail();
             const audit = JSON.parse(readString(info));
             const planes = [];

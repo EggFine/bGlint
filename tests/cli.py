@@ -164,7 +164,18 @@ with tempfile.TemporaryDirectory() as folder:
     assert variant[0][2::4] == variant[0][3::4]
     for a, b, c in zip(variant, read_levels(vmf6, 16, 8), read_levels(root / "auto1.ktx2", 16, 8)):
         assert a[0::4] == b[0::4] and a[1::4] == b[1::4] and a[3::4] == c[3::4]
-    for options in (["--format", "bc7"], ["--legacy"], ["--max-layers", "1"], ["--feedback"]):
+    for method in ("directional", "radial"):
+        for fmt in ("bc7", "bc5-bc7"):
+            out = root / (method + fmt + ".ktx2")
+            second = root / (method + "-zw.ktx2")
+            extra = ["--roughness-output", second] if fmt == "bc5-bc7" else []
+            info = json.loads(run(n, r, "--method", method, "--format", fmt, "-o", out, *extra, "--json"))
+            compressed(out, 141 if extra else 145, 16, 8)
+            if extra:
+                compressed(second, 145, 16, 8)
+                assert (method+"-zw-bc7-v1").encode() in second.read_bytes()[:512]
+            assert info["angular_method"] == method and info["final_loss"] <= info["initial_loss"]
+    for options in (["--legacy"], ["--max-layers", "1"], ["--feedback"]):
         run(n, r, "--method", "directional", *options, "-o", root / "invalid.ktx2", ok=False)
         assert not (root / "invalid.ktx2").exists()
     merged = root / "merged.ktx2"

@@ -56,6 +56,14 @@ inline std::string assessmentJson(const Assessment& a) {
 inline std::string compressedFields(const CompressedChain& chain) {
     std::ostringstream out;
     out << std::setprecision(9) << R"("selected":")" << name(chain.selected) << '"';
+    if (chain.angles) {
+        const std::string method =
+            *chain.angles == DirectionalLayout::radial ? "radial" : "directional";
+        out << R"(,"angular_method":")" << method << R"(","layout":")" << method
+            << (chain.layout == Layout::bc7 ? "-bc7-v1" : "-xy-bc5-zw-bc7-v1")
+            << R"(","optimized_blocks":)" << chain.optimizedBlocks << R"(,"initial_loss":)"
+            << chain.initialLoss << R"(,"final_loss":)" << chain.finalLoss;
+    }
     if (chain.assessment) {
         out << ",\"before_compression\":\"" << name(chain.beforeCompression)
             << "\",\"feedback\":{\"attempted\":" << std::boolalpha << chain.attemptedFeedback

@@ -44,6 +44,8 @@
 <summary>GPU 块压缩　·　BC5 / BC7</summary>
 <label for="layout">存储方式</label>
 <select id="layout"><option value="bc5-bc7">双贴图 · BC5 + BC7</option><option value="bc7">单贴图 · BC7</option></select>
+<label for="bcMethod">拟合方式</label>
+<select id="bcMethod"><option value="auto">压缩后自动筛选</option><option value="radial">径向拟合</option><option value="directional">角度拟合</option></select>
 <label class="setting">实验性二次编码<input id="bcFeedback" type="checkbox"></label>
 <button id="compress" disabled>压缩并重新评估</button>
 <small id="bcStatus" role="status"></small><div id="bcLinks"></div>

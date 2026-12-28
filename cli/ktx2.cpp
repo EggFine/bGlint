@@ -181,7 +181,12 @@ void emit_ktx2(const Sink& sink, BlockView view) {
         if (sizes.back().bytes(1, format) != plane(l).size() * 16)
             throw std::invalid_argument("Wrong block count");
     }
-    sink(header(sizes, 1, format));
+    std::string tag;
+    if (view.chain.angles) {
+        tag = *view.chain.angles == DirectionalLayout::radial ? "radial" : "directional";
+        tag += !pair ? "-bc7-v1" : view.roughness ? "-zw-bc7-v1" : "-xy-bc5-v1";
+    }
+    sink(header(sizes, 1, format, tag));
     static_assert(sizeof(Block) == 16);
     for (std::size_t lod = levels.size(); lod-- > 0;) {
         const auto& v = plane(levels[lod]);

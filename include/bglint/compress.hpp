@@ -1,5 +1,5 @@
 #pragma once
-#include <bglint/adaptive.hpp>
+#include <bglint/directional.hpp>
 #include <optional>
 
 namespace bglint {
@@ -26,9 +26,18 @@ struct CompressedChain {
     Choice beforeCompression;
     bool attemptedFeedback = false, usedFeedback = false;
     ProbeScore beforeFeedback{};
+    // Angle layouts use XY in BC5 and ZW in RG of the companion BC7.
+    // selected then identifies the peak source, not the decoder.
+    std::optional<DirectionalLayout> angles;
+    std::size_t optimizedBlocks = 0;
+    double initialLoss = 0, finalLoss = 0;
 };
 [[nodiscard]] CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width,
                                              std::uint32_t height, CompressionOptions options = {});
+// Encode either angular method. A second candidate is tested after decoding.
+[[nodiscard]] CompressedChain compressAngles(const DirectionalChain& input, Layout layout,
+                                             unsigned threads = 0);
+[[nodiscard]] std::vector<RGBA8> decodeAngleBlocks(const BlockLevel& level, Layout layout);
 // Decode blocks produced by this encoder for inspection. Paired results store
 // (X,Y,0,roughness). Reconstruct Z *after* filtering XY. Supports BC7 mode 6.
 [[nodiscard]] std::vector<RGBA8> decodeBlocks(const BlockLevel& level, Layout layout);

@@ -83,9 +83,14 @@ API(encode) unsigned char* encode(unsigned method) try {
     error = e.what();
     return nullptr;
 }
-API(compress) const char* compress(unsigned pair, unsigned feedback) try {
-    blocks = bakeCompressed(source.pixels, source.width, source.height,
-                            {pair ? Layout::bc5_bc7 : Layout::bc7, 1, {}, feedback != 0});
+API(compress) const char* compress(unsigned pair, unsigned feedback, unsigned angular) try {
+    if (angular) {
+        auto data = (angular == 1 ? bakeRadial : bakeDirectional)(source.pixels, source.width,
+                                                                  source.height, 1);
+        blocks = compressAngles(data, pair ? Layout::bc5_bc7 : Layout::bc7, 1);
+    } else
+        blocks = bakeCompressed(source.pixels, source.width, source.height,
+                                {pair ? Layout::bc5_bc7 : Layout::bc7, 1, {}, feedback != 0});
     source = {};
     report = "{" + cli::compressedFields(blocks) + "}";
     return report.c_str();

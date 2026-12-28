@@ -107,6 +107,28 @@ int main(int argc, char** argv) try {
     }
     vectors();
     for (auto layout : {Layout::bc5_bc7, Layout::bc7}) {
+        std::vector<Texel> src;
+        for (int i = 0; i < 17 * 9; ++i)
+            src.push_back({float(i % 5 - 2) * .2f, .15f, 1.f, .2f + .06f * (i % 12)});
+        const auto adaptive = bakeAdaptive(src, 17, 9);
+        for (const auto& input : {makeRadial(adaptive), makeDirectional(adaptive)}) {
+            const auto compressed = compressAngles(input, layout, 1);
+            const auto threaded = compressAngles(input, layout, 4);
+            require(compressed.finalLoss <= compressed.initialLoss && compressed.angles == input.layout,
+                    "Angle loss");
+            for (std::size_t i = 0; i < compressed.levels.size(); ++i) {
+                const auto& level = compressed.levels[i];
+                auto pixels = decodeAngleBlocks(level, layout);
+                require(pixels.size() == input.levels[i].pixels.size(), "Angle size");
+                require(level.primary == threaded.levels[i].primary &&
+                            level.roughness == threaded.levels[i].roughness,
+                        "Angle determinism");
+                if (layout == Layout::bc5_bc7) {
+                    auto zw = detail::decodeBC7(level.roughness[0]);
+                    require(pixels[0][2] == zw[0][0] && pixels[0][3] == zw[0][1], "Angle swizzle");
+                }
+            }
+        }
         exercise(1, 1, layout);
         exercise(1, 9, layout);
         exercise(7, 5, layout);

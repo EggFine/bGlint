@@ -82,6 +82,20 @@ float glintRadialLod(sampler2D material, vec2 uv, vec3 v, vec3 l, float lod) {
     return glintEvaluateRadial(textureLod(material, uv, lod), v, l);
 }
 
+// Angular BC5 + BC7: the second sampler returns Z and W in RG.
+float glintRadialPair(sampler2D xy, sampler2D zw, vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateRadial(vec4(texture(xy, uv).rg, texture(zw, uv).rg), v, l);
+}
+float glintRadialPairLod(sampler2D xy, sampler2D zw, vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateRadial(vec4(textureLod(xy, uv, lod).rg, textureLod(zw, uv, lod).rg), v, l);
+}
+float glintDirectionalPair(sampler2D xy, sampler2D zw, vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateDirectional(vec4(texture(xy, uv).rg, texture(zw, uv).rg), v, l);
+}
+float glintDirectionalPairLod(sampler2D xy, sampler2D zw, vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateDirectional(vec4(textureLod(xy, uv, lod).rg, textureLod(zw, uv, lod).rg), v, l);
+}
+
 // One linear RGBA8 or BC7 texture.
 float glintSingle(sampler2D material,
                     vec2 uv, vec3 v, vec3 l) {

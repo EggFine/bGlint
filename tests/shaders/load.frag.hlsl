@@ -12,5 +12,9 @@ float main(float2 uv : TEXCOORD0) : SV_Target0 {
          + glintRadialLod(mono, filterState, uv, v, l, 2.3)
          + glintDirectionalLod(mono, filterState, uv, v, l, 2.3)
          + glintSingleLod(mono, filterState, uv, v, l, 2.3)
+         + glintRadialPair(mono, mono, filterState, uv, v, l)
+         + glintRadialPairLod(mono, mono, filterState, uv, v, l, 1.5)
+         + glintDirectionalPair(mono, mono, filterState, uv, v, l)
+         + glintDirectionalPairLod(mono, mono, filterState, uv, v, l, 1.5)
          + glintPair(mono, mono, filterState, uv, v, l) + glintPairLod(mono, mono, filterState, uv, v, l, 2.3);
 }

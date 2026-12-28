@@ -169,6 +169,15 @@ def smoke(page, screenshots):
         assert data["compression"]["format"] == layout
         assert data["log_rmse"][0] != data["log_rmse"][1]
         loc("#scene .close").click()
+    for method, layout in (("radial","bc5-bc7"),("directional","bc7")):
+        loc("#bcMethod").select_option(method)
+        compress(page, layout)
+        wait_preview(page)
+        data = measure(page)
+        assert data["compression"]["angular_method"] == method
+        assert data["compression"]["final_loss"] <= data["compression"]["initial_loss"]
+        loc("#scene .close").click()
+    loc("#bcMethod").select_option("auto")
     loc('[data-demo="3"]').click()
     page.wait_for_function("assessment || el('status').classList.contains('problem')", timeout=180000)
     assert loc("#openScene").is_enabled(), loc("#status").text_content()

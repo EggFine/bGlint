@@ -28,7 +28,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
   --method directional      Single RGBA8 (normal XY, off-peak R, peak R)
                             Requires glintDirectional and repeat addressing
   --format rgba8|bc7|bc5-bc7  Linear RGBA8 (default), BC7 RGBA or BC5 XY + BC7 roughness
-  --roughness-output FILE   Required second KTX2 path for bc5-bc7 (sample green)
+  --roughness-output FILE   Second KTX2 for bc5-bc7 (angular ZW in RG, else roughness G)
   --feedback                Try experimental error feedback in compressed auto mode
   --legacy                  For auto, restore the 0.5 fit-relative policy
   --no-joint                For auto, restore the 0.4 policy (implies --legacy)
@@ -146,8 +146,6 @@ Args parse(int argc, char** argv) {
         throw std::invalid_argument("--format bc5-bc7 requires a separate --roughness-output FILE");
     if (!a.roughOutput.empty() && (a.roughOutput == a.output || std::filesystem::exists(a.roughOutput)))
         throw std::invalid_argument("Choose a distinct new roughness file");
-    if ((a.method == "directional" || a.method == "radial") && a.format != "rgba8")
-        throw std::invalid_argument("Directional layout requires --format rgba8");
     if (a.format != "rgba8" && (a.maxLayers == 2 || a.method == "dual" || a.legacy || a.thresholdSet))
         throw std::invalid_argument("Compressed formats require single-layer methods or guarded auto");
     if (a.feedback && (a.method != "auto" || a.format == "rgba8"))
@@ -263,7 +261,13 @@ int main(int argc, char** argv) try {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
     };
-    if (args.format != "rgba8") {
+    if (args.format != "rgba8" && (args.method == "directional" || args.method == "radial")) {
+        const auto layout = args.format == "bc7" ? Layout::bc7 : Layout::bc5_bc7;
+        const auto data = (args.method == "radial" ? bakeRadial : bakeDirectional)(
+            src.pixels, src.width, src.height, args.options.threads);
+        const auto chain = compressAngles(data, layout, args.options.threads);
+        saveCompressed(args, chain, elapsed());
+    } else if (args.format != "rgba8") {
         CompressionOptions opts;
         opts.layout = args.format == "bc7" ? Layout::bc7 : Layout::bc5_bc7;
         opts.threads = args.options.threads;
