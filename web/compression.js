@@ -62,7 +62,7 @@ const Compression = (() => {
                 const pair = planes.length === 2, angle = audit.angular_method;
                 const prefix = angle ? angle + "-" : "";
                 add(new Blob([planes[0]], { type: "image/ktx2" }),
-                    prefix + (pair ? "xy-bc5.ktx2" : "bglint-bc7.ktx2"), pair ? "XY BC5" : "材质 BC7");
+                    prefix + (pair ? (angle ? "xy-bc5.ktx2" : "normal-bc5.ktx2") : "bglint-bc7.ktx2"), pair ? "XY BC5" : "材质 BC7");
                 if (pair) add(new Blob([planes[1]], { type: "image/ktx2" }),
                     angle ? prefix + "zw-bc7.ktx2" : "roughness-bc7.ktx2", angle ? "ZW BC7" : "粗糙度 BC7");
                 add(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),

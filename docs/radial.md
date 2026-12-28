@@ -50,3 +50,19 @@ Linux Chromium 156，ANGLE Vulkan SwiftShader，直接光照。统计使用两�
 [标准组](v10/radial.csv)仍有 7 条轻微退化，最大 0.41%。补充光照下最差为 synthetic_wood 在 105° 时的 6.24%，256 点复测为 6.46%。[原方案](v10/directional.csv)的历史轨迹和 0.9 对齐至小数点后九位。[B 与 C](v10/controls.csv)均只使用峰值粗糙度。
 
 [留出组](v10/held.csv)按固定种子 1042 从此前未用的贴图中选取，烘焙前锁定[哈希及下载地址](../bench/validation10.txt)。最差记录 exterior_wall_cladding_03 在 32°、4× 下高光误差从 0.002358 增至 0.002702，上升 14.58%。这是独立组未达到 5% 上限的实测失败。预检的 16 组有 6 组报出风险。保留显式选择，不将径向拟合放进默认推荐。运行 `python3 bench/radial_report.py docs/v10` 核对原始统计。
+
+## 逐帧检查与设备计时
+
+在上述 runs 目录准备完毕后，以下命令导出原有 11 条高风险轨迹的逐帧数据。
+附加 `--case directional` 可复测旧布局，附加 `--held` 则仅复测留出组最差样例。三次使用不同输出文件和目录。
+
+```sh
+python3 bench/radial.py out/runs --html out/bGlint.html --out out/check.csv --diagnostics out/check
+python3 bench/frame_report.py docs/v10
+python3 bench/measure_timing.py out/bGlint.html device.json --method radial --runs 3 --driver "$DRIVER_VERSION"
+python3 bench/timing_report.py device-1.json --require-device-timer
+```
+
+[原角度方案](v10/directional)、[径向方案](v10/radial)和[留出组反例](v10/held)都保存了 12 帧的两侧误差与重叠像素数。第一帧没有上一帧，帧间值为空。PNG 对应右侧减左侧高光 RMSE 差最大的帧，按绝对对数误差差值着色。青色表示右侧更接近参考，橙色表示左侧更接近参考。亮度以本条轨迹的左侧 RMSE 归一化，不宜跨图比较颜色强度。
+
+计时需在集显和独显上分别运行，先将 DRIVER_VERSION 设为本机驱动版本。每轮独立启动浏览器，预热 4 对、记录 24 对，核对每份报告的中位数和 P95。设备字段来自 WebGL，驱动版本由操作者记录。用 `--software-test` 可检查 SwiftShader 下的计时代码，软件结果会被设备验证拒绝。尚无已验证的物理 GPU 计时。

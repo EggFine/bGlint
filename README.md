@@ -4,32 +4,22 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
-**0.9.0** adds [directional roughness for grazing views](docs/directional.md). One RGBA8 lookup carries normal XY and two roughness values. Use the matching `glintDirectional` shader for direct lights. The mode improved all six 0.8 failure cases and all 16 corresponding cases on eight additional materials. Across 66 standard camera tracks it improved 41 and regressed on 25 versus the single-layer automatic choice. The feature remains opt-in.
+**1.0.0** ships an [offline C++23 SDK](docs/sdk.md), [batch baking with a verified cache](docs/batch.md), [UV island padding](docs/atlas.md), [block compression](docs/compression.md) and an [HDR lighting reference](docs/ibl.md). Download the Windows x64, Linux x86-64 or standalone Studio artifacts from a successful [GitHub Actions run](https://github.com/EggFine/bGlint/actions/workflows/ci.yml). Studio handles individual materials. Use the native tools for batch jobs, atlases and HDR integration.
 
-![Rocks Ground 01 on the tilted plane, with both methods measured over the same pixels.](docs/v09/rocks.png)
+The default is `fit`. For automatic selection on a single layer, use `--method auto --max-layers 1`. Against that baseline, [experimental radial fitting](docs/radial.md) reduced mean highlight error by 10.69% and frame-to-frame error by 3.43% across 66 standard camera paths. One held-out path regressed by 14.58%, exceeding the 5% limit. Radial remains opt-in. These results use software WebGL. Physical GPU costs are unverified.
 
-```sh
-./build/bglint examples/rocks_ground_01_nor_gl.png examples/rocks_ground_01_Rough.png --method directional -o rock.ktx2 --json
-```
-
-**0.8.0** brings [3D comparisons](docs/scene.md) to the offline Studio. Inspect the actual KTX2 mip chains on an indexed water bottle, a ring or a plane seen at a shallow angle. Drag to rotate or run a 12-frame direct-light measurement and export JSON. The preview supports a studio-light approximation, anisotropic sampling and temporal anti-aliasing. A camera can expose regressions even when a material passes the automatic selector.
-
-**0.7.0** adds CPU block encoding and [selection after BC5 / BC7 compression](docs/compression.md). Studio includes the same compressor under **GPU 块压缩**. Both layouts are linear, single-layer KTX2. Use fresh paths for both files of a pair.
+![Rocks Ground 01 under a moving light with the per-frame error heatmap](docs/v10/heat.png)
 
 ```sh
-./build/bglint examples/normal.png examples/roughness.png --method auto --format bc7 -o material.ktx2 --json
-./build/bglint examples/normal.png examples/roughness.png --method auto --format bc5-bc7 -o normal.ktx2 --roughness-output roughness.ktx2 --json
+build/bglint examples/normal.png examples/roughness.png --method auto --max-layers 1 --json -o single.ktx2
+python3 tools/bglint_batch.py examples/batch.json --cli build/bglint --out baked --cache .cache/bglint --jobs 2 --threads 2
 ```
-
-**0.6.0** screens candidates against vMF on 24 directions, including grazing angles. Automatic selection now also considers area averaging. See the [52-material evaluation](docs/guard.md). Use `--method auto --legacy` to recover the 0.5 policy.
-
-**0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
 
 ## Try Studio
 
 Open `bGlint.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
 
-Try **石质地面** (Rocks Ground 01), wait for the local bake, then choose **3D 场景 → 斜视对比**. This sets up the failure case and starts the measurement. **测量绘制耗时** times separate draws at 24 paired poses. Without a device timer it reports CPU time including a synchronous pixel read. The published runs used software WebGL. Physical GPU cost is still unverified. With Playwright and Chromium installed, run `python bench/measure_timing.py out/bGlint.html out/device.json` to collect the rock comparison with timer queries. This rejects known software renderers.
+Try **石质地面** (Rocks Ground 01), wait for the local bake, then choose **3D 场景 → 斜视对比**. Then select **径向扫光** to sweep from 32° to −148° and scrub through per-frame error maps. Teal favors the right result and orange favors the left. **测量绘制耗时** times separate draws at 24 paired poses. Without a device timer it reports CPU time including a synchronous pixel read. The published runs used software WebGL. Physical GPU cost is still unverified. With Playwright and Chromium installed, run `python bench/measure_timing.py out/bGlint.html out/device.json` to collect the rock comparison with timer queries. This rejects known software renderers.
 
 Choose **3D 场景** to compare a baseline with the selected material. To test a BC layout, compress it first. WebGL 2 needs BPTC for BC7 and RGTC for BC5. The left side always uses uncompressed data. **测量移动误差** compares both materials to a 64- or 256-sample reference over the same whole mesh. The split position only changes the preview.
 
@@ -42,6 +32,7 @@ Choose **着色器对比** to compare the original fit against a candidate with 
 | `fit` | RGBA8 | Baseline GGX fit at each mip footprint |
 | `refine` | Same RGBA8 | Adjust roughness at LOD 1 and above to account for interpolation |
 | `joint` | Same RGBA8 | Jointly correct normal and roughness, with a 3° cap per texel relative to fit |
+| `radial` | One RGBA8 layer with a dedicated shader | Experimental tail correction stored in the normal length |
 | `directional` | One RGBA8 layer with a dedicated shader | Blend two roughness values using N·H and evaluate GGX once |
 | `dual` | Two RGBA8 layers | Separate highlight peaks, twice the payload and two GGX evaluations |
 | `auto --max-layers 1` | RGBA8 | Choose box, vMF, fit, refine or joint per material |
@@ -73,6 +64,9 @@ With a Visual Studio generator, use `build/Release/bglint.exe` and `build/Releas
 | --- | --- |
 | Normal | 8- or 16-bit PNG, RGB mapped to [−1, 1], tangent space, positive Z hemisphere. Use `--flip-y` to invert Y. |
 | Roughness | Aligned 8- or 16-bit PNG of the same dimensions. Perceptual roughness in red by default. Use `--channel g` for a glTF metallic-roughness map. |
+| `--method radial` | Experimental RGBA8. Use glintRadial with intact RGB length. |
+| `--address clamp` | Clamp to edge, uncompressed fit, box or vmf only. |
+| `--islands labels.png --padding 1` | Bake isolated UV charts and honor max_lod. |
 | `--method directional` | Linear RGBA8. RG holds normal XY, B off-peak roughness, A near-peak roughness. Reconstruct positive Z after filtering. |
 | Conventional single-layer result | KTX2, uncompressed linear `VK_FORMAT_R8G8B8A8_UNORM`. RGB holds the normalized normal remapped to [0, 1]. A holds roughness. |
 | `--method dual` | Two-layer linear RGBA8 KTX2 array. Each layer holds remapped normal XY, perceptual roughness and weight. |
@@ -87,7 +81,7 @@ vec3 normalTS = normalize(nr.rgb * 2.0 - 1.0);
 float roughness = nr.a;
 ```
 
-For the paired layout, sample `glintPair` or `glintPairLod` with matching BC5 and BC7 textures. Reconstruct Z after filtering normal XY. For the packed BC7 layout use the single-layer path. The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/bglint.glsl) or [HLSL](shaders/bglint.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
+For angular BC5 + BC7, use `glintDirectionalPair` or `glintRadialPair`. Angular BC7 uses the corresponding single-texture angular shader. For the ordinary paired layout, sample `glintPair` or `glintPairLod` with matching BC5 and BC7 textures. Reconstruct Z after filtering normal XY. For the packed BC7 layout use the single-layer path. The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/bglint.glsl) or [HLSL](shaders/bglint.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
 
 Additional baselines include `--method box` and `--method vmf`. Set `--threads 1` to avoid nested parallelism in a build worker. The CLI accepts at most 67,108,864 pixels per input. Large bakes are CPU and memory intensive.
 
@@ -113,7 +107,7 @@ The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and
 
 The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `boxMips`, `vmfMips`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.9 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 1.0 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 
 ## Reproduce and inspect
 
@@ -123,3 +117,26 @@ For an installed package run `cmake --install build --config Release --prefix /p
 - [Synthetic benchmark](docs/benchmark.md) covers 192 held-out lighting probes per surface.
 - [0.3 standalone benchmark](bench/standalone.py) reads saved KTX2 files back and tests fractional LOD. [Timing and storage](docs/bakes.csv) cover one 1K bake per method and material. This older test used a CPU sampler.
 - [Optional bEngine integration](docs/bengine.md) and [compressed-material results](docs/motion.md) document the earlier 0.2 work. That experiment uses a different shading convention and texture format.
+
+## Earlier releases
+
+**0.9.0** adds [directional roughness for grazing views](docs/directional.md). One RGBA8 lookup carries normal XY and two roughness values. Use the matching `glintDirectional` shader for direct lights. The mode improved all six 0.8 failure cases and all 16 corresponding cases on eight additional materials. Across 66 standard camera tracks it improved 41 and regressed on 25 versus the single-layer automatic choice. The feature remains opt-in.
+
+![Rocks Ground 01 on the tilted plane, with both methods measured over the same pixels.](docs/v09/rocks.png)
+
+```sh
+./build/bglint examples/rocks_ground_01_nor_gl.png examples/rocks_ground_01_Rough.png --method directional -o rock.ktx2 --json
+```
+
+**0.8.0** brings [3D comparisons](docs/scene.md) to the offline Studio. Inspect the actual KTX2 mip chains on an indexed water bottle, a ring or a plane seen at a shallow angle. Drag to rotate or run a 12-frame direct-light measurement and export JSON. The preview supports a studio-light approximation, anisotropic sampling and temporal anti-aliasing. A camera can expose regressions even when a material passes the automatic selector.
+
+**0.7.0** adds CPU block encoding and [selection after BC5 / BC7 compression](docs/compression.md). Studio includes the same compressor under **GPU 块压缩**. Both layouts are linear, single-layer KTX2. Use fresh paths for both files of a pair.
+
+```sh
+./build/bglint examples/normal.png examples/roughness.png --method auto --format bc7 -o material.ktx2 --json
+./build/bglint examples/normal.png examples/roughness.png --method auto --format bc5-bc7 -o normal.ktx2 --roughness-output roughness.ktx2 --json
+```
+
+**0.6.0** screens candidates against vMF on 24 directions, including grazing angles. Automatic selection now also considers area averaging. See the [52-material evaluation](docs/guard.md). Use `--method auto --legacy` to recover the 0.5 policy.
+
+**0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.

@@ -833,7 +833,7 @@ const Scene = (() => {
                 gl.readPixels(0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
                 if (gl.getError() !== gl.NO_ERROR) throw new Error("当前设备不支持整数读回。");
                 let pixels = 0;
-                const per = [0, 0];
+                const per = [0, 0], motion = [0, 0], previousPairs = pairs;
                 for (let k = 0; k < raw.length; k += 4) {
                     if (raw[k + 3] !== 1) continue;
                     pixels++;
@@ -846,6 +846,7 @@ const Scene = (() => {
                         if (prior && prior.raw[k + 3] === 1) {
                             const d = e - (Math.log1p(prior.values[k + j]) - Math.log1p(prior.values[k + 2]));
                             deltas[j] += d * d;
+                            motion[j] += d * d;
                             if (j === 0) pairs++;
                         }
                     }
@@ -859,6 +860,8 @@ const Scene = (() => {
                     light_degrees: degrees,
                     pixels,
                     rmse: per.map((x) => Math.sqrt(x / pixels)),
+                    overlap: pairs - previousPairs,
+                    delta_rmse: pairs > previousPairs ? motion.map((x) => Math.sqrt(x / (pairs - previousPairs))) : null,
                 });
                 prior = { raw, values };
             }

@@ -1,0 +1,9 @@
+#pragma once
+#include <string_view>
+
+namespace bglint {
+inline constexpr unsigned versionMajor = @PROJECT_VERSION_MAJOR@;
+inline constexpr unsigned versionMinor = @PROJECT_VERSION_MINOR@;
+inline constexpr unsigned versionPatch = @PROJECT_VERSION_PATCH@;
+inline constexpr std::string_view version = "@PROJECT_VERSION@";
+} // namespace bglint

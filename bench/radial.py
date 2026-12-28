@@ -1,5 +1,6 @@
 """Rebake and replay radial, XY and normal-selection controls against the same reference."""
 import argparse
+import base64
 import csv
 import json
 import shutil
@@ -58,6 +59,32 @@ def tracks(name):
                     yield r["mesh"], int(r["af"]), int(r["light"]), 256
 
 
+def risk_tracks():
+    # Freeze membership on the 0.9 64-sample errors, never on the candidate.
+    result = set()
+    for file in ("angles", "sweep"):
+        with (ROOT / "docs/v09" / (file + ".csv")).open(encoding="utf-8") as source:
+            for r in csv.DictReader(source):
+                if int(r["samples"]) == 64 and any(
+                        float(r["directional_"+k]) > 1.05*float(r["auto_"+k]) for k in ("log", "delta")):
+                    result.add((r["material"], r["mesh"], int(r["af"]), int(r["light"]), 256))
+    assert len(result) == 11
+    return result
+
+
+def archive(page, folder, name, data):
+    stem = f"{name}-{data['mesh']}-af{data['anisotropy']}-light{data['light_degrees']}"
+    frame = data["risk"]["largest_increase_frame"]
+    assert int(page.locator("#scFrame").input_value()) == frame
+    raw = page.locator("#scMap").evaluate("e=>e.toDataURL().split(',')[1]")
+    (folder / (stem+".png")).write_bytes(base64.b64decode(raw))
+    for field in ("inputs", "preview", "preview_interval_count", "preview_median_interval_ms", "preview_gpu_ms"):
+        data.pop(field, None)
+    data["material"] = name
+    data["heatmap_frame"] = frame
+    (folder / (stem+".json")).write_text(json.dumps(data, indent=2)+"\n", encoding="utf-8")
+
+
 def run(page, args, name, writer):
     folder = args.bakes / name
     peak = json.loads((folder / 'auto.json').read_bytes())['assessment']['single']
@@ -76,6 +103,8 @@ def run(page, args, name, writer):
         el('scTAA').checked=false; el('scBase').value='single'; el('openScene').click();
     }""", [peak, method])
     for mesh, af, light, samples in tracks(name):
+        if args.risks and (name, mesh, af, light, samples) not in args.risks:
+            continue
         page.evaluate("""cfg=>{
             for (const [id,value] of Object.entries(cfg)) el(id).value=value;
             el('scMesh').dispatchEvent(new Event('input'));
@@ -88,6 +117,8 @@ def run(page, args, name, writer):
         assert (t['left'], t['right'], t['mesh'], t['anisotropy'], t['light_degrees'],
                 t['samples_per_pixel']) == (peak, method, mesh, af, light, samples)
         assert t['texture_size'] == [1024, 1024] and len(t['frames']) == 12
+        if args.diagnostics:
+            archive(page, args.diagnostics, name, t)
         writer.writerow([name, mesh, af, light, samples, peak, *t['log_rmse'], *t['delta_log_rmse']])
     page.evaluate("el('scene').close()")
     page.wait_for_function("!el('scExport').getAttribute('href')")
@@ -104,6 +135,7 @@ def main():
     parser.add_argument('--out', type=Path)
     parser.add_argument('--case', choices=('radial', 'directional', 'controls'), default='radial')
     parser.add_argument('--held', action='store_true')
+    parser.add_argument('--diagnostics', type=Path, help="Save per-frame errors and the worst frame heatmap for 11 high-risk tracks or the held-out outlier")
     parser.add_argument('--chromium', default=shutil.which('chromium'))
     args = parser.parse_args()
     if bool(args.cli) != bool(args.materials) or bool(args.out) != bool(args.html) or not (args.cli or args.html):
@@ -111,6 +143,14 @@ def main():
     if args.held and args.case != "radial":
         parser.error("held-out set is for the frozen radial method only")
     materials = HELD if args.held else names()
+    args.risks = None
+    if args.diagnostics:
+        if not args.html or args.case == 'controls':
+            parser.error('diagnostics require a radial or directional Studio replay')
+        args.risks = ({("exterior_wall_cladding_03", "plane", 4, 32, 64)}
+                      if args.held else risk_tracks())
+        materials = sorted({r[0] for r in args.risks})
+        args.diagnostics.mkdir(parents=True)
     if args.cli:
         with ThreadPoolExecutor(3) as pool:
             list(pool.map(lambda n: bake(args, n), materials))

@@ -200,6 +200,11 @@ def smoke(page, screenshots):
     data = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
     assert data["path"] == "light" and data["right"] == "radial" and data["left"] == "joint"
     assert data["light_degrees"] is None
+    assert data["frames"][0]["delta_rmse"] is None
+    assert sum(f["overlap"] for f in data["frames"]) == data["overlap"]
+    for i in (0, 1):
+        total = sum(f["delta_rmse"][i]**2 * f["overlap"] for f in data["frames"] if f["overlap"])
+        assert abs((total/data["overlap"])**.5 - data["delta_log_rmse"][i]) < 1e-9
     assert data["frames"][0]["light_degrees"] == 32 and data["frames"][-1]["light_degrees"] == -148
     assert len({f["yaw"] for f in data["frames"]}) == 1
     assert data["risk"]["frames_above_one_percent"] == sum(
@@ -311,7 +316,7 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.chromium, args=["--enable-unsafe-swiftshader"])
-        page = browser.new_page(offline=True, viewport={"width": 1420, "height": 1030})
+        page = browser.new_page(offline=True, viewport={"width": 1420, "height": 1400})
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)

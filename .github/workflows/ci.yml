@@ -33,6 +33,28 @@ jobs:
       - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
       - run: cmake --build consumer --config Release
       - run: ctest --test-dir consumer -C Release --output-on-failure
+      - name: Exercise installed binaries and assemble SDK
+        id: package
+        shell: bash
+        run: |
+          ext=""
+          if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          version="$(prefix/bin/bglint --version | tr -d '\r')"
+          test "$(prefix/bin/bglint_ibl --version | tr -d '\r')" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          python tests/batch.py "prefix/bin/bglint$ext" prefix/bin/bglint_batch.py
+          python prefix/bin/bglint_batch.py prefix/share/bGlint/examples/batch.json --out sample-export --jobs 2 --threads 2
+          prefix/bin/bglint_bench --check
+          cp -R docs examples bench README.md README.zh-CN.md THIRD_PARTY.md prefix/
+          if [ -f LICENSE ]; then cp LICENSE prefix/; fi
+          mkdir -p prefix/web
+          cp web/NOTICES.md prefix/web/
+          if [ "$RUNNER_OS" = Linux ]; then tar -C prefix -czf sdk.tar.gz .; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bGlint-${{ steps.package.outputs.version }}-${{ matrix.os }}
+          path: ${{ runner.os == 'Linux' && 'sdk.tar.gz' || 'prefix/' }}
+          if-no-files-found: error
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -67,6 +89,7 @@ jobs:
       - run: python bench/directional_report.py docs/v09 --legacy docs/v08/scene.csv
       - run: python bench/timing_report.py docs/v09/software-timing.json
       - run: python bench/radial_report.py docs/v10
+      - run: python bench/frame_report.py docs/v10
 
   studio:
     runs-on: ubuntu-24.04
@@ -96,5 +119,18 @@ jobs:
           python tests/scene.py out/bGlint.html --chromium "$chrome"
       - name: Exercise WebGL timer queries and reject SwiftShader as hardware
         run: |
-          python bench/measure_timing.py out/bGlint.html out/query.json --software-test --chromium "$(command -v google-chrome)"
+          python bench/measure_timing.py out/bGlint.html out/query.json --method radial --software-test --chromium "$(command -v google-chrome)"
           python bench/timing_report.py out/query.json
+      - name: Prepare offline Studio
+        id: package
+        run: |
+          echo "version=$(build/bglint --version)" >> "$GITHUB_OUTPUT"
+          cp web/open_studio.py THIRD_PARTY.md out/
+          if [ -f LICENSE ]; then cp LICENSE out/; fi
+          cp -R shaders docs out/
+          rm out/query.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bGlint-${{ steps.package.outputs.version }}-Studio
+          path: out/
+          if-no-files-found: error
