@@ -1230,3 +1230,17 @@ pre {
         font-size: 14px;
     }
 }
+
+#blocks {
+    margin: 0 0 12px;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: 13px;
+}
+#blocks summary { color: var(--lime); }
+#blocks label, #bcStatus { display: block; margin-top: 9px; overflow-wrap: anywhere; }
+#blocks select, #compress { width: 100%; margin-top: 7px; }
+#bcLinks a { margin: 9px 0 0; padding: 7px; font-size: 12px; }
+#bcLinks a small { font-size: 11px; }

@@ -62,10 +62,11 @@ def repeat_sample(chain, x, y, lod):
     return trilinear(levels, x-origin[0], y-origin[1], lod)
 
 
-def sweep(chains):
+def sweep(chains, base=None):
     # A separate test with changing light, view, LOD and a periodic seam.
     frames = np.empty((FRAMES, 1+len(chains), HEIGHT, WIDTH))
-    base = chains[0][0]
+    if base is None:
+        base = chains[0][0]
     h, w = base.shape[:2]
     for i in range(FRAMES):
         t = i/(FRAMES-1)

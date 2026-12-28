@@ -184,6 +184,28 @@ def test(page, html, native, folder, screenshots, url=None):
             assert abs(result["assessment"][candidate][metric] -
                        report["assessment"][candidate][metric]) < 1e-7
     print("Recovered from mismatched inputs and verified all seven exports and the JSON report")
+    loc("#blocks summary").click()
+    for layout in ("bc7", "bc5-bc7"):
+        loc("#layout").select_option(layout)
+        loc("#compress").click()
+        page.wait_for_function("() => document.getElementById('compress').textContent==='重新压缩' || document.getElementById('bcStatus').textContent.includes('失败')", timeout=30000)
+        assert "失败" not in loc("#bcStatus").text_content(), loc("#bcStatus").text_content()
+        paths = [folder / (layout+"-0.ktx2")]
+        extra = []
+        if layout == "bc5-bc7":
+            paths.append(folder / (layout+"-1.ktx2"))
+            extra = ["--roughness-output", paths[1]]
+        info = json.loads(subprocess.check_output([native.resolve(), n, r, "--method", "auto", "--format",
+                                                   layout, "--json", "-o", paths[0], *extra]))
+        for i, f in enumerate(paths):
+            artifact = save(f"bcLinks a:nth-child({i+1})", "web-"+f.name)
+            assert artifact.read_bytes() == f.read_bytes()
+        bc = json.loads(save("bcLinks a:last-child", layout+".json").read_bytes())
+        assert bc["selected"] == info["selected"] and bc["bytes"] == info["bytes"]
+    loc("#compress").click()
+    loc("#compress").click()
+    assert loc("#bcLinks a").count() == 0
+    print("Verified both compressed layouts against native blocks")
     loc("#advanced summary").click()
     loc("#minGain").fill("1")
     loc("#flip").check()

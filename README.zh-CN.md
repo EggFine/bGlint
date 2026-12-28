@@ -4,6 +4,8 @@
 
 bGlint 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
 
+**0.7.0** 支持单张 BC7 及 BC5 法线与 BC7 粗糙度的双贴图布局。工作台可在导出区选择 GPU 块压缩。详见[压缩后选择、通道约定与评测](docs/compression.md)。
+
 **0.6.0** 在自动模式中引入 vMF 对照、面积平均和 24 个方向的退化检查。[筛选规则与 52 组实测](docs/guard.md)。为复现 0.5，请指定 `--method auto --legacy`。
 
 **0.5.0** 新增单层法线与粗糙度联合校正。已有单层流程可使用 `--method auto --max-layers 1`。渲染器支持双层数组时可使用 `--method auto`，根据输出层数选择着色器。默认方法仍是 `fit`，需要保留 0.4 候选集时用 `--method auto --no-joint`。
@@ -44,6 +46,9 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名
 | `--method refine` | 只校正第一级及以下分辨率的粗糙度，使用单层布局 |
 | `--method joint` | 同时调整缩小层的法线和粗糙度。法线相对原单峰最多偏转 3° |
 | `--method auto` | 自动比较六种方案，整张材质只选一次 |
+| `--format bc7` | 单张线性 BC7，RGB 为法线，A 为粗糙度 |
+| `--format bc5-bc7` | BC5 存法线 XY，用 `--roughness-output file.ktx2` 另存 BC7 粗糙度，取 G 通道 |
+| `--feedback` | 仅压缩自动模式，尝试第二次编码，实验功能 |
 | `--no-joint` | 恢复 0.4 自动策略，隐含 `--legacy` |
 | `--max-layers 1` | 自动筛选只比较单层方案，跳过双峰计算 |
 | `--method dual` | 在一个两层纹理数组内保存两组法线、粗糙度和权重 |
@@ -58,7 +63,7 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名
 
 两张输入图需使用相同尺寸和 UV 映射，PNG 通道深度可分别为 8 或 16 位。16 位输入保留低字节参与计算。法线以 RGB 表示，Z 朝向正半球。粗糙度为感知粗糙度。命令行将像素作为线性数据处理，每张图最多 67,108,864 个像素。
 
-输出为未压缩的线性 RGBA8 KTX2。使用默认单峰时，RGB 为映射到 [0, 1] 的法线，A 为粗糙度。双峰使用两层纹理数组，每层 RG 存法线 XY，B 存感知粗糙度，A 存权重。请保留已有的 Mipmap，关闭 sRGB 转换与透明度预乘。金属度和遮蔽通道需要单独保留。配套着色器提供 [GLSL](shaders/bglint.glsl) 与 [HLSL](shaders/bglint.hlsli) 两版。
+默认输出为未压缩的线性 RGBA8 KTX2。使用默认单峰时，RGB 为映射到 [0, 1] 的法线，A 为粗糙度。双峰使用两层纹理数组，每层 RG 存法线 XY，B 存感知粗糙度，A 存权重。请保留已有的 Mipmap，关闭 sRGB 转换与透明度预乘。金属度和遮蔽通道需要单独保留。配套着色器提供 [GLSL](shaders/bglint.glsl) 与 [HLSL](shaders/bglint.hlsli) 两版。
 
 ## 集成核心库
 

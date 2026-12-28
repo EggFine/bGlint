@@ -24,6 +24,9 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             fit (default), roughness or joint normal + roughness
                             correction, two lobes, automatic selection, variance
                             or area average
+  --format rgba8|bc7|bc5-bc7  Linear RGBA8 (default), BC7 RGBA or BC5 XY + BC7 roughness
+  --roughness-output FILE   Required second KTX2 path for bc5-bc7 (sample green)
+  --feedback                Try experimental error feedback in compressed auto mode
   --legacy                  For auto, restore the 0.5 fit-relative policy
   --no-joint                For auto, restore the 0.4 policy (implies --legacy)
   --max-layers 1|2          For auto, restrict to single-layer candidates or also
@@ -38,13 +41,16 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
   --version                 Print version
 
 Inputs must be aligned, equal-size 8- or 16-bit PNGs. RGB is the tangent normal in [0,1].
-Output is a new linear RGBA8 KTX2 file. RGB = normal, A = perceptual roughness.
+Default output is a new linear RGBA8 KTX2 file. RGB = normal, A = perceptual roughness.
 Dual creates a 2-layer KTX2 array. Each layer stores XY, roughness and weight.
 Refine, joint and auto assume repeat addressing. Auto outputs the selected layout.
 )";
 
 struct Args {
     std::string normal, roughness, output;
+    std::string roughOutput;
+    std::string_view format = "rgba8";
+    bool feedback = false;
     Options options;
     unsigned channel = 0, maxLayers = 0;
     bool flip = false, json = false, thresholdSet = false, joint = true, legacy = false;
@@ -62,6 +68,10 @@ Args parse(int argc, char** argv) {
         const std::string key = argv[i];
         if (key == "--json") {
             a.json = true;
+            continue;
+        }
+        if (key == "--feedback") {
+            a.feedback = true;
             continue;
         }
         if (key == "--legacy") {
@@ -82,7 +92,13 @@ Args parse(int argc, char** argv) {
         const std::string_view v = argv[i];
         if (key == "--output" || key == "-o")
             a.output = v;
-        else if (key == "--method") {
+        else if (key == "--roughness-output")
+            a.roughOutput = v;
+        else if (key == "--format") {
+            if (v != "rgba8" && v != "bc7" && v != "bc5-bc7")
+                throw std::invalid_argument("Unknown --format");
+            a.format = v;
+        } else if (key == "--method") {
             a.method = v;
             if (v == "fit" || v == "dual" || v == "auto")
                 a.options.method = Method::fit;
@@ -123,6 +139,14 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
+    if ((a.format == "bc5-bc7") != !a.roughOutput.empty())
+        throw std::invalid_argument("--format bc5-bc7 requires a separate --roughness-output FILE");
+    if (!a.roughOutput.empty() && (a.roughOutput == a.output || std::filesystem::exists(a.roughOutput)))
+        throw std::invalid_argument("Choose a distinct new roughness file");
+    if (a.format != "rgba8" && (a.maxLayers == 2 || a.method == "dual" || a.legacy || a.thresholdSet))
+        throw std::invalid_argument("Compressed formats require single-layer methods or guarded auto");
+    if (a.feedback && (a.method != "auto" || a.format == "rgba8"))
+        throw std::invalid_argument("--feedback requires compressed auto");
     if (!a.joint && a.method != "auto")
         throw std::invalid_argument("--no-joint requires --method auto");
     if (a.legacy && a.method != "auto")
@@ -187,6 +211,35 @@ void report(const Args& a, const Level& src, std::size_t levels, double ms,
     }
     std::cout << "}\n";
 }
+void saveCompressed(const Args& a, const CompressedChain& chain, double ms) {
+    cli::write_ktx2(a.output, cli::BlockView{chain});
+    if (!a.roughOutput.empty()) {
+        try {
+            cli::write_ktx2(a.roughOutput, cli::BlockView{chain, true});
+        } catch (...) {
+            std::error_code ec;
+            std::filesystem::remove(a.output, ec);
+            throw;
+        }
+    }
+    const auto first = std::filesystem::file_size(a.output);
+    const auto second = a.roughOutput.empty() ? 0 : std::filesystem::file_size(a.roughOutput);
+    if (!a.json) {
+        std::cout << a.output;
+        if (second)
+            std::cout << " + " << a.roughOutput;
+        std::cout << "  " << a.format << "  " << cli::name(chain.selected) << "  " << first + second
+                  << " bytes  " << ms << " ms\n";
+        return;
+    }
+    const auto& base = chain.levels.front();
+    std::cout << std::setprecision(9) << R"({"schema":2,"format":")" << a.format << R"(","method":")"
+              << a.method << R"(","width":)" << base.width << ",\"height\":" << base.height
+              << ",\"layers\":1,\"levels\":" << chain.levels.size() << ",\"bytes\":" << first + second
+              << ",\"primary_bytes\":" << first << ",\"roughness_bytes\":" << second
+              << ",\"bake_ms\":" << ms;
+    std::cout << ',' << cli::compressedFields(chain) << "}\n";
+}
 } // namespace
 
 int main(int argc, char** argv) try {
@@ -205,7 +258,16 @@ int main(int argc, char** argv) try {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
     };
-    if (args.method == "auto") {
+    if (args.format != "rgba8") {
+        CompressionOptions opts;
+        opts.layout = args.format == "bc7" ? Layout::bc7 : Layout::bc5_bc7;
+        opts.threads = args.options.threads;
+        opts.feedback = args.feedback;
+        if (args.method != "auto")
+            opts.method = args.options.method;
+        const auto chain = bakeCompressed(src.pixels, src.width, src.height, opts);
+        saveCompressed(args, chain, elapsed());
+    } else if (args.method == "auto") {
         const auto chain = bakeAdaptive(src.pixels, src.width, src.height,
                                         {args.dual, args.maxLayers != 1, args.joint, !args.legacy});
         const double ms = elapsed();

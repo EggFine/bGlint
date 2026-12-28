@@ -58,7 +58,7 @@ def b64(data):
 
 
 def compile_wasm(sdk, png_root, version, out):
-    sources = ["src/bake.cpp", "src/dual.cpp", "src/adaptive.cpp", "src/refine.cpp",
+    sources = ["src/bake.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp",
                "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
                     "-mexec-model=reactor", "-DBGLINT_SERIAL", "-DBGLINT_MEMORY_ONLY",
@@ -126,7 +126,7 @@ def build(args, tmp):
     bundle = {"version": version, "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js"):
+    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]

@@ -38,7 +38,7 @@ float glintEvaluateDual(vec4 a, vec4 b, vec3 v, vec3 l) {
     return glintLobe(a, v, l, h) + glintLobe(b, v, l, h);
 }
 
-// One RGBA8 texture from fit, refine or joint.
+// One linear RGBA8 or BC7 texture.
 float glintSingle(sampler2D material,
                     vec2 uv, vec3 v, vec3 l) {
     return glintEvaluateSingle(texture(material, uv), v, l);
@@ -46,6 +46,16 @@ float glintSingle(sampler2D material,
 float glintSingleLod(sampler2D material,
                     vec2 uv, vec3 v, vec3 l, float lod) {
     return glintEvaluateSingle(textureLod(material, uv, lod), v, l);
+}
+
+// A matched BC5 normal and BC7 roughness pair. Filter before reconstructing Z.
+float glintPair(sampler2D normals, sampler2D roughness, vec2 uv, vec3 v, vec3 l) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    return glintGGX(glintNormal(texture(normals, uv).rg), texture(roughness, uv).g, v, l, normalize(v+l));
+}
+float glintPairLod(sampler2D normals, sampler2D roughness, vec2 uv, vec3 v, vec3 l, float lod) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    return glintGGX(glintNormal(textureLod(normals, uv, lod).rg), textureLod(roughness, uv, lod).g, v, l, normalize(v+l));
 }
 
 // Two RGBA8 array layers from dual.

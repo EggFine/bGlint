@@ -27,6 +27,27 @@ def run(*args, ok=True):
     return result.stdout
 
 
+def compressed(path, fmt, w, h):
+    b = path.read_bytes()
+    count = max(w, h).bit_length()
+    assert struct.unpack_from("<9I", b, 12) == (fmt, 1, w, h, 0, 0, 1, count, 0)
+    dfd, ds, kv, ks = struct.unpack_from("<4I", b, 48)
+    assert dfd == 80+24*count and ds == (60 if fmt == 141 else 44) and kv == dfd+ds
+    assert b[dfd+12] == (132 if fmt == 141 else 134) and b[dfd+16:dfd+18] == bytes([3, 3])
+    end = len(b)
+    for i in range(count):
+        offset, size, raw = struct.unpack_from("<3Q", b, 80+24*i)
+        assert offset % 16 == 0 and offset+size == end
+        assert raw == size == 16*((w+3)//4)*((h+3)//4)
+        if fmt == 145:
+            assert all((x & 127) == 64 for x in b[offset:end:16])
+        end = offset
+        w, h = max(w//2, 1), max(h//2, 1)
+    assert 0 <= end-kv-ks < 16 and not any(b[kv+ks:end])
+    if shutil.which("ktx"):
+        subprocess.run(["ktx", "validate", "--warnings-as-errors", path], check=True)
+
+
 def read_levels(path, w, h, layers=1):
     buf = path.read_bytes()
     assert buf[:12] == b"\xabKTX 20\xbb\r\n\x1a\n"
@@ -173,6 +194,30 @@ with tempfile.TemporaryDirectory() as folder:
     assert read_levels(root / "both.ktx2", 2, 1)[0][:4] == bytes([128, 128, 255, 0])
     png(n, 2, 1, lambda x, y: struct.pack(">4H", 32768, 32768, 32766, 65535), 16)
     run(n, r, "-o", bad, ok=False)
+    png(n, 7, 5, lambda x, y: (64+20*x, 98+14*y, 238, 255))
+    png(r, 7, 5, lambda x, y: (40+x*25, 85, 118, 255))
+    for fmt in ("bc5-bc7", "bc7"):
+        pair = fmt == "bc5-bc7"
+        target, second = root / (fmt+".ktx2"), root / "rough-plane.ktx2"
+        extra = ["--roughness-output", second] if pair else []
+        info = json.loads(run(n, r, "--method", "auto", "--format", fmt, "--json", "-o", target, *extra))
+        assert info["format"] == fmt and info["assessment"]["selected"] == info["selected"]
+        assert info["levels"] == 3 and info["bytes"] == target.stat().st_size + (second.stat().st_size if pair else 0)
+        assert info["assessment"]["baseline"] == "vmf" and not info["assessment"][info["selected"]]["regressions"]
+        compressed(target, 141 if pair else 145, 7, 5)
+        if pair:
+            compressed(second, 145, 7, 5)
+    for opts in (["--format","bc5-bc7"], ["--format","bc5-bc7","--roughness-output",bad],
+                 ["--format","bc5-bc7","--roughness-output",second],
+                 ["--format","bc5-bc7","--roughness-output",root/"missing"/"r.ktx2"],
+                 ["--format","bc7","--method","dual"], ["--format","bc7","--method","auto","--legacy"],
+                 ["--format","bc7","--method","auto","--max-layers","2"], ["--feedback"],
+                 ["--format","bc5"], ["--format","bc7","--roughness-output",bad]):
+        run(n, r, "-o", bad, *opts, ok=False)
+        assert not bad.exists()
+    feedback = json.loads(run(n, r, "--format", "bc7", "--method", "auto", "--feedback",
+                              "--json", "-o", root / "trial.ktx2"))
+    assert not feedback["feedback"]["accepted"] or feedback["feedback"]["attempted"]
     n.write_bytes(b"not a png")
     run(n, r, "-o", bad, ok=False)
     assert not bad.exists()

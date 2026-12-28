@@ -11,6 +11,7 @@ using Buffer = std::vector<unsigned char>;
 Buffer normal, roughness, output;
 Level source{};
 AdaptiveChain candidates;
+CompressedChain blocks;
 std::string error, report;
 constexpr std::size_t maxPixels = 2048 * 2048;
 constexpr std::size_t maxBytes = 32 * 1024 * 1024;
@@ -66,6 +67,29 @@ API(encode) unsigned char* encode(unsigned method) try {
                                                               : Choice::fit);
         cli::emit_ktx2(append, cli::SingleView{candidates.dual.base, mips});
     }
+    return output.data();
+} catch (const std::exception& e) {
+    error = e.what();
+    return nullptr;
+}
+API(compress) const char* compress(unsigned pair, unsigned feedback) try {
+    blocks = bakeCompressed(source.pixels, source.width, source.height,
+                            {pair ? Layout::bc5_bc7 : Layout::bc7, 1, {}, feedback != 0});
+    source = {};
+    report = "{" + cli::compressedFields(blocks) + "}";
+    return report.c_str();
+} catch (const std::exception& e) {
+    error = e.what();
+    return nullptr;
+}
+
+API(blockPlane) unsigned char* blockPlane(unsigned rough) try {
+    output.clear();
+    cli::emit_ktx2(
+        [](std::span<const unsigned char> bytes) {
+            output.insert(output.end(), bytes.begin(), bytes.end());
+        },
+        cli::BlockView{blocks, rough != 0});
     return output.data();
 } catch (const std::exception& e) {
     error = e.what();

@@ -7,5 +7,6 @@ float main(float2 uv : TEXCOORD0) : SV_Target0 {
     return glintSpecular(maps, filterState, uv, v, l)
          + glintSpecularLod(maps, filterState, uv, v, l, 1.25)
          + glintSingle(mono, filterState, uv, v, l)
-         + glintSingleLod(mono, filterState, uv, v, l, 2.3);
+         + glintSingleLod(mono, filterState, uv, v, l, 2.3)
+         + glintPair(mono, mono, filterState, uv, v, l) + glintPairLod(mono, mono, filterState, uv, v, l, 2.3);
 }

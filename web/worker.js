@@ -37,6 +37,20 @@ self.onmessage = async ({ data }) => {
         }
         if (!api.decode(data.channel, data.flip)) fail();
         self.postMessage({ stage: "fit" });
+        if (data.layout) {
+            const pair = data.layout === "bc5-bc7";
+            const info = api.compress(Number(pair), Number(data.feedback));
+            if (!info) fail();
+            const audit = JSON.parse(readString(info));
+            const planes = [];
+            for (let i = 0; i < (pair ? 2 : 1); ++i) {
+                const address = api.blockPlane(i);
+                if (!address) fail();
+                planes.push(api.memory.buffer.slice(address, address + api.size()));
+            }
+            self.postMessage({ planes, audit }, planes);
+            return;
+        }
         const report = api.compare(data.threshold, data.drop);
         if (!report) fail();
         const assessment = JSON.parse(readString(report));

@@ -25,6 +25,7 @@ function busy(value) {
         c.disabled = value;
 }
 function changed() {
+    Compression.reset(false);
     assessment = null;
     el("shader").disabled = true;
     el("choice").textContent = "待评估";
@@ -140,6 +141,7 @@ function complete(results, report, text) {
                 : (data.byteLength / 1024).toFixed(1) + " KiB";
     });
     assessment = report;
+    Compression.reset(true);
     recommendation();
     notice(text);
 }
@@ -254,7 +256,7 @@ async function run() {
                 complete(
                     data.results,
                     data.assessment,
-                    "四种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
+                    "六种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
                 );
             } catch (e) {
                 fail(e.message);

@@ -21,8 +21,28 @@ void u64(Bytes& out, std::uint64_t v) {
 }
 
 // KTX 2.0 basic data format descriptor, one linear RGBSDA block per texel.
-// Keep the serializer deliberately restricted to VK_FORMAT_R8G8B8A8_UNORM.
-Bytes descriptor() {
+Bytes descriptor(unsigned format) {
+    if (format == 141 || format == 145) {
+        // Khronos basic data format descriptor. BC5 has two independent
+        // 64-bit channel samples. BC7 has one 128-bit color sample.
+        const bool xy = format == 141;
+        Bytes d;
+        const unsigned size = xy ? 60 : 44;
+        u32(d, size);
+        u32(d, 0);
+        u32(d, 2 | ((size - 4) << 16));
+        u32(d, (xy ? 132 : 134) | (1u << 16)); // unspecified primaries, linear UNORM
+        u32(d, 0x303);
+        u32(d, 16);
+        u32(d, 0);
+        for (unsigned channel = 0; channel < (xy ? 2u : 1u); ++channel) {
+            u32(d, channel * 64 | ((xy ? 63u : 127u) << 16) | (channel << 24));
+            u32(d, 0);
+            u32(d, 0);
+            u32(d, 0xffffffffu);
+        }
+        return d;
+    }
     Bytes d;
     u32(d, 92);
     u32(d, 0);
@@ -43,13 +63,17 @@ Bytes descriptor() {
 
 struct Size {
     unsigned width, height;
-    std::uint64_t bytes(unsigned layers) const { return std::uint64_t(width) * height * 4 * layers; }
+    std::uint64_t bytes(unsigned layers, unsigned format) const {
+        if (format == 37)
+            return std::uint64_t(width) * height * 4 * layers;
+        return ((std::uint64_t(width) + 3) / 4) * ((std::uint64_t(height) + 3) / 4) * 16;
+    }
 };
 
-Bytes header(std::span<const Size> levels, unsigned layers) {
+Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37) {
     Bytes out{0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a};
     const auto count = std::uint32_t(levels.size());
-    const Bytes dfd = descriptor();
+    const Bytes dfd = descriptor(format);
     std::string writer = std::string("KTXwriter") + '\0' + "bGlint " BGLINT_VERSION;
     Bytes metadata;
     if (layers == 2)
@@ -60,7 +84,7 @@ Bytes header(std::span<const Size> levels, unsigned layers) {
     while (metadata.size() % 4)
         metadata.push_back(0);
     const std::uint32_t dfdStart = 80 + 24 * count, kvStart = dfdStart + std::uint32_t(dfd.size());
-    u32(out, 37);
+    u32(out, format);
     u32(out, 1);
     u32(out, levels.front().width);
     u32(out, levels.front().height);
@@ -78,10 +102,12 @@ Bytes header(std::span<const Size> levels, unsigned layers) {
 
     // Index from largest to smallest, payloads in reverse order.
     std::uint64_t end = kvStart + metadata.size();
+    const unsigned padding = format == 37 ? 0 : unsigned((16 - end % 16) % 16);
+    end += padding;
     for (const auto& level : levels)
-        end += level.bytes(layers);
+        end += level.bytes(layers, format);
     for (const auto& level : levels) {
-        const auto size = level.bytes(layers);
+        const auto size = level.bytes(layers, format);
         end -= size;
         u64(out, end);
         u64(out, size);
@@ -89,6 +115,7 @@ Bytes header(std::span<const Size> levels, unsigned layers) {
     }
     out.insert(out.end(), dfd.begin(), dfd.end());
     out.insert(out.end(), metadata.begin(), metadata.end());
+    out.insert(out.end(), padding, 0);
     return out;
 }
 
@@ -134,6 +161,29 @@ template <class Levels> void toFile(const std::filesystem::path& path, const Lev
 #endif
 } // namespace
 
+void emit_ktx2(const Sink& sink, BlockView view) {
+    const auto& levels = view.chain.levels;
+    const bool pair = view.chain.layout == Layout::bc5_bc7;
+    if (levels.empty() || (!pair && view.roughness))
+        throw std::invalid_argument("Missing block plane");
+    std::vector<Size> sizes;
+    const unsigned format = pair && !view.roughness ? 141 : 145;
+    const auto plane = [&](const BlockLevel& l) -> const auto& {
+        return view.roughness ? l.roughness : l.primary;
+    };
+    for (const auto& l : levels) {
+        sizes.push_back({l.width, l.height});
+        if (sizes.back().bytes(1, format) != plane(l).size() * 16)
+            throw std::invalid_argument("Wrong block count");
+    }
+    sink(header(sizes, 1, format));
+    static_assert(sizeof(Block) == 16);
+    for (std::size_t lod = levels.size(); lod-- > 0;) {
+        const auto& v = plane(levels[lod]);
+        sink({reinterpret_cast<const unsigned char*>(v.data()), v.size() * 16});
+    }
+}
+
 void emit_ktx2(const Sink& sink, std::span<const Level> levels) {
     if (levels.empty())
         throw std::invalid_argument("Missing base level");
@@ -164,6 +214,9 @@ void emit_ktx2(const Sink& sink, const DualChain& chain) {
 #ifndef BGLINT_MEMORY_ONLY
 void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels) {
     toFile(path, levels);
+}
+void write_ktx2(const std::filesystem::path& path, BlockView view) {
+    toFile(path, view);
 }
 void write_ktx2(const std::filesystem::path& path, SingleView levels) {
     toFile(path, levels);

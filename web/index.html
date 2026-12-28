@@ -39,6 +39,14 @@
 <section id="exports">
 <h2>导出纹理</h2>
 <a id="recommended" download><svg><use href="#arrow"/></svg><b>导出推荐</b><small></small></a>
+<details id="blocks">
+<summary>GPU 块压缩　·　BC5 / BC7</summary>
+<label for="layout">存储方式</label>
+<select id="layout"><option value="bc5-bc7">双贴图 · BC5 + BC7</option><option value="bc7">单贴图 · BC7</option></select>
+<label class="setting">实验性二次编码<input id="bcFeedback" type="checkbox"></label>
+<button id="compress" disabled>压缩并重新评估</button>
+<small id="bcStatus" role="status"></small><div id="bcLinks"></div>
+</details>
 <a id="save4" download><svg><use href="#arrow"/></svg>面积平均 KTX2 <small></small></a>
 <a id="save5" download><svg><use href="#arrow"/></svg>vMF KTX2 <small></small></a>
 <a id="save0" download><svg><use href="#arrow"/></svg>原单峰 KTX2 <small></small></a>
@@ -154,6 +162,8 @@
 <p>参考图在第零级逐纹素计算 GGX 直射镜面项，再按精确面积缩小。视线与光源均在 XZ 平面内移动。所有面板采用同一曝光。误差为两者 log(1 + 高光) 之差的均方根。误差图越亮代表差异越大，参考图保持原样。</p>
 <p>整数层级直接读取纹素。小数层级将两层尺寸按几何平均插值取整，在新网格中心进行三线性过滤，超出边界时重复采样。单峰用 RGB 法线，双峰从 XY 重建 Z。选点曲线的横轴为光源角度，纵轴为 log(1 + 高光)。较大覆盖区域会使用分层采样估算曲线。数字来自当前层级全部纹素，曲线只反映选点。</p>
 <p>单峰的 A 为感知粗糙度。双峰使用两层 RGBA8 数组，各层为法线 XY、粗糙度和权重。按权重混合两次反射。所有文件都要禁用 sRGB 转换和透明度预乘，保留全部 Mipmap。</p>
+<h3>GPU 块压缩</h3>
+<p>在导出区选择块压缩，会单独运行单层自动选择，按解码后的误差重新评估。BC7 单图使用 RGB 法线与 A 粗糙度。双贴图使用 BC5 的 RG 存法线 XY，配套 BC7 的 G 存粗糙度。启用线性采样，过滤 XY 后再重建 Z。两种布局均不含金属度或遮蔽数据。</p>
 <h3>着色器对比</h3>
 <p>此功能使用 WebGL 2 和实际导出的纹理，可拖动分界线。下方校验在当前光照与层级下，比较 1,024 个平面采样点的着色器读回值与 CPU 双精度结果。采样位置覆盖重复边界，独立于画面裁剪。软硬件实现和过滤精度会影响差值。无法使用 WebGL 2 时，主界面与导出仍可离线运行。</p>
 <details><summary>第三方软件声明</summary><pre>@@notice@@</pre></details>
@@ -163,6 +173,7 @@
 <script>@@preview.js@@</script>
 <script id="glint-glsl" type="text/plain">@@bglint.glsl@@</script>
 <script>@@shader.js@@</script>
+<script>@@compression.js@@</script>
 <script>@@app.js@@</script>
 <script>@@results.js@@</script>
 </body></html>

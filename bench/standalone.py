@@ -92,6 +92,10 @@ def ggx(x, y, z, r, angles):
 
 
 def shade(data, angles):
+    if data.shape[-1] == 3:  # Filter compressed XY *before* reconstructing Z.
+        x, y, r = data.transpose(2, 0, 1)
+        x, y = 2*x-1, 2*y-1
+        return ggx(x, y, np.sqrt(np.maximum(0., 1-x*x-y*y)), r, angles)
     if data.shape[-1] == 4:
         x, y, z, r = data.transpose(2, 0, 1)
         return ggx(2*x-1, 2*y-1, 2*z-1, r, angles)
@@ -105,9 +109,9 @@ def shade(data, angles):
     return lobe(data[:, :, :4]) + lobe(data[:, :, 4:])
 
 
-def measure(chains, angles):
+def measure(chains, angles, base=None):
     # All methods use the same RGB reference, including the two-layer variant.
-    prefix = integral(shade(chains[0][0], angles))
+    prefix = integral(shade(chains[0][0] if base is None else base, angles))
     frames = np.empty((FRAMES, 1+len(chains), HEIGHT, WIDTH))
     for i in range(FRAMES):
         x, y, lod = camera(i)

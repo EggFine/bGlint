@@ -4,6 +4,13 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
+**0.7.0** adds CPU block encoding and [selection after BC5 / BC7 compression](docs/compression.md). Studio includes the same compressor under **GPU 块压缩**. Both layouts are linear, single-layer KTX2. Use fresh paths for both files of a pair.
+
+```sh
+./build/bglint examples/normal.png examples/roughness.png --method auto --format bc7 -o material.ktx2 --json
+./build/bglint examples/normal.png examples/roughness.png --method auto --format bc5-bc7 -o normal.ktx2 --roughness-output roughness.ktx2 --json
+```
+
 **0.6.0** screens candidates against vMF on 24 directions, including grazing angles. Automatic selection now also considers area averaging. See the [52-material evaluation](docs/guard.md). Use `--method auto --legacy` to recover the 0.5 policy.
 
 **0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
@@ -27,7 +34,7 @@ Choose **着色器对比** to compare the original fit against a candidate with 
 | `auto --max-layers 1` | RGBA8 | Choose box, vMF, fit, refine or joint per material |
 | `auto` | One or two layers | Compare all six. Dispatch the shader using `layers` |
 
-Refinement uses a single damped Gauss–Newton step with 24 lighting probes. Selection tests the quantized chains on 12 other directions, with pairs of shifted UVs and fractional LODs. Both assume periodic UVs. Assets with unrelated texture islands, clamp addressing or strongly anisotropic footprints need independent validation.
+Refinement uses a single damped Gauss–Newton step with 24 lighting probes. Guarded selection tests the quantized chains on 24 directions, with pairs of shifted UVs and fractional LODs. Both assume periodic UVs. Assets with unrelated texture islands, clamp addressing or strongly anisotropic footprints need independent validation.
 
 For 0.5, across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. Full scenes and hardware GPU cost remain unmeasured.
 
@@ -66,7 +73,7 @@ vec3 normalTS = normalize(nr.rgb * 2.0 - 1.0);
 float roughness = nr.a;
 ```
 
-The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/bglint.glsl) or [HLSL](shaders/bglint.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
+For the paired layout, sample `glintPair` or `glintPairLod` with matching BC5 and BC7 textures. Reconstruct Z after filtering normal XY. For the packed BC7 layout use the single-layer path. The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/bglint.glsl) or [HLSL](shaders/bglint.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
 
 Additional baselines include `--method box` and `--method vmf`. Set `--threads 1` to avoid nested parallelism in a build worker. The CLI accepts at most 67,108,864 pixels per input. Large bakes are CPU and memory intensive.
 

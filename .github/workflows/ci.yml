@@ -20,6 +20,15 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --config Release --parallel 4
       - run: ctest --test-dir build -C Release --output-on-failure
+      - run: python -m pip install Pillow==12.2.0
+      - name: Cross-check compressed blocks with Pillow
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python tests/independent.py build/Release/bglint_block_tests.exe
+          else
+            python tests/independent.py build/bglint_block_tests
+          fi
       - run: cmake --install build --config Release --prefix prefix
       - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
       - run: cmake --build consumer --config Release
@@ -52,3 +61,5 @@ jobs:
       - run: python tests/quality.py
       - run: python bench/results.py docs/v05 --previous docs
       - run: python bench/report.py docs --check
+      - run: python bench/compare_guard.py docs/v06/guard.csv
+      - run: python bench/block_report.py docs/v07/blocks.csv

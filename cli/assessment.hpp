@@ -1,5 +1,5 @@
 #pragma once
-#include <bglint/adaptive.hpp>
+#include <bglint/compress.hpp>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
@@ -51,6 +51,19 @@ inline std::string assessmentJson(const Assessment& a) {
     if (a.testedDual)
         score(Choice::dual, a.dual);
     out << "}";
+    return out.str();
+}
+inline std::string compressedFields(const CompressedChain& chain) {
+    std::ostringstream out;
+    out << std::setprecision(9) << R"("selected":")" << name(chain.selected) << '"';
+    if (chain.assessment) {
+        out << ",\"before_compression\":\"" << name(chain.beforeCompression)
+            << "\",\"feedback\":{\"attempted\":" << std::boolalpha << chain.attemptedFeedback
+            << ",\"accepted\":" << chain.usedFeedback
+            << ",\"initial_highlight\":" << chain.beforeFeedback.highlight
+            << ",\"initial_motion\":" << chain.beforeFeedback.motion
+            << "},\"assessment\":" << assessmentJson(*chain.assessment);
+    }
     return out.str();
 }
 } // namespace bglint::cli
