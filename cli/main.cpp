@@ -37,6 +37,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
   --islands ID.png          Bake isolated UV charts, red ID 0 = unused. Clamp to edge.
   --padding N               Required chart gutter per level [0,32] (default 1)
   --address clamp|repeat    Clamp only supports uncompressed fit, box and vmf
+  --perceptual              Filter across BC block edges and mips in compressed auto
   --feedback                Try experimental error feedback in compressed auto mode
   --legacy                  For auto, restore the 0.5 fit-relative policy
   --no-joint                For auto, restore the 0.4 policy (implies --legacy)
@@ -64,7 +65,7 @@ struct Args {
     unsigned padding = 1;
     bool explicitPadding = false;
     std::string_view format = "rgba8";
-    bool feedback = false;
+    bool feedback = false, perceptual = false;
     Options options;
     unsigned channel = 0, maxLayers = 0;
     bool flip = false, json = false, thresholdSet = false, joint = true, legacy = false;
@@ -82,6 +83,10 @@ Args parse(int argc, char** argv) {
         const std::string key = argv[i];
         if (key == "--json") {
             a.json = true;
+            continue;
+        }
+        if (key == "--perceptual") {
+            a.perceptual = true;
             continue;
         }
         if (key == "--feedback") {
@@ -185,6 +190,8 @@ Args parse(int argc, char** argv) {
         throw std::invalid_argument("Choose a distinct new roughness file");
     if (a.format != "rgba8" && (a.maxLayers == 2 || a.method == "dual" || a.legacy || a.thresholdSet))
         throw std::invalid_argument("Compressed formats require single-layer methods or guarded auto");
+    if (a.perceptual && (a.method != "auto" || a.format == "rgba8" || a.feedback))
+        throw std::invalid_argument("--perceptual requires compressed auto without --feedback");
     if (a.feedback && (a.method != "auto" || a.format == "rgba8"))
         throw std::invalid_argument("--feedback requires compressed auto");
     if (!a.joint && a.method != "auto")
@@ -340,6 +347,7 @@ int main(int argc, char** argv) try {
         opts.layout = args.format == "bc7" ? Layout::bc7 : Layout::bc5_bc7;
         opts.threads = args.options.threads;
         opts.feedback = args.feedback;
+        opts.perceptual = args.perceptual;
         if (args.method != "auto")
             opts.method = args.options.method;
         const auto chain = bakeCompressed(src.pixels, src.width, src.height, opts);

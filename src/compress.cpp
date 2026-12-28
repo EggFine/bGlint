@@ -119,6 +119,87 @@ struct Candidate {
     std::vector<BlockLevel> blocks;
     std::vector<RGBA8> decoded;
 };
+// Evaluate a counterfactual replacement at each block. Neighbor taps and the
+// adjacent mip are frozen for this pass. Re-evaluate the assembled texture
+// independently against source texels before committing any replacements.
+void decideBlocks(const Packed& target, const std::vector<RGBA8>& base, const Candidate& original,
+                  Candidate& trial, unsigned threads, CompressedChain& out) {
+    const bool pair = out.layout == Layout::bc5_bc7;
+    const Light lights[] = {{0, 12, 35}, {58, -37, 72}, {74, -62, 227}, {40, 8, 191}, {63, 38, 344}};
+    for (std::size_t k = 0; k < trial.blocks.size(); ++k) {
+        auto& blocks = trial.blocks[k];
+        const auto grid = target.levels[k + 1];
+        const auto stride = groups(grid.w);
+        std::vector<std::array<double, 2>> scores(blocks.primary.size());
+        parallel(scores.size(), threads, [&](std::size_t id) {
+            const auto x = (id % stride) * 4, y = (id / stride) * 4;
+            // Three boundary and two interior tracks, two subtexel positions each.
+            for (unsigned i = 0; i < 5; ++i) {
+                double prev[2]{};
+                for (unsigned shift = 0; shift < 2; ++shift) {
+                    const double dx = std::min<double>(grid.w - x, i == 0   ? 0
+                                                                   : i == 1 ? 4
+                                                                   : i == 2 ? 1.7
+                                                                   : i == 3 ? .7
+                                                                            : 2.5);
+                    const double dy = std::min<double>(grid.h - y, i == 2   ? 4
+                                                                   : i == 0 ? 1.3
+                                                                   : i == 1 ? 2.9
+                                                                   : i == 3 ? 2.2
+                                                                            : .5);
+                    const double u = fraction((x + dx + .34 * shift) / grid.w),
+                                 v = fraction((y + dy + .23 * shift) / grid.h);
+                    const auto other = i % 2 ? k : std::min(k + 2, target.levels.size() - 1);
+                    const Filter f(grid, target.levels[other], .28, u, v);
+                    Sample ref, samples[2]{};
+                    for (auto tap : f.taps) {
+                        const auto offset = tap.index - grid.offset;
+                        const bool local =
+                            tap.index >= grid.offset && offset < std::size_t(grid.w) * grid.h &&
+                            (offset % grid.w) / 4 == x / 4 && (offset / grid.w) / 4 == y / 4;
+                        ref.add(target.pixels[tap.index], tap.weight);
+                        const auto a = tap.index < base.size()
+                                           ? base[tap.index]
+                                           : original.decoded[tap.index - base.size()];
+                        samples[0].add(a, tap.weight);
+                        samples[1].add(local ? trial.decoded[tap.index - base.size()] : a, tap.weight);
+                    }
+                    const auto& ray = lights[i];
+                    const double goal = std::log1p(ray.response(ref.normalRGB(), ref.alpha / 255.));
+                    for (unsigned m = 0; m < 2; ++m) {
+                        const auto& s = samples[m];
+                        const double residual =
+                            std::log1p(
+                                ray.response(pair ? s.normalXY() : s.normalRGB(), s.alpha / 255.)) -
+                            goal;
+                        scores[id][m] +=
+                            square(residual) + (shift ? .5 * square(residual - prev[m]) : 0);
+                        prev[m] = residual;
+                    }
+                }
+            }
+        });
+        for (std::size_t i = 0; i < scores.size(); ++i) {
+            auto [a, b] = scores[i];
+            out.initialLoss += a;
+            out.finalLoss += std::min(a, b);
+            if (b < a)
+                ++out.optimizedBlocks;
+            else {
+                blocks.primary[i] = original.blocks[k].primary[i];
+                if (pair)
+                    blocks.roughness[i] = original.blocks[k].roughness[i];
+            }
+        }
+    }
+    std::size_t offset = 0;
+    for (const auto& blocks : trial.blocks) {
+        const auto size = std::size_t(blocks.width) * blocks.height;
+        unpack(blocks, out.layout, std::span(trial.decoded).subspan(offset, size));
+        offset += size;
+    }
+}
+
 struct Sampler {
     const Packed& original;
     const std::vector<RGBA8>& base;
@@ -276,7 +357,10 @@ CompressedChain compressAngles(const DirectionalChain& input, Layout layout, uns
 CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width, std::uint32_t height,
                                CompressionOptions options) {
     check(options.layout);
+    if (options.perceptual && (options.method || options.feedback))
+        throw std::invalid_argument("Perceptual refinement requires auto without feedback");
     CompressedChain out{};
+    out.perceptual = options.perceptual;
     out.layout = options.layout;
     if (options.method) {
         const auto m = *options.method;
@@ -319,13 +403,18 @@ CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width
     auto& picked = candidates[winner];
     out.beforeFeedback = score(a);
     // Never move the baseline, and never trade a motion regression for a spatial gain.
-    if (options.feedback && a.selected != Choice::vmf && !picked.blocks.empty()) {
+    if ((options.perceptual || (options.feedback && a.selected != Choice::vmf)) &&
+        !picked.blocks.empty()) {
         out.attemptedFeedback = true;
         auto trial = build(unsigned(winner), picked.decoded);
+        if (options.perceptual)
+            decideBlocks(detail::Packed(chain.dual.base, chain.singleMips(a.selected)), base, picked,
+                         trial, options.threads, out);
         std::swap(trial, picked);
         const auto b = detail::assess(original, false, true, true, sampler);
-        if (b.selected == a.selected && score(b).highlight <= score(a).highlight &&
-            score(b).motion <= score(a).motion &&
+        if (b.selected == a.selected &&
+            (!options.perceptual || score(b).regressions <= score(a).regressions) &&
+            score(b).highlight <= score(a).highlight && score(b).motion <= score(a).motion &&
             score(b).highlight + score(b).motion < score(a).highlight + score(a).motion) {
             out.usedFeedback = true;
             a = b;

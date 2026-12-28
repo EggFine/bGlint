@@ -22,7 +22,7 @@ CHOICES = {
     "address": ["repeat", "clamp"],
     "channel": list("rgba")
 }
-FLAGS = {"flip_y", "feedback", "legacy", "no_joint"}
+FLAGS = {"flip_y", "feedback", "perceptual", "legacy", "no_joint"}
 LIMITS = {"max_layers": (1, 2), "padding": (0, 32)}
 INPUTS = ("normal", "roughness", "islands")
 

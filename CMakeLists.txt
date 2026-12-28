@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(bGlint VERSION 1.2.0 LANGUAGES CXX)
+project(bGlint VERSION 1.3.0 LANGUAGES CXX)
 
 option(BGLINT_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(BGLINT_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})

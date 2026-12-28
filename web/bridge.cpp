@@ -89,8 +89,9 @@ API(compress) const char* compress(unsigned pair, unsigned feedback, unsigned an
                                                                   source.height, 1);
         blocks = compressAngles(data, pair ? Layout::bc5_bc7 : Layout::bc7, 1);
     } else
-        blocks = bakeCompressed(source.pixels, source.width, source.height,
-                                {pair ? Layout::bc5_bc7 : Layout::bc7, 1, {}, feedback != 0});
+        blocks =
+            bakeCompressed(source.pixels, source.width, source.height,
+                           {pair ? Layout::bc5_bc7 : Layout::bc7, 1, {}, feedback == 1, feedback == 2});
     source = {};
     report = "{" + cli::compressedFields(blocks) + "}";
     return report.c_str();

@@ -64,6 +64,11 @@ inline std::string compressedFields(const CompressedChain& chain) {
             << R"(","optimized_blocks":)" << chain.optimizedBlocks << R"(,"initial_loss":)"
             << chain.initialLoss << R"(,"final_loss":)" << chain.finalLoss;
     }
+    if (chain.perceptual) {
+        out << R"(,"perceptual":{"proposed_blocks":)" << chain.optimizedBlocks << R"(,"local_before":)"
+            << chain.initialLoss << R"(,"local_proposal":)" << chain.finalLoss << R"(,"accepted":)"
+            << std::boolalpha << chain.usedFeedback << "}";
+    }
     if (chain.assessment) {
         out << ",\"before_compression\":\"" << name(chain.beforeCompression)
             << "\",\"feedback\":{\"attempted\":" << std::boolalpha << chain.attemptedFeedback

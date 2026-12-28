@@ -288,3 +288,13 @@ with tempfile.TemporaryDirectory() as tmp:
     if shutil.which("ktx"):
         subprocess.run(["ktx","validate","--warnings-as-errors",ellipse],check=True)
     run(*files,"--method","ellipse","--format","bc7","-o",dst/"bad.ktx2",ok=False)
+    for layout in ("bc7", "bc5-bc7"):
+        params = ["--method","auto","--format",layout,"--perceptual","--json"]
+        output = dst/(layout+".ktx2")
+        if layout=="bc5-bc7":
+            params+=["--roughness-output",dst/"second.ktx2"]
+        d = json.loads(run(*files,*params,"-o",output))
+        proposal, initial, score = d["perceptual"],d["feedback"],d["assessment"][d["selected"]]
+        assert proposal["local_before"] >= proposal["local_proposal"]
+        assert score["highlight"] <= initial["initial_highlight"] and score["motion"] <= initial["initial_motion"]
+        run(*files,*params,"--feedback","-o",dst/"rejected.ktx2",ok=False)

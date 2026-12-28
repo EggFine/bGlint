@@ -16,6 +16,7 @@ struct CompressionOptions {
     unsigned threads = 0;
     std::optional<Method> method; // empty = choose after encoding and decoding
     bool feedback = false;        // automatic only, try a second encode on lower levels
+    bool perceptual = false;      // score neighboring decoded blocks, LOD transitions and motion
 };
 struct CompressedChain {
     Layout layout;
@@ -31,6 +32,7 @@ struct CompressedChain {
     std::optional<DirectionalLayout> angles;
     std::size_t optimizedBlocks = 0;
     double initialLoss = 0, finalLoss = 0;
+    bool perceptual = false;
 };
 [[nodiscard]] CompressedChain bakeCompressed(std::span<const Texel> input, std::uint32_t width,
                                              std::uint32_t height, CompressionOptions options = {});
