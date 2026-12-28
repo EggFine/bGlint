@@ -4,6 +4,10 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
+**0.8.0** brings [3D comparisons](docs/scene.md) to the offline Studio. Inspect the actual KTX2 mip chains on an indexed water bottle, a ring or a plane seen at a shallow angle. Drag to rotate or run a 12-frame direct-light measurement and export JSON. The preview supports a studio-light approximation, anisotropic sampling and temporal anti-aliasing. A camera can expose regressions even when a material passes the automatic selector.
+
+![Studio compares the same mesh with two materials and measures both over the full frame.](docs/v08/scene.png)
+
 **0.7.0** adds CPU block encoding and [selection after BC5 / BC7 compression](docs/compression.md). Studio includes the same compressor under **GPU 块压缩**. Both layouts are linear, single-layer KTX2. Use fresh paths for both files of a pair.
 
 ```sh
@@ -15,13 +19,13 @@ bGlint builds mipmaps for tangent-space normals and roughness together. It integ
 
 **0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
 
-![Studio compares the reference and four material representations at a selected texel.](docs/v05/studio.png)
-
 ## Try Studio
 
 Open `bGlint.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
 
-Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the measured camera results, with a selector for the previous release as the baseline. The main preview and exports also work with WebGL disabled.
+Choose **3D 场景** to compare a baseline with the selected material. To test a BC layout, compress it first. WebGL 2 needs BPTC for BC7 and RGTC for BC5. The left side always uses uncompressed data. **测量移动误差** compares both materials to a 64-sample reference over the same whole mesh. The split position only changes the preview.
+
+Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the archived 0.5 camera results with a 0.4 baseline option. The main preview and exports also work with WebGL disabled.
 
 ## What changes in the renderer
 
@@ -36,7 +40,7 @@ Choose **着色器对比** to compare the original fit against a candidate with 
 
 Refinement uses a single damped Gauss–Newton step with 24 lighting probes. Guarded selection tests the quantized chains on 24 directions, with pairs of shifted UVs and fractional LODs. Both assume periodic UVs. Assets with unrelated texture islands, clamp addressing or strongly anisotropic footprints need independent validation.
 
-For 0.5, across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. Full scenes and hardware GPU cost remain unmeasured.
+For 0.5, across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. The [0.8 mesh measurements](docs/scene.md) use a different reference and software WebGL. Hardware GPU costs are still unknown.
 
 ## Build the native tools
 
@@ -99,11 +103,12 @@ The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and
 
 The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `boxMips`, `vmfMips`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.5 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.8 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 
 ## Reproduce and inspect
 
+- Run `python3 bench/scene_report.py docs/v08/scene.csv` for the WebGL mesh checks. See [the reproduction notes](docs/scene.md) for the offline browser tests.
 - Run `python3 bench/results.py docs/v05 --previous docs` for the [0.5 benchmark](bench/quality.py). Inspect [per-material decisions](docs/v05/choices.csv) and [1K and 4K resource costs](docs/v05/scale.csv). The [method and reproduction notes](docs/joint.md) cover independent validation, outliers and limitations.
 - [Synthetic benchmark](docs/benchmark.md) covers 192 held-out lighting probes per surface.
-- [0.3 standalone benchmark](bench/standalone.py) reads saved KTX2 files back and tests fractional LOD. [Timing and storage](docs/bakes.csv) cover one 1K bake per method and material. GPU timings and full scenes remain unmeasured.
+- [0.3 standalone benchmark](bench/standalone.py) reads saved KTX2 files back and tests fractional LOD. [Timing and storage](docs/bakes.csv) cover one 1K bake per method and material. This older test used a CPU sampler.
 - [Optional bEngine integration](docs/bengine.md) and [compressed-material results](docs/motion.md) document the earlier 0.2 work. That experiment uses a different shading convention and texture format.

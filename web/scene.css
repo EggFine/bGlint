@@ -1,0 +1,231 @@
+#openScene {
+    color: var(--lime);
+    border-color: #536343;
+    background: #252e1e;
+}
+#openScene:hover {
+    background: #33452a;
+}
+#scene {
+    width: min(1210px, 96vw);
+    max-height: 96dvh;
+    padding: 24px;
+}
+#scene h2 {
+    font-size: 18px;
+    margin: 2px 0 19px;
+}
+#sceneName {
+    margin-left: 10px;
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: 400;
+}
+#sceneAlert {
+    color: var(--orange);
+    font-size: 14px;
+    margin: 9px 0;
+    overflow-wrap: anywhere;
+}
+.stageGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 222px;
+    gap: 20px;
+}
+.stageMain {
+    min-width: 0;
+}
+.frame {
+    position: relative;
+    overflow: hidden;
+    background: #0c0e11;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+}
+#render {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: grab;
+}
+#render:active {
+    cursor: grabbing;
+}
+#scRule {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 1px;
+    background: #fff9;
+    pointer-events: none;
+}
+.frame .tag,
+#scView {
+    position: absolute;
+    top: 12px;
+    background: #0c0f14c9;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    pointer-events: none;
+    border: 1px solid #ffffff20;
+}
+.frame .first {
+    left: 12px;
+}
+.frame .last {
+    right: 12px;
+    color: var(--lime);
+}
+#scView {
+    left: 12px;
+    bottom: 12px;
+    top: auto;
+    font: 11px var(--mono);
+}
+.scTransport {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--dim);
+}
+#scSplit {
+    flex: 1;
+    min-width: 30px;
+    margin: 0;
+}
+.sceneControls {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+}
+.sceneControls label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 38px;
+    font-size: 13px;
+    color: #cbd2d5;
+}
+.sceneControls select,
+.sceneControls input[type="range"] {
+    width: 136px;
+    max-width: 64%;
+    padding: 6px 7px;
+    color: var(--text);
+    margin: 0;
+}
+.sceneControls input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+}
+#scDevice {
+    font: 11px/1.55 var(--mono);
+    color: var(--dim);
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+.scMetrics {
+    background: #101315;
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto;
+    align-items: center;
+    gap: 22px;
+    padding: 14px;
+    border-radius: 9px;
+    margin-bottom: 8px;
+}
+.scMetrics output {
+    font: 14px/1.6 var(--mono);
+    display: block;
+    color: var(--text);
+}
+.scMetrics small {
+    font-size: 12px;
+}
+#scRun {
+    background: var(--lime);
+    color: #152110;
+    font-weight: 600;
+}
+#scExport {
+    margin: 0;
+}
+#scNote.worse {
+    color: var(--orange);
+}
+#scene details {
+    margin-top: 12px;
+    font-size: 13px;
+}
+#scene p {
+    margin: 6px 0;
+}
+@media (max-width: 920px) {
+    .stageGrid {
+        grid-template-columns: 100%;
+        gap: 10px;
+    }
+    .sceneControls {
+        grid-template-columns: 1fr 1fr;
+        column-gap: 22px;
+    }
+    .scMetrics {
+        gap: 10px;
+    }
+    #scene {
+        padding: 16px;
+    }
+}
+@media (max-width: 620px) {
+    #scene {
+        padding: 12px;
+    }
+    .scMetrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 10px;
+    }
+    .scMetrics output {
+        font-size: 11px;
+    }
+    #scExport {
+        justify-content: center;
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .sceneControls {
+        grid-template-columns: 1fr;
+    }
+    .scTransport {
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .scTransport button {
+        padding: 5px;
+    }
+    .frame .tag,
+    #scView {
+        font-size: 10px;
+        padding: 3px 6px;
+    }
+    header .topright .local {
+        display: none;
+    }
+}
+@media (max-width: 440px) {
+    header .wrap {
+        height: auto;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-block: 10px;
+    }
+    header .topright {
+        flex-wrap: wrap;
+    }
+}

@@ -42,3 +42,7 @@ The [0.4 validation set](bench/validation.txt) adds twelve Poly Haven CC0 pairs.
 The [0.6 validation set](bench/unseen.txt) lists twelve further CC0 normal and roughness pairs from Poly Haven. Only URLs, checksums and measurements are included.
 
 The [0.5 validation set](bench/blind.txt) adds twelve more CC0 pairs from [Poly Haven](https://polyhaven.com/license). The manifest pins each PNG by URL and SHA-256. It contains no texture data.
+
+## Studio mesh
+
+[Water Bottle](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle), Microsoft, 2017, [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The unmodified [geometry buffer](examples/WaterBottle.bin) from the glTF version has SHA-256 `e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e`. No source textures are distributed. Studio reads the original UVs, positions, normals, tangents and triangle indices. The viewer uniformly scales the model.

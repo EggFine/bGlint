@@ -2,6 +2,7 @@
 import argparse
 import base64
 import csv
+import hashlib
 import json
 import html as markup
 import math
@@ -123,10 +124,13 @@ def build(args, tmp):
     if selected.read_bytes() != (tmp / (report["selected"] + ".ktx2")).read_bytes():
         raise ValueError("Automatic output differs from chosen preset")
     waves = [(ROOT / "examples" / (file+".png")).read_bytes() for file in ("normal", "roughness")]
-    bundle = {"version": version, "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
+    bottle = (ROOT / "examples/WaterBottle.bin").read_bytes()
+    if hashlib.sha256(bottle).hexdigest() != "e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e":
+        raise ValueError("Unexpected Water Bottle buffer layout")
+    bundle = {"version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js"):
+    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
     html = html.replace("@@bglint.glsl@@", (ROOT / "shaders/bglint.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]

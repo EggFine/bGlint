@@ -132,7 +132,7 @@ if __name__ == "__main__":
             parser.error("Expected one copy of the current GLSL denominator")
         text = text.replace(line, "float d = (1.0 - nh*nh) + nh*nh*a2;")
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=args.chromium)
+        browser = pw.chromium.launch(executable_path=args.chromium, args=["--enable-unsafe-swiftshader"])
         test(browser, text, args.screenshots)
         if args.bakes:
             score(browser, text, args.bakes.resolve())

@@ -28,6 +28,7 @@ function changed() {
     Compression.reset(false);
     assessment = null;
     el("shader").disabled = true;
+    el("openScene").disabled = true;
     el("choice").textContent = "待评估";
     el("why").textContent = "画面保留上次完成的结果。";
     document.querySelector(".verdict").classList.add("pending");
@@ -123,7 +124,10 @@ function complete(results, report, text) {
         dual = parseKTX(results[2], 2);
     const joint = parseKTX(results[3], 1);
     Preview(fit, refined, dual, joint);
-    ShaderView.set([fit, refined, dual, joint, parseKTX(results[4], 1), parseKTX(results[5], 1)]);
+    const maps = [fit, refined, dual, joint, parseKTX(results[4], 1), parseKTX(results[5], 1)];
+    ShaderView.set(maps);
+    Scene.set(maps);
+    el("openScene").disabled = false;
     el("shader").disabled = false;
     el("title").textContent = title;
     el("meta").textContent =

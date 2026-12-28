@@ -101,6 +101,7 @@ python3 -m playwright install chromium
 python3 tests/studio.py out/bGlint.html build/bglint
 python3 tests/studio.py out/bGlint.html build/bglint --loopback
 python3 tests/webgl.py out/bGlint.html
+python3 tests/scene.py out/bGlint.html
 ```
 
-第一项将 HTML 内容装入离线 Chromium 页。第二项先通过本机启动器加载页面，再断开浏览器网络。两项均检查三个示例、参数、选点、取消、错误恢复、四种候选和推荐结果的下载。样例下载与原生输出逐字节比较。其他设备的浏览器策略、内存和浮点实现可能不同。
+第一项将 HTML 内容装入离线 Chromium 页。第二项先通过本机启动器加载页面，再断开浏览器网络。两项均检查三个示例、参数、选点、取消、错误恢复、六种候选和推荐结果的下载。样例的压缩及未压缩输出均与原生结果逐字节比较。最后两项分别检查着色器对比与 [3D 场景](scene.md)。其他设备的浏览器策略、内存和浮点实现可能不同。

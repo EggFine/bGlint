@@ -63,3 +63,31 @@ jobs:
       - run: python bench/report.py docs --check
       - run: python bench/compare_guard.py docs/v06/guard.csv
       - run: python bench/block_report.py docs/v07/blocks.csv
+      - run: python bench/scene_report.py docs/v08/scene.csv
+
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install WebAssembly toolchain and browser driver
+        run: |
+          curl --fail --location --retry 3 -o wasi.deb https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.deb
+          echo '29ed95916613a311b8ce018163974f00bbc681953a45461fd413242c308b1a1d  wasi.deb' | sha256sum -c -
+          dpkg-deb -x wasi.deb wasi
+          python -m pip install playwright==1.59.0
+          google-chrome --version
+      - name: Build the standalone Studio
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBGLINT_TESTS=OFF -DBGLINT_BENCH=OFF
+          cmake --build build --parallel 4
+          python web/build.py --cli build/bglint --sdk wasi/opt/wasi-sdk --png build/_deps/bglint_lodepng-src --out out/bGlint.html
+      - name: Test offline exports and WebGL 2 with SwiftShader
+        run: |
+          chrome="$(command -v google-chrome)"
+          python tests/studio.py out/bGlint.html build/bglint --loopback --chromium "$chrome"
+          python tests/webgl.py out/bGlint.html --chromium "$chrome"
+          python tests/scene.py out/bGlint.html --chromium "$chrome"

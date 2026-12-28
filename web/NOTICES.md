@@ -796,3 +796,10 @@ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 ```
+
+## Water Bottle
+
+Mesh data from Microsoft's Water Bottle, 2017, CC0 1.0 Universal.
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle
+https://creativecommons.org/publicdomain/zero/1.0/
+Only the mesh buffer is embedded. Studio applies the user's own material.

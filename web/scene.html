@@ -1,0 +1,53 @@
+<dialog id="scene" aria-labelledby="sceneTitle">
+<form method="dialog"><button class="close" aria-label="关闭三维场景">×</button></form>
+<h2 id="sceneTitle">三维材质对比 <span id="sceneName"></span></h2>
+<div id="sceneAlert" role="alert" hidden></div>
+<div id="stage">
+    <div class="stageGrid">
+        <div class="stageMain">
+            <div class="frame">
+                <canvas width="960" height="540" id="render" aria-label="材质对比，拖动旋转镜头"></canvas>
+                <div id="scRule"></div>
+                <span class="tag first" id="scLeft"></span><span class="tag last" id="scRight"></span>
+                <small id="scView"></small>
+            </div>
+            <div class="scTransport">
+                <button id="scPlay" aria-pressed="false">环绕</button>
+                <label for="scSplit">分界线</label>
+                <input type="range" id="scSplit" aria-label="分界线" min="0" max="100" value="50">
+                <button id="scReset">重置镜头</button>
+            </div>
+        </div>
+        <section class="sceneControls" aria-label="渲染参数">
+            <label>模型<select id="scMesh">
+                <option value="ring">金属环</option><option value="bottle">水瓶 · Microsoft</option>
+                <option value="plane">斜视平面</option></select></label>
+            <label>左侧<select id="scBase"><option value="box">面积平均</option><option value="vmf">vMF</option><option value="fit">原单峰</option></select></label>
+            <label>右侧<select id="scChoice">
+                <option value="auto">自动推荐</option><option value="joint">联合校正</option>
+                <option value="refine">校正单峰</option><option value="dual">双峰拟合</option>
+                <option value="vmf">vMF</option><option value="box">面积平均</option>
+                <option value="bc" disabled>压缩结果</option></select></label>
+            <label>表面<select id="scTint"><option value="copper">红铜</option><option value="silver">银灰</option><option value="ceramic">蓝釉</option></select></label>
+            <label>平铺<select id="scRepeat"><option value="1">1 × 1</option><option value="2" selected>2 × 2</option><option value="4">4 × 4</option><option value="8">8 × 8</option></select></label>
+            <label>各向异性<select id="scAF"><option value="1">关闭</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+            <label>灯光 <input id="scLight" type="range" min="-160" max="160" value="32"></label>
+            <label>环境反射<input id="scEnv" type="checkbox" checked></label>
+            <label>时序抗锯齿<input id="scTAA" type="checkbox" checked></label>
+        </section>
+    </div>
+    <div id="scDevice"></div>
+    <div class="scMetrics">
+        <button id="scRun">测量移动误差</button>
+        <div><small>高光误差　左 / 右</small><output id="scRms">—</output></div>
+        <div><small>帧间误差　左 / 右</small><output id="scDelta">—</output></div>
+        <a id="scExport" download="bGlint-scene.json" aria-disabled="true">导出 JSON</a>
+    </div>
+    <small id="scNote" role="status"></small>
+    <details><summary>测试条件与压缩预览</summary>
+        <p>拖动模型改变视角，滚轮改变距离。上方预览包含直射光、近似摄影棚环境反射和可选的时序抗锯齿。要比较压缩纹理，请先在工作台导出区运行 GPU 块压缩。</p>
+        <p>下方独立测量从当前视角出发，沿 12 个镜头位置重新绘制 192 × 108 的三角网格。以每个像素覆盖区域的 64 个原始层采样点为直射高光参考，计算对数残差与相邻帧残差变化的均方根。移动指标只统计连续两帧都有几何覆盖的像素。测量不计入环境反射、色调映射与时序抗锯齿。左右均在完整画面上测量。</p>
+        <p>环绕满 8 个帧间隔后显示最近最多 60 次浏览器帧间隔的中位数，受刷新率和系统负载影响。提供 GPU 计时扩展时另列预览绘制用时。两种计时均排除下方的误差测量。</p>
+    </details>
+</div>
+</dialog>

@@ -6,7 +6,8 @@
 <meta name="color-scheme" content="dark">
 <title>bGlint · 材质烘焙台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 36 32%27%3E%3Cpath fill=%27%23d0fa71%27 d=%27M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z%27/%3E%3C/svg%3E">
-<style>@@style.css@@</style>
+<style>@@style.css@@
+@@scene.css@@</style>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -15,7 +16,7 @@
 </svg>
 <header><div class="wrap">
 <div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z"/></svg>bGlint<span>@@version@@</span></div>
-<div class="topright"><span class="local"><i></i>本地运行</span><button id="results">材质实测</button><button id="info">使用说明</button></div>
+<div class="topright"><span class="local"><i></i>本地运行</span><button id="openScene" disabled>3D 场景</button><button id="results">材质实测</button><button id="info">使用说明</button></div>
 </div></header>
 <main class="wrap">
 <aside>
@@ -101,6 +102,7 @@
 </article>
 </main>
 <footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
+@@scene.html@@
 <dialog id="gpu" aria-labelledby="glTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2 id="glTitle">着色器对比 <small>WebGL 2</small></h2>
@@ -154,9 +156,9 @@
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2>怎样比较烘焙结果</h2>
 <p>选择内置示例，或把两张相同尺寸的 8 位或 16 位 PNG 分别拖入左侧。法线为切线空间 RGB，Z 朝向正半球。粗糙度贴图默认为红色通道，使用 glTF 素材时可改为绿色。每个文件最多 32 MiB，解码后最多 4,194,304 个像素。大图请优先使用原生 CLI。</p>
-<p>点“烘焙并评估”后，四种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
+<p>点“烘焙并评估”后，六种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
 <h3>怎样选择方案</h3>
-<p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过vMF 的 1.08 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
+<p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过 vMF 的 1.08 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
 <p>点“仅单层”可排除双峰，无需重算。推荐随纹理预算切换，预览滑杆只影响当前画面。六种方案均可手动导出。联合校正尝试同时修正法线和粗糙度，缩小层的法线相对原单峰最多偏转 3°，第零级保持不变。</p>
 <h3>预览如何计算</h3>
 <p>参考图在第零级逐纹素计算 GGX 直射镜面项，再按精确面积缩小。视线与光源均在 XZ 平面内移动。所有面板采用同一曝光。误差为两者 log(1 + 高光) 之差的均方根。误差图越亮代表差异越大，参考图保持原样。</p>
@@ -164,6 +166,8 @@
 <p>单峰的 A 为感知粗糙度。双峰使用两层 RGBA8 数组，各层为法线 XY、粗糙度和权重。按权重混合两次反射。所有文件都要禁用 sRGB 转换和透明度预乘，保留全部 Mipmap。</p>
 <h3>GPU 块压缩</h3>
 <p>在导出区选择块压缩，会单独运行单层自动选择，按解码后的误差重新评估。BC7 单图使用 RGB 法线与 A 粗糙度。双贴图使用 BC5 的 RG 存法线 XY，配套 BC7 的 G 存粗糙度。启用线性采样，过滤 XY 后再重建 Z。两种布局均不含金属度或遮蔽数据。</p>
+<h3>3D 场景</h3>
+<p>选择金属环、水瓶或斜视平面。拖动旋转，滚轮缩放。切换环境反射、时序抗锯齿和各向异性过滤查看预览。点“测量移动误差”会在同一网格上单独测量直射高光，并标明右侧对当前镜头的改善或退化。两侧都按整个画面计算，分界线只改变预览。已完成压缩时，可在支持相应格式的设备上直接预览压缩纹理。</p>
 <h3>着色器对比</h3>
 <p>此功能使用 WebGL 2 和实际导出的纹理，可拖动分界线。下方校验在当前光照与层级下，比较 1,024 个平面采样点的着色器读回值与 CPU 双精度结果。采样位置覆盖重复边界，独立于画面裁剪。软硬件实现和过滤精度会影响差值。无法使用 WebGL 2 时，主界面与导出仍可离线运行。</p>
 <details><summary>第三方软件声明</summary><pre>@@notice@@</pre></details>
@@ -174,6 +178,8 @@
 <script id="glint-glsl" type="text/plain">@@bglint.glsl@@</script>
 <script>@@shader.js@@</script>
 <script>@@compression.js@@</script>
+<script>@@mesh.js@@</script>
+<script>@@scene.js@@</script>
 <script>@@app.js@@</script>
 <script>@@results.js@@</script>
 </body></html>

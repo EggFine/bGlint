@@ -1,8 +1,8 @@
 # bGlint · 迁移到新名称 / Rename guide
 
-项目从 GlintBake 更名为 **bGlint**。版本仍为 0.5.0。命令行和 C++ 标识符用小写 `bglint`，CMake 包使用 `bGlint`。请在新构建目录里重新配置和编译依赖项目。
+项目在 0.5.0 期间从 GlintBake 更名为 **bGlint**。命令行和 C++ 标识符用小写 `bglint`，CMake 包使用 `bGlint`。请在新构建目录里重新配置和编译依赖项目。
 
-The project is now **bGlint**. This naming change keeps version 0.5.0. Update scripts and source references together, then configure a fresh build directory and rebuild consumers.
+GlintBake was renamed to **bGlint** during the 0.5.0 release. Update scripts and source references together, then configure a fresh build directory and rebuild consumers.
 
 | 位置 / Interface | 旧名称 / Before | 新名称 / Now |
 | --- | --- | --- |
