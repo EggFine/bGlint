@@ -690,6 +690,9 @@ pre {
 #save1 svg {
     color: var(--cyan);
 }
+#save3 svg {
+    color: #c8a2ff;
+}
 #save2 svg {
     color: var(--lime);
 }
@@ -885,9 +888,13 @@ pre {
 #evidence .totals {
     display: grid;
     gap: 12px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     color: var(--dim);
     font-size: 12px;
+}
+#evidence select:disabled {
+    opacity: .75;
+    cursor: default;
 }
 #evidence select {
     display: block;
@@ -941,6 +948,16 @@ pre {
 #evidence td:first-child {
     text-align: left;
     overflow-wrap: anywhere;
+}
+#sortGain {
+    color: var(--lime);
+    border: 0;
+    background: transparent;
+    padding: 0;
+    white-space: nowrap;
+}
+#sortGain:hover {
+    text-decoration: underline;
 }
 #evidence tbody tr:hover {
     background: #262c30;
@@ -1022,4 +1039,194 @@ pre {
 }
 #evidence .key input {
     margin: 0;
+}
+
+.violet {
+    color: #c8a2ff;
+}
+#shader {
+    font-size: 12px;
+    padding: 5px 12px;
+    color: var(--lime);
+    background: #22271f;
+    border-color: #465138;
+}
+#shader span {
+    margin-left: 6px;
+}
+#shader:hover {
+    background: #343f2d;
+}
+@media (min-width: 941px) {
+    .images {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+@media (max-width: 940px) {
+    .images {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .images figure {
+        grid-column: span 2;
+    }
+    .images figure:nth-child(-n + 2) {
+        grid-column: span 3;
+    }
+    .images figcaption {
+        flex-wrap: wrap;
+    }
+}
+@media (max-width: 700px) {
+    #measure {
+        display: none;
+    }
+    .legend {
+        flex-wrap: wrap;
+    }
+}
+@media (max-width: 510px) {
+    .images figure:nth-child(n + 3) figcaption {
+        display: block;
+    }
+}
+#gpu {
+    width: min(94%, 1000px);
+    padding: 24px 28px;
+}
+#gpu h2 {
+    font-size: 19px;
+}
+#gpu h2 small {
+    font: 12px var(--mono);
+    color: var(--lime);
+    margin-left: 11px;
+}
+.glTop,
+.glReadback {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.glTop {
+    margin: 16px 0 12px;
+    color: var(--dim);
+    font-size: 13px;
+}
+.glTop select {
+    color: var(--text);
+    margin-left: 6px;
+}
+.glTop b {
+    color: var(--text);
+    font-weight: 550;
+}
+.glScene {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0b0c0e;
+}
+#glCanvas {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+#glSplit {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    height: 100%;
+    margin: 0;
+}
+#glDivider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #fffe;
+    transform: translateX(-50%);
+    box-shadow: 0 0 12px #0008;
+}
+#glDivider span {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #161a1dde;
+    color: white;
+    display: grid;
+    place-content: center;
+    white-space: nowrap;
+    font-size: 19px;
+    width: 39px;
+    height: 39px;
+    border-radius: 50%;
+    border: 2px solid white;
+}
+.glScene:has(input:focus-visible) #glDivider span {
+    border-color: var(--lime);
+    color: var(--lime);
+}
+.glOptions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin: 20px 0;
+    color: #c6cbce;
+    font-size: 13px;
+}
+.glReadback {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 14px 0;
+    background: #131618;
+}
+.glReadback small {
+    display: block;
+    margin-top: 5px;
+}
+.glReadback span {
+    font-size: 12px;
+    color: var(--dim);
+}
+.glReadback strong {
+    display: block;
+    font: 17px var(--mono);
+    margin-top: 4px;
+    color: var(--lime);
+}
+#glError:not(:empty) {
+    color: var(--orange);
+    margin-top: 18px;
+}
+#glCheck {
+    font-size: 13px;
+}
+@media (max-width: 700px) {
+    #gpu {
+        padding: 16px;
+    }
+    .glOptions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .glTop {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .glReadback {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+    .glReadback div:first-child,
+    #glCheck {
+        grid-column: span 2;
+    }
+    .glReadback strong {
+        font-size: 14px;
+    }
 }

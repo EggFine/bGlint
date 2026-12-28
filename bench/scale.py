@@ -53,6 +53,6 @@ if __name__ == "__main__":
                             image.paste(tile, (x, y))
                     image.save(folder / filename, compress_level=1)
                     image.close()
-            for method in ("fit", "refine", "one", "auto"):
+            for method in ("fit", "refine", "joint", "one", "auto"):
                 writer.writerow(run(args.cli.resolve(), size, method, folder))
                 sys.stdout.flush()

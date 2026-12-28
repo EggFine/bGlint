@@ -10,6 +10,8 @@ import tempfile
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bench"))
+from results import load, summary
 
 
 def test(page, html, native, folder, screenshots, url=None):
@@ -51,7 +53,7 @@ def test(page, html, native, folder, screenshots, url=None):
         }""", [width, height])
         assert count <= 4096 and abs(1-mass) < 1e-10 and abs(even-.5) < .02
     assert loc("#choice").text_content() == "原单峰"
-    assert loc("#stats tr").count() == 3
+    assert loc("#stats tr").count() == 4
     # A half-texel seam is an equal blend of the first and last codes.
     value = page.evaluate("""() => {
         const layer = {w:2,h:1,count:1,pixels:[255,0,0,40, 0,255,0,120]};
@@ -65,27 +67,56 @@ def test(page, html, native, folder, screenshots, url=None):
         assert page.evaluate("document.documentElement.scrollWidth") <= w
         if screenshots:
             page.screenshot(path=screenshots / f"studio-{w}.png", full_page=True)
+    choices, tracks = load(ROOT / "docs/v05")
+    _, before = load(ROOT / "docs")
+    fresh = {k: v for k, v in tracks.items() if choices[k[0], "fit"]["suite"] == "blind"}
+
+    def scores(rows, mode="auto", metric=0):
+        _, gain, _, win, loss, worst, _ = summary(rows, mode, metric)
+        assert loc("#improvement").text_content() == f"{gain:+.2f}%"
+        assert loc("#wins").text_content() == f"{win} / {len(rows)-win-loss} / {loss}"
+        if not loc("#group").is_checked():
+            assert loc("#records tr").count() == len(rows)
+            assert loc("#records tr .orange").count() == loss
+            assert worst[0] in loc("#records tr").first.text_content()
+
     loc("#results").click()
-    assert loc("#improvement").text_content() == "+5.38%"
-    assert loc("#wins").text_content() == "84 / 20 / 8"
-    assert loc("#records tr").count() == 112
-    assert loc("#records tr .orange").count() == 8
-    assert "rusty_metal_02" in loc("#records tr").first.text_content()
+    scores(tracks)
     if screenshots:
         loc("#evidence").screenshot(path=screenshots / "results.png")
+    loc("#sortGain").click()
+    assert loc("#records tr").first.locator(".lime").count() == 1
+    loc("#sortGain").click()
+    assert loc("#records tr").first.locator(".orange").count() == 1
+    loc("#baseline").select_option("old_auto")
+    assert loc("#scope").is_disabled() and loc("#scope").input_value() == "old"
+    assert loc("#improvement").text_content() == "+2.60%"
+    assert loc("#wins").text_content() == "56 / 54 / 2"
+    assert loc("#overhead").text_content() == "0.00%"
+    assert "-0.00%" not in loc("#records").text_content()
+    if screenshots:
+        loc("#evidence").screenshot(path=screenshots / "comparison.png")
+    loc("#mode").select_option("one")
+    loc("#baseline").select_option("old_one")
+    scores({k: {"fit": v["one"], "one": tracks[k]["one"]} for k, v in before.items()}, "one")
+    loc("#baseline").select_option("fit")
+    loc("#mode").select_option("auto")
+    assert loc("#scope").is_enabled()
+    loc("#scope").select_option("all")
     loc("#group").check()
-    assert loc("#records tr").count() == 28
+    assert loc("#records tr").count() == 40
     loc("#scope").select_option("new")
-    assert loc("#improvement").text_content() == "+4.69%"
-    assert loc("#wins").text_content() == "34 / 12 / 2"
+    scores(fresh)
     assert loc("#records tr").count() == 12
+    loc("#mode").select_option("joint")
+    scores(fresh, "joint")
     loc("#mode").select_option("dual")
-    assert loc("#wins").text_content() == "19 / 0 / 29"
+    scores(fresh, "dual")
     loc("#scope").select_option("all")
     loc("#track").select_option("sweep")
     loc("#mode").select_option("refine")
     loc("#metric").select_option("1")
-    assert loc("#improvement").text_content() == "+5.60%"
+    scores({k: v for k, v in tracks.items() if k[1] == "sweep"}, "refine", 1)
     loc("#evidence .close").click()
     loc("#info").click()
     assert loc("#help").is_visible()
@@ -103,7 +134,7 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#view").press("ArrowRight")
     page.wait_for_function('document.querySelector("#viewDeg").textContent==="1°"')
     assert "三线性" in loc("#split").text_content()
-    assert all(float(loc("#score"+str(i)).text_content()) >= 0 for i in range(3))
+    assert all(float(loc("#score"+str(i)).text_content()) >= 0 for i in range(4))
     loc("#bake").click()
     successful()
     print("Rebaked the default material")
@@ -120,13 +151,13 @@ def test(page, html, native, folder, screenshots, url=None):
     assert loc("#recommended").get_attribute("href") == loc("#save2").get_attribute("href")
     loc('[data-demo="2"]').click()
     successful()
-    assert loc("#choice").text_content() == "校正单峰"
+    assert loc("#choice").text_content() == "联合校正"
     print("Checked all three presets, automatic selection and budget changes")
     # Cancel in the same event loop turn so this works even for a tiny material.
     page.evaluate("()=>{const b=document.querySelector('#bake');b.click();b.click()}")
     assert "已取消" in status.text_content()
     assert all(loc("#"+name).get_attribute("href") is None
-               for name in ("save0", "save1", "save2", "recommended", "json"))
+               for name in ("save0", "save1", "save2", "save3", "recommended", "json"))
     loc('[data-demo="0"]').click()
     n, r = ROOT / "examples/normal.png", ROOT / "examples/roughness.png"
     loc("#file0").set_input_files(n)
@@ -136,7 +167,7 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#file1").set_input_files(r)
     loc("#bake").click()
     successful()
-    for i, mode in enumerate(("fit", "refine", "dual", "auto")):
+    for i, mode in enumerate(("fit", "refine", "dual", "joint", "auto")):
         web = save("recommended" if mode == "auto" else "save"+str(i), mode+"-browser.ktx2")
         expected = folder / (mode + "-native.ktx2")
         subprocess.run([native.resolve(), n, r, "-o", expected, "--method", mode], check=True)
@@ -145,11 +176,11 @@ def test(page, html, native, folder, screenshots, url=None):
     result = json.loads(subprocess.check_output([native.resolve(), n, r, "-o", folder/"check.ktx2",
                                                 "--method", "auto", "--json"]))
     assert result["assessment"]["selected"] == report["selected"]
-    for candidate in ("fit", "refine", "dual"):
+    for candidate in ("fit", "refine", "dual", "joint"):
         for metric in ("highlight", "motion"):
             assert abs(result["assessment"][candidate][metric] -
                        report["assessment"][candidate][metric]) < 1e-7
-    print("Recovered from mismatched inputs and verified all four exports and the JSON report")
+    print("Recovered from mismatched inputs and verified all five exports and the JSON report")
     loc("#advanced summary").click()
     loc("#minGain").fill("1")
     loc("#flip").check()

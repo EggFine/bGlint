@@ -97,6 +97,11 @@ with tempfile.TemporaryDirectory() as folder:
     for a, b in zip(read_levels(fit, 16, 8), read_levels(refined, 16, 8)):
         for c in range(3):
             assert a[c::4] == b[c::4]
+    joint = root / "joint.ktx2"
+    run(n, r, "--method", "joint", "-o", joint)
+    assert read_levels(joint, 16, 8)[0] == read_levels(fit, 16, 8)[0]
+    assert joint.stat().st_size == fit.stat().st_size
+    run(n, r, "--no-joint", "--method", "joint", "-o", root / "conflict.ktx2", ok=False)
     for limit in (1, 2):
         dest = root / f"auto{limit}.ktx2"
         stats = json.loads(run(n, r, "--method", "auto", "--json", "--max-layers",
@@ -104,10 +109,16 @@ with tempfile.TemporaryDirectory() as folder:
         decision = stats["assessment"]
         assert stats["max_layers"] == limit and ("min_error_drop" in stats) == (limit == 2)
         assert decision["directions"] == 12 and ("dual" in decision) == (limit == 2)
-        assert stats["layers"] <= limit and decision["single"] in ("fit", "refine")
-        chosen = {"fit": fit, "refine": refined, "dual": dual}[decision["selected"]]
+        assert stats["layers"] <= limit and decision["single"] in ("fit", "refine", "joint")
+        assert "joint" in decision
+        chosen = {"fit": fit, "refine": refined, "dual": dual, "joint": joint}[decision["selected"]]
         assert dest.read_bytes() == chosen.read_bytes()
         read_levels(dest, 16, 8, stats["layers"])
+        legacy = root / f"legacy{limit}.ktx2"
+        old = json.loads(run(n, r, "--method", "auto", "--no-joint", "--json", "--max-layers",
+                             str(limit), "-o", legacy))["assessment"]
+        assert "joint" not in old and old["single"] in ("fit", "refine")
+        assert legacy.read_bytes() == {"fit": fit, "refine": refined, "dual": dual}[old["selected"]].read_bytes()
     merged = root / "merged.ktx2"
     info = json.loads(run(n, r, "--method", "dual", "--min-improvement", "1",
                           "--json", "-o", merged))

@@ -1,16 +1,18 @@
 # GlintBake
 
-[中文](README.zh-CN.md) · [Filtering and evaluation (中文)](docs/adaptive.md) · [Dual layout (中文)](docs/dual.md) · [Benchmark](docs/benchmark.md) · [Roadmap](docs/ROADMAP.md)
+[中文](README.zh-CN.md) · [Joint solver and evaluation (中文)](docs/joint.md) · [Dual layout (中文)](docs/dual.md) · [Benchmark](docs/benchmark.md) · [Roadmap](docs/ROADMAP.md)
 
 GlintBake builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
-**0.4.0** adds per-texel roughness correction and automatic selection after trilinear sampling. Set `--method auto --max-layers 1` for a conventional one-layer shader. If your renderer also supports two GGX lobes, use `--method auto` and read `assessment.selected` in the JSON report. The default `fit` output layout is unchanged.
+**0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
 
-![Studio compares the reference and three material representations at a selected texel.](docs/studio-04.png)
+![Studio compares the reference and four material representations at a selected texel.](docs/v05/studio.png)
 
 ## Try Studio
 
 Open `GlintBake.html` in a recent desktop Chrome or Edge. If local files are restricted, run `python3 open_studio.py` in the extracted Studio folder. Choose a preset, adjust light angle, view or fractional LOD and click a texel to inspect its highlight. Toggle the texture budget, download the selected KTX2 or inspect any candidate and its JSON assessment. All processing is local. Input PNGs are limited to 32 MiB and 4,194,304 pixels each. Building from source requires the [web build step](docs/dual.md#studio-build).
+
+Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the measured camera results, with a selector for the previous release as the baseline. The main preview and exports also work with WebGL disabled.
 
 ## What changes in the renderer
 
@@ -18,13 +20,14 @@ Open `GlintBake.html` in a recent desktop Chrome or Edge. If local files are res
 | --- | --- | --- |
 | `fit` | RGBA8 | Baseline GGX fit at each mip footprint |
 | `refine` | Same RGBA8 | Adjust roughness at LOD 1 and above to account for interpolation |
+| `joint` | Same RGBA8 | Jointly correct normal and roughness, with a 3° cap per texel relative to fit |
 | `dual` | Two RGBA8 layers | Separate highlight peaks, twice the payload and two GGX evaluations |
-| `auto --max-layers 1` | RGBA8 | Choose fit or refine per material |
-| `auto` | One or two layers | Compare all three. Dispatch the shader using `layers` |
+| `auto --max-layers 1` | RGBA8 | Choose fit, refine or joint per material |
+| `auto` | One or two layers | Compare all four. Dispatch the shader using `layers` |
 
 Refinement uses a single damped Gauss–Newton step with 24 lighting probes. Selection tests the quantized chains on 12 other directions, with pairs of shifted UVs and fractional LODs. Both assume periodic UVs. Assets with unrelated texture islands, clamp addressing or strongly anisotropic footprints need independent validation.
 
-Across [112 CPU camera tracks on 28 materials](docs/cameras.csv), auto reduced mean highlight error by 5.38% relative to fit. It improved 84 tracks, tied 20 and regressed on 8. Three materials used two layers. Total file size rose by 10.71%. On 12 new materials alone the mean reduction was 4.69% with two regressions. The camera benchmark is independent of the selection probes. Full scenes and GPU cost remain unmeasured.
+Across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. Full scenes and hardware GPU cost remain unmeasured.
 
 ## Build the native tools
 
@@ -61,9 +64,9 @@ vec3 normalTS = normalize(nr.rgb * 2.0 - 1.0);
 float roughness = nr.a;
 ```
 
-For dual, use the supplied [GLSL](shaders/glintbake.glsl) or [HLSL](shaders/glintbake.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
+The shader includes expose `glintSingle` and `glintSpecular`, plus `glintSingleLod` and `glintSpecularLod` for explicit LOD. For dual, use the supplied [GLSL](shaders/glintbake.glsl) or [HLSL](shaders/glintbake.hlsli) functions. Sample each layer separately, reconstruct positive Z and combine reflected light by weight. The two 8-bit weights sum to 255. The defaults `--min-improvement 0.10 --min-error-drop 0.005` suppress insignificant splits. The per-level errors from `--json` are diagnostics on fitting angles.
 
-Use `--method fit` (default), `--method box`, or `--method vmf`. Set `--threads 1` to avoid nested parallelism in a build worker. The CLI accepts at most 67,108,864 pixels per input. Large bakes are CPU and memory intensive.
+Additional baselines include `--method box` and `--method vmf`. Set `--threads 1` to avoid nested parallelism in a build worker. The CLI accepts at most 67,108,864 pixels per input. Large bakes are CPU and memory intensive.
 
 ## Embed the library
 
@@ -85,13 +88,13 @@ int main() {
 
 The [single-lobe API](include/glintbake/bake.hpp) returns normalized level zero and all filtered levels. The [two-lobe API](include/glintbake/dual.hpp) returns `DualChain::base` and `mips` starting at LOD 1. Call `packDual` on each filtered texel for the two RGBA8 values.
 
-The [adaptive API](include/glintbake/adaptive.hpp) returns a shared base in `dual.base`, `fitMips` and `refinedMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `Options::method` to `Method::refine` to request just the corrected chain.
+The [adaptive API](include/glintbake/adaptive.hpp) returns a shared base in `dual.base`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(GlintBake 0.4 CONFIG REQUIRED)` and link `GlintBake::core`. `GlintBake_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DGLINTBAKE_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(GlintBake 0.5 CONFIG REQUIRED)` and link `GlintBake::core`. `GlintBake_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DGLINTBAKE_CLI=OFF`.
 
 ## Reproduce and inspect
 
-- Run `python3 bench/results.py docs` for the [0.4 benchmark](bench/quality.py). Inspect [per-material decisions](docs/choices.csv) and [1K and 4K resource costs](docs/scale.csv). The [method and reproduction notes](docs/adaptive.md) cover independent validation, outliers and limitations.
+- Run `python3 bench/results.py docs/v05 --previous docs` for the [0.5 benchmark](bench/quality.py). Inspect [per-material decisions](docs/v05/choices.csv) and [1K and 4K resource costs](docs/v05/scale.csv). The [method and reproduction notes](docs/joint.md) cover independent validation, outliers and limitations.
 - [Synthetic benchmark](docs/benchmark.md) covers 192 held-out lighting probes per surface.
 - [0.3 standalone benchmark](bench/standalone.py) reads saved KTX2 files back and tests fractional LOD. [Timing and storage](docs/bakes.csv) cover one 1K bake per method and material. GPU timings and full scenes remain unmeasured.
 - [Optional bEngine integration](docs/bengine.md) and [compressed-material results](docs/motion.md) document the earlier 0.2 work. That experiment uses a different shading convention and texture format.

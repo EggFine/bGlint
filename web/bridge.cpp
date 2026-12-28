@@ -38,7 +38,7 @@ API(decode) int load(unsigned channel, int flip) try {
 }
 
 API(compare) const char* compare(float minImprovement, float minDrop) try {
-    // The base and the GGX fit are shared by all three exports.
+    // The base and the GGX fit are shared by all four exports.
     candidates =
         bakeAdaptive(source.pixels, source.width, source.height, {{1, minImprovement, minDrop}, true});
     source = {};
@@ -50,7 +50,7 @@ API(compare) const char* compare(float minImprovement, float minDrop) try {
 }
 
 API(encode) unsigned char* encode(unsigned method) try {
-    if (candidates.dual.base.pixels.empty() || method > 2)
+    if (candidates.dual.base.pixels.empty() || method > 3)
         throw std::invalid_argument("Invalid job");
     output.clear();
     const auto append = [](std::span<const unsigned char> bytes) {
@@ -59,7 +59,9 @@ API(encode) unsigned char* encode(unsigned method) try {
     if (method == 2) {
         cli::emit_ktx2(append, candidates.dual);
     } else {
-        const auto& mips = method == 1 ? candidates.refinedMips : candidates.fitMips;
+        const auto mips = candidates.singleMips(method == 1   ? Choice::refine
+                                                : method == 3 ? Choice::joint
+                                                              : Choice::fit);
         cli::emit_ktx2(append, cli::SingleView{candidates.dual.base, mips});
     }
     return output.data();

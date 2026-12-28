@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(GlintBake VERSION 0.4.0 LANGUAGES CXX)
+project(GlintBake VERSION 0.5.0 LANGUAGES CXX)
 
 option(GLINTBAKE_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(GLINTBAKE_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -47,6 +47,10 @@ if(GLINTBAKE_TESTS)
     target_include_directories(glintbake_adaptive_tests PRIVATE src)
     target_link_libraries(glintbake_adaptive_tests PRIVATE GlintBake::core)
     add_test(NAME adaptive COMMAND glintbake_adaptive_tests)
+    add_executable(glintbake_joint_tests tests/joint.cpp)
+    target_include_directories(glintbake_joint_tests PRIVATE src)
+    target_link_libraries(glintbake_joint_tests PRIVATE GlintBake::core)
+    add_test(NAME joint COMMAND glintbake_joint_tests)
     find_program(GLINTBAKE_GLSLANG NAMES glslangValidator glslang)
     if(GLINTBAKE_GLSLANG)
         add_test(NAME glsl COMMAND ${GLINTBAKE_GLSLANG} -V -I${CMAKE_CURRENT_SOURCE_DIR}/shaders

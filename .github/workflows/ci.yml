@@ -50,4 +50,5 @@ jobs:
       - run: python tests/motion.py
       - run: python tests/standalone.py
       - run: python tests/quality.py
+      - run: python bench/results.py docs/v05 --previous docs
       - run: python bench/report.py docs --check

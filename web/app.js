@@ -1,6 +1,6 @@
 const fromBase64 = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-const modes = ["fit", "refine", "dual"];
-const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合" };
+const modes = ["fit", "refine", "dual", "joint"];
+const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合", joint: "联合校正" };
 let assessment,
     diagnostics,
     oneLayer = false;
@@ -26,12 +26,13 @@ function busy(value) {
 }
 function changed() {
     assessment = null;
+    el("shader").disabled = true;
     el("choice").textContent = "待评估";
     el("why").textContent = "画面保留上次完成的结果。";
     document.querySelector(".verdict").classList.add("pending");
     el("stats").replaceChildren();
     el("points").textContent = "重新烘焙后显示整张材质的采样结果。";
-    for (const id of ["save0", "save1", "save2", "recommended", "json"]) {
+    for (const id of ["save0", "save1", "save2", "save3", "recommended", "json"]) {
         el(id).removeAttribute("href");
         el(id).setAttribute("aria-disabled", "true");
     }
@@ -56,7 +57,11 @@ function recommendation() {
     let reason = "本次评估中，其他方案未同时满足画质与稳定性要求。";
     if (winner !== "fit")
         reason =
-            "相对原单峰，高光误差降低 " + gain("highlight") + "，移动误差降低 " + gain("motion") + "。";
+            "相对原单峰，高光误差降低 " +
+            gain("highlight") +
+            "，移动误差降低 " +
+            gain("motion") +
+            "。";
     else if (!oneLayer && a.dual.highlight < a.fit.highlight && a.dual.motion > a.fit.motion)
         reason = "双峰的高光更接近参考，但移动误差较大。";
     else if (a.fit.highlight < 1e-8) reason = "原单峰已接近参考，保留单层纹理。";
@@ -66,7 +71,8 @@ function recommendation() {
         " 个方向 × " +
         a.pairs_per_direction.toLocaleString("zh-CN") +
         " 对移动采样点  ·  独立于上方预览  ·  误差越低越好";
-    const rows = modes.map((m, i) => {
+    const rows = ["fit", "refine", "joint", "dual"].map((m) => {
+        const i = modes.indexOf(m);
         const row = document.createElement("tr");
         row.classList.toggle("selected", m === winner);
         for (const text of [
@@ -114,7 +120,10 @@ function complete(results, report, text) {
     const fit = parseKTX(results[0], 1),
         refined = parseKTX(results[1], 1),
         dual = parseKTX(results[2], 2);
-    Preview(fit, refined, dual);
+    const joint = parseKTX(results[3], 1);
+    Preview(fit, refined, dual, joint);
+    ShaderView.set([fit, refined, dual, joint]);
+    el("shader").disabled = false;
     el("title").textContent = title;
     el("meta").textContent =
         fit[0].w + " × " + fit[0].h + "   /   " + fit.length + " 级   /   RGBA8 UNORM";
@@ -245,7 +254,7 @@ async function run() {
                 complete(
                     data.results,
                     data.assessment,
-                    "三种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
+                    "四种方案已完成，用时 " + ((performance.now() - t) / 1000).toFixed(2) + " 秒。",
                 );
             } catch (e) {
                 fail(e.message);

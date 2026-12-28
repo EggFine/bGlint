@@ -2,8 +2,11 @@
 #extension GL_GOOGLE_include_directive : require
 #include "glintbake.glsl"
 layout(set=0, binding=0) uniform sampler2DArray maps;
+layout(set=0, binding=1) uniform sampler2D mono;
 layout(location=0) in vec2 uv;
 layout(location=0) out float spec;
 void main() {
-    spec = glintSpecular(maps, uv, vec3(0,0,1), normalize(vec3(.2,0,1)));
+    vec3 v = vec3(0,0,1), l = normalize(vec3(.2,0,1));
+    spec = glintSpecular(maps, uv, v, l) + glintSpecularLod(maps, uv, v, l, 1.25)
+         + glintSingle(mono, uv, v, l) + glintSingleLod(mono, uv, v, l, 2.3);
 }

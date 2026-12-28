@@ -11,6 +11,8 @@ inline const char* name(Choice c) {
         return "fit";
     case Choice::refine:
         return "refine";
+    case Choice::joint:
+        return "joint";
     case Choice::dual:
         return "dual";
     }
@@ -29,6 +31,8 @@ inline std::string assessmentJson(const Assessment& a) {
     };
     score(Choice::fit, a.fit);
     score(Choice::refine, a.refined);
+    if (a.testedJoint)
+        score(Choice::joint, a.joint);
     if (a.testedDual)
         score(Choice::dual, a.dual);
     out << "}";

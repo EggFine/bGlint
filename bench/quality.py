@@ -1,4 +1,4 @@
-"""Bake, validate and measure the 0.4 candidates and selected KTX2s."""
+"""Bake, validate and measure the 0.5 candidates and selected KTX2s."""
 import argparse
 import csv
 import json
@@ -11,8 +11,9 @@ import numpy as np
 from motion import FRAMES, WIDTH, HEIGHT, reference, integral, metrics, trilinear
 from standalone import TRACKS, assets, read, shade, measure
 
-SUITES = (("initial", "polyhaven"), ("holdout", "holdout"), ("validation", "validation"))
-DIRECT = ("fit", "refine", "dual")
+SUITES = (("initial", "polyhaven"), ("holdout", "holdout"), ("validation", "validation"),
+          ("blind", "blind"))
+DIRECT = ("fit", "refine", "joint", "dual")
 METHODS = (*DIRECT, "one", "auto")
 TRACK_NAMES = (*TRACKS, "sweep")
 SCORE_HEADER = ("suite", "material", "track", "method", "log_rmse", "delta_log_rmse")
@@ -102,10 +103,10 @@ def assess(folder, suite, name):
         stats = audit[actual]
         decisions.append((suite, name, m, actual, docs[m]["bytes"], docs[m]["bake_ms"],
                           stats["highlight"], stats["motion"], stats["regressions"]))
-    # Only the three unique outputs require scoring after the byte-for-byte check.
+    # Only the four unique outputs require scoring after the byte-for-byte check.
     chains = [read(dst/(m+".ktx2"), 2 if m == "dual" else 1) for m in DIRECT]
-    if (not np.array_equal(chains[0][0], chains[1][0]) or
-            not np.array_equal(chains[0][0][:, :, [0, 1, 3]], chains[2][0][:, :, :3])):
+    if (not all(np.array_equal(chains[0][0], c[0]) for c in chains[1:3]) or
+            not np.array_equal(chains[0][0][:, :, [0, 1, 3]], chains[3][0][:, :, :3])):
         raise ValueError("Mismatched level zero")
     for tag in TRACK_NAMES:
         a, b = sweep(chains) if tag == "sweep" else measure(chains, TRACKS[tag])

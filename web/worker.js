@@ -42,7 +42,7 @@ self.onmessage = async ({ data }) => {
         const assessment = JSON.parse(readString(report));
         self.postMessage({ stage: "encode" });
         const results = [];
-        for (let method = 0; method < 3; method++) {
+        for (let method = 0; method < 4; method++) {
             const p = api.encode(method);
             if (!p) fail();
             results.push(api.memory.buffer.slice(p, p + api.size()));

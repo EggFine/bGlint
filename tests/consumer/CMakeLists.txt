@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(consumer LANGUAGES CXX)
-find_package(GlintBake 0.4 CONFIG REQUIRED)
+find_package(GlintBake 0.5 CONFIG REQUIRED)
 foreach(file glintbake.glsl glintbake.hlsli)
     if(NOT EXISTS "${GlintBake_SHADER_DIR}/${file}")
         message(FATAL_ERROR "Missing installed shader ${file}")

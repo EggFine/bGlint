@@ -52,8 +52,9 @@ Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h)
 
 std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint32_t h,
                         Options options) {
+    const bool correct = options.method == Method::refine || options.method == Method::joint;
     if (options.method != Method::box && options.method != Method::vmf &&
-        options.method != Method::fit && options.method != Method::refine)
+        options.method != Method::fit && !correct)
         throw std::invalid_argument("Unknown filtering method");
     std::vector<Level> levels;
     levels.reserve(std::bit_width(std::max(w, h)));
@@ -64,13 +65,17 @@ std::vector<Level> bake(std::span<const Texel> input, std::uint32_t w, std::uint
         levels.emplace_back(w, h, std::vector<Texel>(std::size_t(w) * h));
     }
     detail::reduce(levels.front(), std::span(levels).subspan(1), options.threads,
-                   [method = options.method == Method::refine ? Method::fit : options.method](
-                       const detail::Footprint& region, std::size_t, std::size_t) {
+                   [method = correct ? Method::fit : options.method](const detail::Footprint& region,
+                                                                     std::size_t, std::size_t) {
                        return detail::filter(region, method);
                    });
-    if (options.method == Method::refine) {
+    if (correct) {
         auto tail = std::span(levels).subspan(1);
-        detail::refine(detail::Packed(levels.front(), tail), tail, options.threads);
+        const detail::Packed packed(levels.front(), tail);
+        if (options.method == Method::joint)
+            detail::refine(packed, {}, options.threads, tail);
+        else
+            detail::refine(packed, tail, options.threads);
     }
     return levels;
 }

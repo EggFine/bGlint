@@ -1,31 +1,64 @@
 #ifndef GLINTBAKE_GLSL
 #define GLINTBAKE_GLSL
 
-// For a linear, trilinear sampler2DArray created by --method dual.
-// Use unit tangent-space directions pointing towards the viewer and light.
-// The result includes N.L with unit Fresnel. Apply F and light intensity outside.
+// Linear RGBA8, trilinear repeat. Keep all baked levels and disable sRGB.
+// Supply unit tangent-space vectors pointing towards the viewer and light.
+// Results include N.L with unit Fresnel. Apply F and intensity externally.
 vec3 glintNormal(vec2 packedXY) {
     vec2 xy = packedXY * 2.0 - 1.0;
     return normalize(vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))));
 }
 
-float glintLobe(vec4 data, vec3 v, vec3 l, vec3 h) {
-    vec3 n = glintNormal(data.rg);
+float glintGGX(vec3 n, float roughness, vec3 v, vec3 l, vec3 h) {
     float nv = dot(n, v), nl = dot(n, l), nh = min(1.0, dot(n, h));
     if (nv <= 0.0 || nl <= 0.0 || nh <= 0.0) return 0.0;
-    float r = max(0.075, data.b);
+    float r = max(0.075, roughness);
     float a2 = r*r*r*r;
-    float d = (1.0 - nh*nh) + nh*nh*a2;
+    // Near a narrow peak, 1 - dot(n,h)^2 loses most of its precision.
+    // The squared cross product gives sin^2 directly for unit vectors.
+    vec3 axis = cross(n, h);
+    float d = dot(axis, axis) + nh*nh*a2;
     float g = nl * sqrt(nv*nv*(1.0 - a2) + a2)
             + nv * sqrt(nl*nl*(1.0 - a2) + a2);
-    return data.a * 0.5 * nl * a2 / (3.14159265359 * d*d * g);
+    return 0.5 * nl * a2 / (3.14159265359 * d*d * g);
 }
 
-float glintSpecular(sampler2DArray material, vec2 uv, vec3 v, vec3 l) {
-    vec4 a = texture(material, vec3(uv, 0.0));
-    vec4 b = texture(material, vec3(uv, 1.0));
+float glintLobe(vec4 data, vec3 v, vec3 l, vec3 h) {
+    return data.a * glintGGX(glintNormal(data.rg), data.b, v, l, h);
+}
+
+float glintEvaluateSingle(vec4 data, vec3 v, vec3 l) {
+    if (dot(v+l,v+l) < 1e-12) return 0.0;
+    return glintGGX(normalize(data.rgb * 2.0 - 1.0), data.a, v, l, normalize(v+l));
+}
+
+float glintEvaluateDual(vec4 a, vec4 b, vec3 v, vec3 l) {
     if (dot(v+l,v+l) < 1e-12) return 0.0;
     vec3 h = normalize(v+l);
     return glintLobe(a, v, l, h) + glintLobe(b, v, l, h);
+}
+
+// One RGBA8 texture from fit, refine or joint.
+float glintSingle(sampler2D material,
+                    vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateSingle(texture(material, uv), v, l);
+}
+float glintSingleLod(sampler2D material,
+                    vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateSingle(textureLod(material, uv, lod), v, l);
+}
+
+// Two RGBA8 array layers from dual.
+float glintSpecular(sampler2DArray material,
+                    vec2 uv, vec3 v, vec3 l) {
+    vec4 a = texture(material, vec3(uv, 0.0));
+    vec4 b = texture(material, vec3(uv, 1.0));
+    return glintEvaluateDual(a, b, v, l);
+}
+float glintSpecularLod(sampler2DArray material,
+                    vec2 uv, vec3 v, vec3 l, float lod) {
+    vec4 a = textureLod(material, vec3(uv, 0.0), lod);
+    vec4 b = textureLod(material, vec3(uv, 1.0), lod);
+    return glintEvaluateDual(a, b, v, l);
 }
 #endif

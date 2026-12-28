@@ -71,22 +71,31 @@ def compile_wasm(sdk, png_root, version, out):
 
 def benchmark():
     # Flatten the two CSVs into a single offline table in the export order.
-    def rows(name):
-        with (ROOT / "docs" / (name+".csv")).open(newline="") as f:
+    def rows(name, version="v05"):
+        with (ROOT / "docs" / version / (name+".csv")).open(newline="") as f:
             return list(csv.DictReader(f))
-    methods = ("fit", "refine", "dual")
+    methods = ("fit", "refine", "dual", "joint")
     data = {}
     for r in rows("choices"):
         record = data.setdefault(r["material"], {"name": r["material"],
-                                 "validation": r["suite"] == "validation",
-                                 "bytes": [None]*3, "tracks": {}})
+                                 "validation": r["suite"] == "blind",
+                                 "bytes": [None]*len(methods), "tracks": {}})
         if r["method"] in methods:
             record["bytes"][methods.index(r["method"])] = int(r["bytes"])
         else:
             record[r["method"]] = r["selected"]
     for r in rows("cameras"):
-        scores = data[r["material"]]["tracks"].setdefault(r["track"], [None]*3)
+        scores = data[r["material"]]["tracks"].setdefault(r["track"], [None]*len(methods))
         scores[methods.index(r["method"])] = [float(r["log_rmse"]), float(r["delta_log_rmse"])]
+    for r in rows("choices", ""):
+        if r["method"] in ("one", "auto"):
+            data[r["material"]]["old_" + r["method"]] = r["selected"]
+    for r in rows("cameras", ""):
+        # Old scores can be replayed exactly using the unchanged KTX2 payloads.
+        key = methods.index(r["method"])
+        if data[r["material"]]["tracks"][r["track"]][key] != [
+                float(r["log_rmse"]), float(r["delta_log_rmse"])]:
+            raise ValueError(f"Camera result changed for {r['material']}")
     return list(data.values())
 
 
@@ -102,7 +111,7 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "refine", "dual"):
+    for mode in ("fit", "refine", "dual", "joint"):
         path = tmp / (mode + ".ktx2")
         subprocess.run([tool, normal, rough, "--method", mode, "-o", path], check=True)
         baked.append(b64(path.read_bytes()))
@@ -115,8 +124,9 @@ def build(args, tmp):
     bundle = {"version": version, "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js"):
+    for name in ("style.css", "worker.js", "preview.js", "app.js", "results.js", "shader.js"):
         html = html.replace("@@"+name+"@@", (HERE / name).read_text(encoding="utf-8"))
+    html = html.replace("@@glintbake.glsl@@", (ROOT / "shaders/glintbake.glsl").read_text(encoding="utf-8"))
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]
     notice += "\n\n" + (HERE / "NOTICES.md").read_text(encoding="utf-8")
     html = html.replace("@@notice@@", markup.escape(notice)).replace("@@version@@", version)

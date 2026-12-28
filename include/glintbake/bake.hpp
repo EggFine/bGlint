@@ -22,8 +22,9 @@ struct Level {
     std::vector<Texel> pixels; // row-major, top left first
 };
 
-// refine runs a bounded roughness correction on the fitted mip chain.
-enum class Method { box, vmf, fit, refine };
+// refine corrects the fitted roughness. joint also adjusts the direction
+// of the filtered normal. Both use the packed, trilinear repeat sampler.
+enum class Method { box, vmf, fit, refine, joint };
 
 struct Options {
     Method method = Method::fit;

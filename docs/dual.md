@@ -100,6 +100,7 @@ python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/studio.py out/GlintBake.html build/glintbake
 python3 tests/studio.py out/GlintBake.html build/glintbake --loopback
+python3 tests/webgl.py out/GlintBake.html
 ```
 
-第一项将 HTML 内容装入离线 Chromium 页。第二项先通过本机启动器加载页面，再断开浏览器网络。两项均检查三个示例、参数、选点、取消、错误恢复、三种候选和推荐结果的下载。样例下载与原生输出逐字节比较。其他设备的浏览器策略、内存和浮点实现可能不同。
+第一项将 HTML 内容装入离线 Chromium 页。第二项先通过本机启动器加载页面，再断开浏览器网络。两项均检查三个示例、参数、选点、取消、错误恢复、四种候选和推荐结果的下载。样例下载与原生输出逐字节比较。其他设备的浏览器策略、内存和浮点实现可能不同。

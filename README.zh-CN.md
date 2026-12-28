@@ -1,12 +1,12 @@
 # GlintBake
 
-[English](README.md) · [校正与自动筛选](docs/adaptive.md) · [双峰格式](docs/dual.md) · [合成基准](docs/benchmark.md) · [路线图](docs/ROADMAP.md)
+[English](README.md) · [联合校正与评测](docs/joint.md) · [双峰格式](docs/dual.md) · [合成基准](docs/benchmark.md) · [路线图](docs/ROADMAP.md)
 
 GlintBake 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
 
-**0.4.0** 新增跨级粗糙度校正与按材质自动筛选。已有单层渲染流程可以用 `--method auto --max-layers 1`，保留原有 RGBA8 布局。能够处理双层数组时可用 `--method auto`，按输出层数选择着色器。默认烘焙方式仍为 `fit`。
+**0.5.0** 新增单层法线与粗糙度联合校正。已有单层流程可使用 `--method auto --max-layers 1`。渲染器支持双层数组时可使用 `--method auto`，根据输出层数选择着色器。默认方法仍是 `fit`，需要保留 0.4 候选集时用 `--method auto --no-joint`。
 
-![离线工作台并排展示参考、原单峰、校正单峰和双峰。推荐结果考虑其他角度和移动时的误差。](docs/studio-04.png)
+![离线工作台并排展示参考、原单峰、校正单峰、联合校正和双峰。推荐结果考虑其他角度和移动时的误差。](docs/v05/studio.png)
 
 ## 直接试用
 
@@ -14,10 +14,11 @@ GlintBake 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在
 
 1. 选“交错波纹”，将纹理层级调到 1.5，拖动光源与观察角度，点选纹素检查高光曲线。
 2. 切换到“混合光泽”，在“仅单层”和“允许双层”之间切换。观察推荐、移动误差和文件大小的变化。
-3. 拖入一对 PNG，点“烘焙并评估”。可导出推荐结果、三种候选和 JSON 评估。每个 PNG 最大 32 MiB、4,194,304 像素。
-4. 点右上角“材质实测”，选择新增验证集或变角跨接缝镜头。表格优先列出退化的镜头。
+3. 拖入一对 PNG，点“烘焙并评估”。可导出推荐结果、四种候选和 JSON 评估。每个 PNG 最大 32 MiB、4,194,304 像素。
+4. 点“着色器对比”，拖动分界线查看实际打包的纹理。点“校验右侧”比较 1,024 个 WebGL 2 着色器读回值与 CPU 结果。未启用 WebGL 时仍可使用主界面和导出功能。
+5. 点右上角“材质实测”，选择新增验证集、镜头或版本基准。点“降幅”可切换排序。
 
-[28 组真实材质的 112 条轨迹](docs/adaptive.md)中，自动模式相对原单峰平均高光误差降低 5.38%，84 条改善、20 条持平、8 条退化。28 组中 3 组使用双峰，文件总量增加 10.71%。限定单层时，文件大小与基线一致，平均高光误差降低 2.85%。这是 CPU 直射高光模型上的测量。
+[40 组材质的 160 条轨迹](docs/joint.md)中，自动模式相对原单峰平均高光误差降低 9.33%，帧间误差降低 5.80%。高光改善 145 条、持平 12 条、退化 3 条。文件总量增加 7.50%。限定单层时，文件大小与基线一致，平均高光误差降低 7.31%。在原有 28 组材质上，自动模式的高光误差降幅从 5.38% 提高到 7.84%。评测使用 CPU 直射高光模型，尚未测量硬件 GPU 性能。
 
 ## 编译命令行工具
 
@@ -39,8 +40,10 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名
 | --- | --- |
 | `--method fit` | 默认，通过 41 个光照方向的反射拟合粗糙度 |
 | `--method refine` | 只校正第一级及以下分辨率的粗糙度，使用单层布局 |
-| `--method auto` | 比较原单峰、校正单峰与双峰，整张材质只选一次 |
-| `--max-layers 1` | 自动筛选只比较两种单层方案，跳过双峰计算 |
+| `--method joint` | 同时调整缩小层的法线和粗糙度。法线相对原单峰最多偏转 3° |
+| `--method auto` | 自动比较四种方案，整张材质只选一次 |
+| `--no-joint` | 在自动模式下关闭联合校正，保留 0.4 候选集 |
+| `--max-layers 1` | 自动筛选只比较单层方案，跳过双峰计算 |
 | `--method dual` | 在一个两层纹理数组内保存两组法线、粗糙度和权重 |
 | `--min-improvement 0.10` | 双峰要求拟合误差相对降幅超过 10% |
 | `--min-error-drop 0.005` | 双峰同时要求对数均方根误差至少下降 0.005 |
@@ -61,6 +64,6 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，文件名
 
 [单峰 API](include/glintbake/bake.hpp) 直接返回包含第零级的浮点纹理链。[双峰 API](include/glintbake/dual.hpp) 的 `base` 为第零级，`mips[0]` 从第一级开始，用 `packDual` 量化为两层 RGBA8。
 
-[自动筛选 API](include/glintbake/adaptive.hpp) 返回共享第零级 `dual.base`，三条从第一级开始的纹理链 `fitMips`、`refinedMips` 和 `dual.mips`，以及评估结果 `assessment`。将 `AdaptiveOptions::allowDual` 设为 false 可省去双峰计算。默认按可重复平铺的贴图处理，UV 图集或边缘钳制材质建议先单独验证。
+[自动筛选 API](include/glintbake/adaptive.hpp) 返回共享第零级 `dual.base`，从第一级开始的纹理链 `fitMips`、`refinedMips`、`jointMips` 和 `dual.mips`，以及评估结果 `assessment`。将 `AdaptiveOptions::allowDual` 设为 false 可省去双峰计算。用 `allowJoint` 控制联合校正，`chain.singleMips(chain.assessment.single)` 获取最优单层候选的缩小层。默认按可重复平铺的贴图处理，UV 图集或边缘钳制材质建议先单独验证。
 
-0.2 的 [bEngine 适配器](docs/bengine.md) 和[压缩后评测](docs/motion.md) 独立保留。0.3 的算法和测试可以完全脱离引擎运行。
+0.2 的 [bEngine 适配器](docs/bengine.md) 和[压缩后评测](docs/motion.md) 独立保留。当前算法、工作台与测试均可独立运行。

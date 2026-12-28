@@ -120,7 +120,15 @@ struct Step {
         denominator += other.denominator;
     }
 };
-Step correction(const Sample& s, const Light& ray, double target);
+struct Gradient {
+    Vec normal{};
+    double roughness = 0, residual = 0;
+};
+Gradient gradient(const Sample& s, const Light& ray, double target);
+inline Step correction(const Sample& s, const Light& ray, double target) {
+    const auto g = gradient(s, ray, target);
+    return {g.roughness * g.residual, square(g.roughness)};
+}
 inline double fraction(double v) {
     return v - std::floor(v);
 }
@@ -147,5 +155,5 @@ template <class F> double average(Grid g, double u, double v, double width, F re
 }
 DualChain dualWithFit(std::span<const Texel> input, unsigned width, unsigned height,
                       DualOptions options, std::vector<Level>* fit);
-void refine(const Packed& chain, std::span<Level> tail, unsigned threads);
+void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint = {});
 } // namespace glintbake::detail

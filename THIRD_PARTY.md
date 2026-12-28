@@ -38,3 +38,5 @@ The optional [WebAssembly build](web/build.py) uses the same LodePNG revision, W
 The standalone benchmark uses the same initial set of Poly Haven CC0 assets and [six additional pairs](bench/holdout.txt). These images are downloaded only on request. The examples bundled with Studio are generated procedurally.
 
 The [0.4 validation set](bench/validation.txt) adds twelve Poly Haven CC0 pairs. The optional interactive results view bundles only numerical measurements and material names. The generated sample maps and scaling fixture come from this project's procedural examples.
+
+The [0.5 validation set](bench/blind.txt) adds twelve more CC0 pairs from [Poly Haven](https://polyhaven.com/license). The manifest pins each PNG by URL and SHA-256. It contains no texture data.

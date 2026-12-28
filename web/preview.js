@@ -147,7 +147,8 @@ function footprint(src, l, x, y) {
         for (let j = Math.floor(y0); j < y1; j++)
             for (let i = Math.floor(x0); i < x1; i++) {
                 const area =
-                    (Math.min(i + 1, x1) - Math.max(i, x0)) * (Math.min(j + 1, y1) - Math.max(j, y0));
+                    (Math.min(i + 1, x1) - Math.max(i, x0)) *
+                    (Math.min(j + 1, y1) - Math.max(j, y0));
                 cells.push([i + j * src.w, area / (sx * sy)]);
             }
     }
@@ -184,7 +185,7 @@ const Preview = (() => {
     let pos = [0.5, 0.5],
         errorView = false,
         lastAngle;
-    const area = [el("p0"), el("p1"), el("p2"), el("p3")];
+    const area = [el("p0"), el("p1"), el("p2"), el("p3"), el("p4")];
     const plot = el("plot");
     function selection() {
         const w = dim.w,
@@ -195,7 +196,7 @@ const Preview = (() => {
         const [x, y] = selection(),
             k = y * dim.w + x;
         const { cells, approximate } = footprint(source, dim, x, y);
-        charts = [[], [], [], []];
+        charts = area.map(() => []);
         for (let angle = -55; angle <= 55; angle++) {
             const d = direction(angle, +el("view").value);
             let sum = 0;
@@ -207,7 +208,8 @@ const Preview = (() => {
             marker.style.left = (100 * (x + 0.5)) / dim.w + "%";
             marker.style.top = (100 * (y + 0.5)) / dim.h + "%";
         }
-        el("where").textContent = "纹素 (" + x + ", " + y + ")" + (approximate ? " · 曲线近似" : "");
+        el("where").textContent =
+            "纹素 (" + x + ", " + y + ")" + (approximate ? " · 曲线近似" : "");
         draw();
     }
     function draw() {
@@ -235,11 +237,11 @@ const Preview = (() => {
         }
         ctx.textAlign = "center";
         for (const a of [-50, -25, 0, 25, 50]) ctx.fillText(a + "°", X(a + 55), H - 5);
-        const colors = ["#ffffff", "#ffab79", "#82d6ed", "#d0fa71"];
+        const colors = ["#ffffff", "#ffab79", "#82d6ed", "#d0fa71", "#c8a2ff"];
         const cursor = +el("angle").value + 55;
         ctx.fillStyle = "#ffffff48";
         ctx.fillRect(X(cursor), 7, 1, H - 33);
-        for (const j of [1, 2, 3, 0]) {
+        for (const j of [1, 2, 3, 4, 0]) {
             ctx.setLineDash(j === 0 ? [4, 5] : []);
             ctx.strokeStyle = colors[j];
             ctx.lineWidth = j === 0 ? 1.5 : 2.25;
@@ -263,7 +265,7 @@ const Preview = (() => {
         lastLod = lod;
         const n = dim.w * dim.h;
         frame = [areaMeans(source, dim, d)];
-        for (let j = 0; j < 3; j++) {
+        for (let j = 0; j < chains.length; j++) {
             const values = new Float32Array(n),
                 read = readers[j];
             let loss = 0;
@@ -285,7 +287,8 @@ const Preview = (() => {
             }
             el("split").textContent = "双峰占比 " + ((count * 100) / n).toFixed(1) + "%";
         } else {
-            el("split").textContent = "三线性过滤 · LOD " + Math.floor(lod) + " → " + Math.ceil(lod);
+            el("split").textContent =
+                "三线性过滤 · LOD " + Math.floor(lod) + " → " + Math.ceil(lod);
         }
         el("refTag").textContent = dim.w + " × " + dim.h;
     }
@@ -303,13 +306,16 @@ const Preview = (() => {
             for (let y = 0; y < height; y++)
                 for (let x = 0; x < width; x++) {
                     const i =
-                        Math.floor(((y + 0.5) * h) / height) * w + Math.floor(((x + 0.5) * w) / width);
+                        Math.floor(((y + 0.5) * h) / height) * w +
+                        Math.floor(((x + 0.5) * w) / width);
                     const k = 4 * (y * width + x);
                     const v = frame[j][i];
                     if (errorView && j > 0) {
                         const t = Math.min(
                             1,
-                            Math.sqrt(Math.abs(Math.log1p(frame[0][i]) - Math.log1p(v)) * scale * 2),
+                            Math.sqrt(
+                                Math.abs(Math.log1p(frame[0][i]) - Math.log1p(v)) * scale * 2,
+                            ),
                         );
                         pixels.data[k] = 14 + 244 * Math.min(1, t * 1.5);
                         pixels.data[k + 1] = 18 + 209 * t * t;
@@ -369,8 +375,8 @@ const Preview = (() => {
         schedule();
     };
     window.addEventListener("resize", draw);
-    return (a, b, c) => {
-        chains = [a, b, c];
+    return (a, b, c, joint) => {
+        chains = [a, b, c, joint];
         source = a[0];
         lastLod = -1;
         const ratio = source.w / source.h;
