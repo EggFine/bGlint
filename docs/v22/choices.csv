@@ -1,0 +1,13 @@
+material,guarded,risks,legacy,split,fixed,supplemental,count,extra_risks,gain,stability,inspect_ms,extra_ms
+wall_bricks_plaster,True,4,2,False,True,True,0,0,0,0,146.515,0.001262
+road_damaged,False,9,0,True,True,True,48,3,0.0431611,0.0157298,148.893,91.4522
+floor_klinkers_01,False,8,0,False,True,True,48,2,0.0636999,0.0140712,143.022,97.9472
+running_track,False,21,3,True,False,False,0,0,0,0,145.456,0.001222
+bark_willow_02,False,10,1,True,True,True,48,0,0.122803,0.0300185,143.56,69.7017
+pebble_embedded_concrete_02,False,8,0,True,True,True,48,3,0.11732,0.00951918,140.14,77.2482
+weathered_brown_planks,False,14,3,True,False,False,0,0,0,0,475.826,0.00065
+concrete_block_wall_02,True,2,0,False,True,True,0,0,0,0,412.586,0.001452
+gravel_concrete_03,False,12,8,False,False,False,0,0,0,0,146.514,0.000742
+herringbone_concrete_tile,False,12,0,False,True,True,48,6,0.0774101,0.0627324,202.558,104.889
+recycled_brick_floor,True,4,0,False,True,True,0,0,0,0,160.081,0.000911
+exterior_wall_cladding,False,9,2,False,True,True,48,0,0.123246,0.0408813,330.802,267.885

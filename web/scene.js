@@ -633,17 +633,28 @@ const Scene = (() => {
                 : "同步计时　·　含 CPU 提交与读回，无法单独测量 GPU。",
         );
     }
-    function showHeat(maps, report) {
+    function showHeat(highlights, motion, report, temporal = false) {
+        const maps = temporal ? motion : highlights;
+        const button = el("scMotion");
+        el("scMapTitle").textContent = temporal ? "帧间误差变化" : "高光误差变化";
+        el("scMap").setAttribute("aria-label", el("scMapTitle").textContent);
+        button.textContent = temporal ? "查看高光误差图" : "查看帧间误差图";
+        button.setAttribute("aria-pressed", String(temporal));
+        button.onclick = () => showHeat(highlights, motion, report, !temporal);
+        const scores = f => temporal ? f.delta_rmse : f.rmse;
         const slider = el("scFrame"),
             list = report.frames;
-        const loss = (f) => f.rmse[1] - f.rmse[0];
+        const loss = (f) => scores(f) ? scores(f)[1] - scores(f)[0] : -Infinity;
         const worst = list.reduce((best, f, i) => (loss(f) > loss(list[best]) ? i : best), 0);
-        const bad = list.filter((f) => f.rmse[1] > 1.01 * f.rmse[0]).length;
-        report.risk = {
+        const bad = list.filter((f) => scores(f) && scores(f)[1] > 1.01 * scores(f)[0]).length;
+        if (!temporal) report.risk = {
             frames_above_one_percent: bad,
             largest_increase_frame: worst + 1,
         };
-        el("scRisk").textContent = list.length + " 帧中有 " + bad + " 帧高光误差上升超过 1%。";
+        el("scRisk").textContent = temporal
+            ? (list.length - 1) + " 对相邻帧中有 " + bad + " 对帧间误差上升超过 1%。"
+            : list.length + " 帧中有 " + bad + " 帧高光误差上升超过 1%。";
+        slider.min = temporal ? 2 : 1;
         el("scRisk").classList.toggle("worse", bad > 0);
         slider.max = list.length;
         slider.value = worst + 1;
@@ -655,7 +666,7 @@ const Scene = (() => {
             for (let i = 0; i < maps[index].length; i++) {
                 const d = maps[index][i];
                 const k = 4 * ((probeH - 1 - Math.floor(i / probeW)) * probeW + (i % probeW));
-                const t = Math.min(1, Math.abs(d) / Math.max(1e-6, report.log_rmse[0]));
+                const t = Math.min(1, Math.abs(d) / Math.max(1e-6, temporal ? report.delta_log_rmse[0] : report.log_rmse[0]));
                 image.data[k] = 15 + t * (d > 0 ? 240 : 26);
                 image.data[k + 1] = 21 + t * (d > 0 ? 102 : 205);
                 image.data[k + 2] = 26 + t * (d > 0 ? 22 : 178);
@@ -668,7 +679,7 @@ const Scene = (() => {
                 " 帧　灯光 " +
                 f.light_degrees.toFixed(1) +
                 "°　左 / 右　" +
-                f.rmse.map((x) => x.toFixed(5)).join(" / ");
+                scores(f).map((x) => x.toFixed(5)).join(" / ");
         };
         slider.oninput();
         el("scHeat").hidden = false;
@@ -676,6 +687,7 @@ const Scene = (() => {
     function clearMetrics() {
         el("scHeat").hidden = true;
         el("scFrame").oninput = null;
+        el("scMotion").onclick = null;
         clearCost();
         if (logURL) URL.revokeObjectURL(logURL);
         logURL = null;
@@ -811,7 +823,7 @@ const Scene = (() => {
         cancelAnimationFrame(raf);
         const job = ++ticket;
         const path = [],
-            heat = [],
+            heat = [], motionHeat = [],
             w = probeW,
             h = probeH;
         const sums = [0, 0],
@@ -828,6 +840,8 @@ const Scene = (() => {
                 const degrees = sweep ? (sweep < 0 ? -148 + (180*i)/(frames-1) : 32 - (180*i)/(frames-1)) : Number(el("scLight").value);
                 const map = new Float32Array(w * h);
                 heat.push(map);
+                const changes = new Float32Array(w*h);
+                motionHeat.push(changes);
                 drawMesh(camera(theta, phi), [0, 0], true, null, degrees);
                 const raw = new Uint32Array(w * h * 4),
                     values = new Float32Array(raw.buffer);
@@ -848,6 +862,7 @@ const Scene = (() => {
                             const d = e - (Math.log1p(prior.values[k + j]) - Math.log1p(prior.values[k + 2]));
                             deltas[j] += d * d;
                             motion[j] += d * d;
+                            changes[k/4] += j ? Math.abs(d) : -Math.abs(d);
                             if (j === 0) pairs++;
                         }
                     }
@@ -911,7 +926,7 @@ const Scene = (() => {
                 frames: path,
             };
             if (sweep) report.light_degrees = null;
-            showHeat(heat, report);
+            showHeat(heat, motionHeat, report);
             logURL = URL.createObjectURL(
                 new Blob([JSON.stringify(report, null, 2)], {
                     type: "application/json",

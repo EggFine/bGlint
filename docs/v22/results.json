@@ -1,0 +1,194 @@
+{
+  "auto": {
+    "radial": 0,
+    "log": {
+      "max_loss_vs_auto": 0,
+      "worst": "wall_bricks_plaster-ring-af1-light32",
+      "worse": 0,
+      "over_1pct": 0,
+      "vs_auto": {
+        "pooled": 0.0,
+        "equal_material": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "vs_guarded": {
+        "pooled": -0.9889417524246102,
+        "equal_material": -1.1170476558378957,
+        "ci95": [
+          -2.4438161062980024,
+          0.0
+        ]
+      }
+    },
+    "delta": {
+      "max_loss_vs_auto": 0,
+      "worst": "wall_bricks_plaster-ring-af1-light32",
+      "worse": 0,
+      "over_1pct": 0,
+      "vs_auto": {
+        "pooled": 0.0,
+        "equal_material": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "vs_guarded": {
+        "pooled": -0.4456206892556436,
+        "equal_material": -0.5376796362307201,
+        "ci95": [
+          -1.1006296866760135,
+          0.0
+        ]
+      }
+    },
+    "passed": false
+  },
+  "guarded": {
+    "radial": 3,
+    "log": {
+      "max_loss_vs_auto": 0.15030198407033346,
+      "worst": "wall_bricks_plaster-sphere-af4-light-148",
+      "worse": 3,
+      "over_1pct": 0,
+      "vs_auto": {
+        "pooled": 0.9792574664749032,
+        "equal_material": 1.0632190702757682,
+        "ci95": [
+          0.0,
+          2.384697936832869
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 0.0,
+        "equal_material": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "delta": {
+      "max_loss_vs_auto": 30.28153086934644,
+      "worst": "concrete_block_wall_02-plane-af4-lightNone",
+      "worse": 6,
+      "over_1pct": 3,
+      "vs_auto": {
+        "pooled": 0.44364372104805927,
+        "equal_material": 0.5241371162336296,
+        "ci95": [
+          0.0,
+          1.0876588608052629
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 0.0,
+        "equal_material": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "passed": false
+  },
+  "fixed": {
+    "radial": 9,
+    "log": {
+      "max_loss_vs_auto": 1.2504784964966875,
+      "worst": "exterior_wall_cladding-plane-af4-lightNone",
+      "worse": 12,
+      "over_1pct": 1,
+      "vs_auto": {
+        "pooled": 6.264035365230269,
+        "equal_material": 4.641758352949343,
+        "ci95": [
+          3.246249131312795,
+          8.84871380677713
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 5.337041273919063,
+        "equal_material": 3.578539282673576,
+        "ci95": [
+          1.729673389008135,
+          8.374165726827664
+        ]
+      }
+    },
+    "delta": {
+      "max_loss_vs_auto": 30.28153086934644,
+      "worst": "concrete_block_wall_02-plane-af4-lightNone",
+      "worse": 18,
+      "over_1pct": 8,
+      "vs_auto": {
+        "pooled": 1.4704305628641001,
+        "equal_material": 1.3528367511330242,
+        "ci95": [
+          0.5785035341663747,
+          2.7512305240290247
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 1.0313624164177249,
+        "equal_material": 0.8286996348993946,
+        "ci95": [
+          0.1734099682398793,
+          2.3132528422056486
+        ]
+      }
+    },
+    "passed": false
+  },
+  "supplemental": {
+    "radial": 9,
+    "log": {
+      "max_loss_vs_auto": 1.2504784964966875,
+      "worst": "exterior_wall_cladding-plane-af4-lightNone",
+      "worse": 12,
+      "over_1pct": 1,
+      "vs_auto": {
+        "pooled": 6.264035365230269,
+        "equal_material": 4.641758352949343,
+        "ci95": [
+          3.246249131312795,
+          8.84871380677713
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 5.337041273919063,
+        "equal_material": 3.578539282673576,
+        "ci95": [
+          1.729673389008135,
+          8.374165726827664
+        ]
+      }
+    },
+    "delta": {
+      "max_loss_vs_auto": 30.28153086934644,
+      "worst": "concrete_block_wall_02-plane-af4-lightNone",
+      "worse": 18,
+      "over_1pct": 8,
+      "vs_auto": {
+        "pooled": 1.4704305628641001,
+        "equal_material": 1.3528367511330242,
+        "ci95": [
+          0.5785035341663747,
+          2.7512305240290247
+        ]
+      },
+      "vs_guarded": {
+        "pooled": 1.0313624164177249,
+        "equal_material": 0.8286996348993946,
+        "ci95": [
+          0.1734099682398793,
+          2.3132528422056486
+        ]
+      }
+    },
+    "passed": false
+  }
+}

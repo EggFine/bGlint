@@ -50,8 +50,9 @@
     <small id="scNote" role="status"></small>
     <section id="scHeat" hidden>
         <canvas id="scMap" width="192" height="108" aria-label="每像素高光误差变化"></canvas>
-        <div><b>高光误差变化</b>　<span class="benefit">青色改善</span>　<span class="worse">橙色退化</span>
+        <div><b id="scMapTitle">高光误差变化</b>　<span class="benefit">青色改善</span>　<span class="worse">橙色退化</span>
             <p id="scRisk"></p>
+            <button id="scMotion" aria-pressed="false">查看帧间误差图</button>
             <label>检查帧 <input id="scFrame" type="range" min="1" max="12" value="1"></label>
             <output id="scDetail"></output>
         </div>

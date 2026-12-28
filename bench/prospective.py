@@ -1,6 +1,7 @@
 """Bake the frozen 2.2 cohort and record the paired paths without rerouting between frames."""
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
@@ -80,9 +81,35 @@ def bake(n):
     ]
 
 
+def failures():
+    root = Path(__file__).resolve().parents[1] / "docs/v22"
+    with (root / "choices.csv").open() as f:
+        trial = {
+            r["material"] for r in csv.DictReader(f) if r["supplemental"] == "True"
+        }
+    with (root / "paths.csv").open() as f:
+        return {
+            (
+                r["material"],
+                r["mesh"],
+                int(r["af"]),
+                None if r["light"] == "reverse" else int(r["light"]),
+            )
+            for r in csv.DictReader(f)
+            if r["material"] in trial
+            and any(
+                float(r["test_" + k]) > 1.01 * float(r["auto_" + k])
+                for k in ("log", "delta")
+            )
+        }
+
+
 def measure(page, n, writer):
     peak = load_pair(page, args.bakes / n, "radial")
     for mesh, af, angle in PATHS:
+        if args.recheck and (n, mesh, af, angle) not in args.failures:
+            continue
+        samples = args.recheck or 64
         repeat = 8 if angle == -90 else 2
         page.evaluate(
             """([cfg,reverse])=>{
@@ -96,7 +123,7 @@ def measure(page, n, writer):
                     scAF=af,
                     scLight=angle or 32,
                     scChoice="radial",
-                    scSamples=64,
+                    scSamples=samples,
                     scRepeat=repeat,
                 ),
                 angle is None,
@@ -122,7 +149,7 @@ def measure(page, n, writer):
             af,
             angle,
             repeat,
-            64,
+            samples,
             "reverse" if angle is None else "camera",
             12,
             [1024, 1024],
@@ -130,6 +157,20 @@ def measure(page, n, writer):
             raise ValueError(n)
         if angle is None:
             assert [f["light_degrees"] for f in d["frames"]][::11] == [-148, 32]
+        if args.recheck:
+            page.locator("#scMotion").click()
+            i = int(page.locator("#scFrame").input_value())
+            assert (
+                i >= 2
+                and page.locator("#scMotion").get_attribute("aria-pressed") == "true"
+            )
+            d["motion_heatmap_frame"] = i
+            stem = f"{n}-{mesh}-af{af}-light{angle}"
+            raw = page.locator("#scMap").evaluate("e=>e.toDataURL().split(',')[1]")
+            (args.output / "frames" / (stem + "-motion.png")).write_bytes(
+                base64.b64decode(raw)
+            )
+            page.locator("#scMotion").click()
         archive(page, args.output / "frames", n, d)
         writer.writerow(
             [
@@ -137,7 +178,7 @@ def measure(page, n, writer):
                 mesh,
                 af,
                 angle if angle is not None else "reverse",
-                64,
+                samples,
                 peak,
                 *d["log_rmse"],
                 *d["delta_log_rmse"],
@@ -157,7 +198,17 @@ if __name__ == "__main__":
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--html", type=Path)
     parser.add_argument("--chromium", default=shutil.which("chromium"))
+    parser.add_argument(
+        "--recheck",
+        type=int,
+        choices=(64, 256),
+        help="Only the nine published failures, with motion maps",
+    )
     args = parser.parse_args()
+    if args.recheck:
+        args.failures = failures()
+        if len(args.failures) != 9 or not args.html or args.cli:
+            parser.error("Use a complete published study and existing bakes")
     args.output.mkdir(parents=True, exist_ok=True)
     if args.cli:
         with (
@@ -188,5 +239,6 @@ if __name__ == "__main__":
             page.set_content(args.html.read_text(encoding="utf-8"))
             page.locator("#one").click()
             for n in NAMES:
-                measure(page, n, writer)
+                if not args.recheck or any(n == r[0] for r in args.failures):
+                    measure(page, n, writer)
             browser.close()
