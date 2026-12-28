@@ -285,6 +285,7 @@ with tempfile.TemporaryDirectory() as tmp:
     result = json.loads(run(*files, "--method","ellipse", "--json", "-o",ellipse))
     assert result["shaped"] > 0 and result["layers"] == 2
     assert b"ellipse-xyz-r-q-v1" in ellipse.read_bytes()[:512]
+    assert b"dual-xy-r-weight-v1" not in ellipse.read_bytes()[:512]
     if shutil.which("ktx"):
         subprocess.run(["ktx","validate","--warnings-as-errors",ellipse],check=True)
     run(*files,"--method","ellipse","--format","bc7","-o",dst/"bad.ktx2",ok=False)
@@ -300,3 +301,25 @@ with tempfile.TemporaryDirectory() as tmp:
         assert proposal["local_before"] >= proposal["local_proposal"]
         assert score["highlight"] <= initial["initial_highlight"] and score["motion"] <= initial["initial_motion"]
         run(*files,*params,"--feedback","-o",dst/"rejected.ktx2",ok=False)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from bglint_blender import read_mip
+    assert read_mip(ellipse, 1)[:3] == ("ellipse", 64, 64)
+    for mode in ("dual", "fit", "directional", "radial"):
+        path = dst / ("preview-" + mode + ".ktx2")
+        run(*files, "--method", mode, "-o", path)
+        if mode in ("dual", "fit"):
+            assert read_mip(path, 7)[:3] == ("dual" if mode == "dual" else "single", 1, 1)
+        else:
+            try:
+                read_mip(path, 1)
+            except ValueError:
+                continue
+            raise AssertionError("Angular data was mistaken for a normal map")
+    truncated = dst / "truncated.ktx2"
+    truncated.write_bytes(ellipse.read_bytes()[:-8])
+    for path, lod in [(truncated, 0), (ellipse, 8), (output, 1)]:
+        try:
+            read_mip(path, lod)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid preview input accepted")

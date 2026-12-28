@@ -1,13 +1,34 @@
-#include <bglint/anisotropic.hpp>
+#include "probes.hpp"
 #include <cmath>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 using namespace bglint;
 static void check(bool ok) {
     if (!ok)
         throw std::runtime_error("ellipse check failed");
 }
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--reference") {
+        std::cout << std::setprecision(15);
+        for (auto p : lightingProbes()) {
+            for (auto a : {p.material.material, p.material.stretch})
+                for (auto c : a)
+                    std::cout << int(c) / 255.0 << ' ';
+            for (auto a : {p.view, p.light})
+                std::cout << a[0] << ' ' << a[1] << ' ' << a[2] << " 0 ";
+            std::cout << anisotropicResponse(p.material, p.view, p.light) << '\n';
+        }
+        std::vector<Texel> input;
+        for (unsigned i = 0; i < 32 * 8; ++i)
+            input.push_back(
+                {float(int(i % 19) - 9) / 32, float(int(i % 17) - 8) / 16, 1, float(i % 91) / 91});
+        for (const auto& level : bake(input, 32, 8, {Method::vmf}))
+            for (auto p : level.pixels)
+                std::cout << p.x << ' ' << p.y << ' ' << p.z << ' ' << p.roughness << '\n';
+        return 0;
+    }
     std::vector<Texel> tile(15);
     auto flat = bakeAnisotropic(tile, 5, 3);
     check(flat.size() == 3 && flat[1].width == 2 && flat.back().height == 1);

@@ -105,6 +105,7 @@ jobs:
       - run: python bench/timing_report.py docs/v09/software-timing.json
       - run: python bench/radial_report.py docs/v10
       - run: python bench/frame_report.py docs/v10
+      - run: python bench/guard_report.py
 
   studio:
     runs-on: ubuntu-24.04
@@ -157,6 +158,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: sudo apt-get update && sudo apt-get install -y glslang-tools libvulkan-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install wgpu==0.33.0
       - name: Run compute and shader parity tests on Mesa
         run: |
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp*.json' | head -1)"
@@ -164,6 +169,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBGLINT_VULKAN=ON
           cmake --build build --parallel 4
           ctest --test-dir build -R vulkan --output-on-failure
+          WGPU_BACKEND_TYPE=Vulkan python tests/webgpu.py build/bglint_ellipse_tests
           cmake --install build --prefix prefix
           prefix/bin/bglint_vk examples/normal.png examples/roughness.png out.ktx2 hierarchical
           cmake -S tests/consumer -B client -DCMAKE_PREFIX_PATH="$PWD/prefix" -DCMAKE_BUILD_TYPE=Release

@@ -78,7 +78,7 @@ Bytes header(std::span<const Size> levels, unsigned layers, unsigned format = 37
     const Bytes dfd = descriptor(format);
     std::string writer = std::string("KTXwriter") + '\0' + "bGlint " BGLINT_VERSION;
     Bytes metadata;
-    if (layers == 2)
+    if (layers == 2 && tag.empty())
         writer += " (dual-xy-r-weight-v1)";
     if (!tag.empty())
         writer += " (" + std::string(tag) + ")";
