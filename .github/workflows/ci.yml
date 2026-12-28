@@ -151,3 +151,21 @@ jobs:
           name: bGlint-${{ steps.package.outputs.version }}-Studio
           path: out/
           if-no-files-found: error
+
+  vulkan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools libvulkan-dev mesa-vulkan-drivers
+      - name: Run compute and shader parity tests on Mesa
+        run: |
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp*.json' | head -1)"
+          test -f "$VK_ICD_FILENAMES"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBGLINT_VULKAN=ON
+          cmake --build build --parallel 4
+          ctest --test-dir build -R vulkan --output-on-failure
+          cmake --install build --prefix prefix
+          prefix/bin/bglint_vk examples/normal.png examples/roughness.png out.ktx2 hierarchical
+          cmake -S tests/consumer -B client -DCMAKE_PREFIX_PATH="$PWD/prefix" -DCMAKE_BUILD_TYPE=Release
+          cmake --build client
+          ctest --test-dir client --output-on-failure

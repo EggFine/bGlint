@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(bGlint VERSION 1.4.0 LANGUAGES CXX)
+project(bGlint VERSION 1.5.0 LANGUAGES CXX)
 
 option(BGLINT_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(BGLINT_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -90,6 +90,11 @@ if(BGLINT_TESTS)
         add_test(NAME cli COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.py $<TARGET_FILE:bglint>)
     endif()
+endif()
+
+option(BGLINT_VULKAN "Build optional Vulkan compute support" OFF)
+if(BGLINT_VULKAN)
+    include(cmake/Compute.cmake)
 endif()
 
 # The engine is a local opt-in dependency, never linked into the core or CLI.

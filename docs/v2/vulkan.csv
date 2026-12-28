@@ -1,0 +1,5 @@
+method,size,levels,device,software,driver,host_bake_ms,elapsed_s,peak_rss_kib,bytes
+vmf,4096,13,SwiftShader Device (Subzero),True,20971520,1218.34,3.12,460108,89478996
+vmf,8192,14,SwiftShader Device (Subzero),True,20971520,3240.22,11.09,1749980,357914476
+hierarchical,4096,13,SwiftShader Device (Subzero),True,20971520,2184.98,3.43,460140,89478996
+hierarchical,8192,14,SwiftShader Device (Subzero),True,20971520,8514.47,13.36,1749960,357914476

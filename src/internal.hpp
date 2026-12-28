@@ -240,6 +240,7 @@ void reduce(const Level& src, std::span<Output> levels, unsigned threads, Filter
     work();
 }
 
+void normalizePixels(Level& image);
 std::vector<Level> buildMips(const Level& base, Options options);
 Level normalized(std::span<const Texel> input, std::uint32_t w, std::uint32_t h);
 } // namespace bglint::detail

@@ -1,0 +1,75 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "bglint.glsl"
+layout(local_size_x=64) in;
+layout(push_constant) uniform Config {uint mode;uint width;uint cols;uint rows;uint count;} pc;
+layout(std430,set=0,binding=0) readonly buffer Source {vec4 src[];};
+struct Output {vec4 material;vec4 mean;};
+layout(std430,set=0,binding=1) writeonly buffer Target {Output dst[];};
+
+vec3 unitZ(vec3 a) {return dot(a,a)>1e-18? normalize(a):vec3(0,0,1);}
+float loss(float r,vec3 goal) {
+    // For V=N and three fixed half-angle rings, evaluate once per ring.
+    vec3 nz=vec3(1.0,0.984807753,0.906307787);
+    vec3 lz=vec3(1.0,0.939692621,0.642787610);
+    float a2=r*r*r*r;
+    vec3 d=vec3(1.0)-nz*nz+nz*nz*a2;
+    vec3 g=lz+sqrt(lz*lz*(1.0-a2)+a2);
+    vec3 e=log(1.0+0.5*lz*a2/(3.14159265359*d*d*g))-goal;
+    return dot(e,e);
+}
+float fit(vec4 children[4],vec3 n) {
+    float s=1.0/(1.0+n.z);
+    vec3 t=vec3(1.0-n.x*n.x*s,-n.x*n.y*s,-n.x);
+    vec3 b=vec3(t.y,1.0-n.y*n.y*s,-n.y);
+    vec3 goal=vec3(0);
+    for(int k=0;k<4;k++){
+        vec3 m=children[k].xyz;float r=children[k].w;
+        goal.x+=0.25*glintGGX(m,r,n,n,n);
+        for(int j=0;j<4;j++){
+            vec3 u=j==0?t:(j==1?b:(j==2?-t:-b));
+            goal.y+=0.0625*glintGGX(m,r,n,n*0.939692621+u*0.342020143,n*0.984807753+u*0.173648178);
+            goal.z+=0.0625*glintGGX(m,r,n,n*0.642787610+u*0.766044443,n*0.906307787+u*0.422618262);
+        }
+    }
+    goal=log(1.0+goal);
+    float best=0.075,d=loss(best,goal);
+    // A coarse sweep followed by a local refinement also covers broad lobes.
+    for(int i=1;i<=16;i++){
+        float r=0.075+float(i)*(0.925/16.0),l=loss(r,goal);
+        if(l<d){best=r;d=l;}
+    }
+    for(float stepSize=0.02890625;stepSize>0.0019;stepSize*=0.5){
+        float a=max(0.075,best-stepSize),b0=min(1.,best+stepSize);
+        float x=loss(a,goal),y=loss(b0,goal);
+        if(min(x,y)<d){best=x<y?a:b0;d=min(x,y);}
+    }
+    return best;
+}
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=pc.count)return;
+    if(pc.mode==3u){
+        vec4 m=src[4u*i];
+        float r=glintEvaluateEllipse(m,src[4u*i+1u].xy,src[4u*i+2u].xyz,src[4u*i+3u].xyz);
+        dst[i].material=vec4(r);
+        return;
+    }
+    uint dw=pc.width/pc.cols,origin=i/dw*pc.rows*pc.width+(i%dw)*pc.cols;
+    vec4 values[4];
+    for(uint j=0;j<4;j++)
+        values[j]=src[origin+(j%2u)*(pc.cols-1u)+(j/2u)*(pc.rows-1u)*pc.width];
+    vec4 avg=(values[0]+values[1]+values[2]+values[3])*.25;
+    vec3 n=unitZ(avg.xyz);
+    float rho=clamp(length(avg.xyz),0.,1.),r=avg.w;
+    if(pc.mode==1u && rho<1.-1.e-7){
+        float inv=rho>0.?(1.-rho*rho)/(rho*(3.-rho*rho)):1.;
+        r=min(1.,sqrt(sqrt(r*r*r*r+min(.5*inv,.04))));
+    }else if(pc.mode==2u){
+        if(!all(equal(values[0],values[1]))||!all(equal(values[0],values[2]))||!all(equal(values[0],values[3])))
+            r=fit(values,n);
+    }
+    vec4 outputValue=vec4(n,r);
+    dst[i].material=outputValue;
+    dst[i].mean=pc.mode==2u?outputValue:avg;
+}
