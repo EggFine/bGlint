@@ -85,10 +85,8 @@ def archive(page, folder, name, data):
     (folder / (stem+".json")).write_text(json.dumps(data, indent=2)+"\n", encoding="utf-8")
 
 
-def run(page, args, name, writer):
-    folder = args.bakes / name
+def load_pair(page, folder, method):
     peak = json.loads((folder / 'auto.json').read_bytes())['assessment']['single']
-    method = 'radial' if args.case == 'radial' else 'directional'
     page.evaluate("""() => {
         const i = document.createElement('input');
         i.type='file'; i.multiple=true; i.id='loadBakes'; document.body.append(i);
@@ -102,6 +100,13 @@ def run(page, args, name, writer):
         Scene.set(modes.map(m=>m===method?alt:base));
         el('scTAA').checked=false; el('scBase').value='single'; el('openScene').click();
     }""", [peak, method])
+    return peak
+
+
+def run(page, args, name, writer):
+    folder = args.bakes / name
+    method = 'radial' if args.case == 'radial' else 'directional'
+    peak = load_pair(page, folder, method)
     for mesh, af, light, samples in tracks(name):
         if args.risks and (name, mesh, af, light, samples) not in args.risks:
             continue

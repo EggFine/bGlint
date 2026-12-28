@@ -30,10 +30,11 @@ GuardReasons explain(const Inspection& s) {
     r.motion = s.motion[1] < s.motion[0];
     return r;
 }
-Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
+static Inspection sampleProbes(const AdaptiveChain& chain, const DirectionalChain& radial, bool extra) {
     using namespace detail;
     Inspection report;
-    report.legacy = auditRadial(chain, radial);
+    if (!extra)
+        report.legacy = auditRadial(chain, radial);
     const auto& base = chain.dual.base;
     const auto mips = chain.singleMips(chain.assessment.single);
     const Packed original(base, mips);
@@ -44,9 +45,9 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
     alt.reserve(original.pixels.size());
     for (auto& l : radial.levels)
         alt.insert(alt.end(), l.pixels.begin(), l.pixels.end());
-    constexpr unsigned count = 64;
+    const unsigned count = extra ? 128 : 64;
 
-    for (unsigned pass = 0; pass < 2; ++pass) {
+    for (unsigned pass = extra ? 2u : 0u; pass < (extra ? 3u : 2u); ++pass) {
 
         for (unsigned aspect : {1u, 4u})
             for (unsigned dir = 0; dir < 4; ++dir)
@@ -54,9 +55,9 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
                     for (double target : {.75, 1.75, 3.25}) {
                         Exposure e{};
                         e.aspect = aspect;
-                        e.bearing = dir * 90. + (pass ? 62. : 28.);
-                        e.light = side * (pass ? 54. : 43.);
-                        e.view = pass ? 72. : 61.;
+                        e.bearing = dir * 90. + (extra ? 45. : pass ? 62. : 28.);
+                        e.light = side * (extra ? 49. : pass ? 54. : 43.);
+                        e.view = extra ? 66. : pass ? 72. : 61.;
                         e.lod = std::min(double(mips.size()), target);
                         const Light ray(e.view, e.light, e.bearing);
                         const auto l = std::size_t(e.lod);
@@ -127,7 +128,33 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
     }
     // Require agreement on both disjoint sets, constrain outliers, and
     // do not switch layouts for imperceptibly small numerical differences.
-    report.radial = explain(report).accepted();
+    if (!extra)
+        report.radial = explain(report).accepted();
     return report;
+}
+Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
+    return sampleProbes(chain, radial, false);
+}
+GuardStudy studyGuard(const AdaptiveChain& chain, const DirectionalChain& radial,
+                      const Inspection& baseline) {
+    const auto r = explain(baseline);
+    GuardStudy s{};
+    s.fixed = s.supplemental = r.accepted();
+    const auto& a = r.passes[0];
+    const auto& b = r.passes[1];
+    // Keep every existing acceptance. Only recheck marginal refusals.
+    if (s.fixed || !r.legacy || !r.highlight || !r.motion || baseline.risky > 12 ||
+        (a.accepted == b.accepted && baseline.risky <= 6))
+        return s;
+    s.fixed = a.gain + b.gain > .02 && a.stability + b.stability > 0;
+    if (!s.fixed)
+        return s;
+    auto extra = sampleProbes(chain, radial, true);
+    s.count = unsigned(extra.probes.size());
+    s.risks = extra.risky;
+    s.gain = (extra.highlight[0] - extra.highlight[1]) / std::max(.001, extra.highlight[0]);
+    s.stability = (extra.motion[0] - extra.motion[1]) / std::max(.001, extra.motion[0]);
+    s.supplemental = s.risks <= 6 && s.gain > .01 && s.stability > 0;
+    return s;
 }
 } // namespace bglint

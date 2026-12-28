@@ -28,6 +28,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             correction, two lobes, automatic selection, variance
                             or area average
   --method ellipse          Two-layer anisotropic GGX, use glintEllipse
+  --guard-study             Evaluate frozen candidates with --method guarded --json, no output change
   --method guarded          Inspect radial vs single, export one with layout in JSON
   --method radial           Single RGBA8, normal length stores tail correction (glintRadial)
   --method directional      Single RGBA8 (normal XY, off-peak R, peak R)
@@ -64,6 +65,7 @@ struct Args {
     std::string roughOutput, islands;
     std::string_view address;
     unsigned padding = 1, atlasTaps = 0;
+    bool study = false;
     bool explicitPadding = false;
     std::string_view format = "rgba8";
     bool feedback = false, perceptual = false;
@@ -82,6 +84,10 @@ Args parse(int argc, char** argv) {
     a.roughness = argv[2];
     for (int i = 3; i < argc; ++i) {
         const std::string key = argv[i];
+        if (key == "--guard-study") {
+            a.study = true;
+            continue;
+        }
         if (key == "--json") {
             a.json = true;
             continue;
@@ -177,6 +183,8 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
+    if (a.study && (a.method != "guarded" || !a.json))
+        throw std::invalid_argument("--guard-study requires guarded JSON");
     if ((a.method == "guarded" || a.method == "ellipse") && a.format != "rgba8")
         throw std::invalid_argument("Guarded and ellipse require RGBA8");
     if (a.atlasTaps) {
@@ -384,22 +392,34 @@ int main(int argc, char** argv) try {
         const auto source =
             bakeAdaptive(src.pixels, src.width, src.height, {{args.options.threads}, false});
         const auto radial = makeRadial(source, args.options.threads);
+        const auto started = elapsed();
         auto audit = inspect(source, radial);
         const auto ms = elapsed();
+        GuardStudy study{};
+        if (args.study)
+            study = studyGuard(source, radial, audit);
+        const auto extra = elapsed() - ms;
         if (audit.radial)
             cli::write_ktx2(args.output, radial);
         else
             cli::write_ktx2(args.output,
                             cli::SingleView{source.dual.base, source.singleMips(radial.peak)});
         const auto layout = audit.radial ? "radial-xyz-peak-v1" : "single-xyz-r-v1";
-        if (args.json)
+        if (args.json) {
             std::cout << R"({"schema":5,"method":"guarded","layout":")" << layout
                       << R"(","peak_source":")" << cli::name(radial.peak) << R"(","width":)"
                       << src.width << R"(,"height":)" << src.height << R"(,"layers":1,"levels":)"
                       << radial.levels.size() << R"(,"bytes":)"
                       << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms
-                      << R"(,"inspection":)" << cli::inspectionJson(audit) << "}\n";
-        else
+                      << R"(,"inspection":)" << cli::inspectionJson(audit);
+            if (args.study)
+                std::cout << std::boolalpha << R"(,"study":{"fixed":)" << study.fixed
+                          << R"(,"supplemental":)" << study.supplemental << R"(,"count":)"
+                          << study.count << R"(,"risks":)" << study.risks << R"(,"gain":)" << study.gain
+                          << R"(,"stability":)" << study.stability << R"(,"inspect_ms":)"
+                          << ms - started << R"(,"extra_ms":)" << extra << '}';
+            std::cout << "}\n";
+        } else
             std::cout << args.output << "  " << layout << "  "
                       << (audit.radial ? "glintRadial" : "glintSingle") << "\n";
     } else if (args.method == "directional" || args.method == "radial") {

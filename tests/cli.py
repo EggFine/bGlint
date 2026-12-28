@@ -284,6 +284,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 0 <= inspection["worst_probe"] < 96
     assert inspection["checks"]["risks"] == (inspection["risky"] <= 6)
     assert inspection["checks"]["legacy"] == (inspection["legacy_risky"] <= 2)
+    experimental = json.loads(run(*files, "--method", "guarded", "--json","--guard-study","-o",dst/"study.ktx2"))
+    assert experimental["inspection"] == inspection and experimental["study"]["count"] in (0,48)
+    assert (dst/"study.ktx2").read_bytes() == (dst/"choice.ktx2").read_bytes()
+    run(*files,"--guard-study","--json","-o",dst/"bad.ktx2",ok=False)
     assert len(inspection["probes"]) == 96 and choice["schema"] == 5
     assert all(0 <= x < 1 for p in inspection["probes"] for x in p["uv"])
     args = ["--method","radial"] if inspection["use_radial"] else ["--method","auto","--max-layers","1"]

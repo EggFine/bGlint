@@ -31,4 +31,13 @@ struct GuardReasons {
 // Matched, independent checks after quantization and trilinear filtering.
 // A refusal means the caller must export the original single chain and shader.
 [[nodiscard]] Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial);
+// Offline study only. The exported layout remains controlled by inspect().
+struct GuardStudy {
+    bool fixed = false, supplemental = false;
+    unsigned count = 0, risks = 0;
+    double gain = 0, stability = 0;
+};
+// baseline must be the inspection for this pair.
+[[nodiscard]] GuardStudy studyGuard(const AdaptiveChain& chain, const DirectionalChain& radial,
+                                    const Inspection& baseline);
 } // namespace bglint
