@@ -40,6 +40,16 @@ const Diagnosis = (() => {
         el("diagName").textContent = labels[chosen] + "　/　" + (a.use_radial ? "glintRadial" : "glintSingle");
         el("diagWhy").textContent = (a.use_radial ? "两组采样均通过复核。" : "径向拟合未通过全部复核，保留常规单层。") +
             "风险组 " + a.risky + " / " + a.probes.length + "，基础预检 " + a.legacy_risky + " / 16。";
+        const pct = x => (x*100).toFixed(2) + "%";
+        if (a.passes) {
+            const describe = {legacy:"基础预检超过 2", risks:"风险组超过 6", highlight:"高光收益不足", motion:"移动误差未降"};
+            const veto = Object.keys(describe).filter(k => !a.checks[k]).map(k => describe[k]);
+            el("diagWhy").textContent += " 两组" + (a.agreement ? "一致" : "有分歧") + "。 " +
+                a.passes.map((p,i) => (i ? "B" : "A") + (p.accepted ? " 通过 " : " 否决 ") +
+                    pct(p.gain) + " / " + pct(p.stability)).join("，") +
+                "。整体降幅（高光 / 移动） " + pct(-change(a.highlight)) + " / " + pct(-change(a.motion)) +
+                (veto.length ? "。另有否决项　" + veto.join("、") : "。");
+        }
         el("hitImage").src = thumbs[0];
         const grid = el("probes");
         grid.replaceChildren();
@@ -61,7 +71,7 @@ const Diagnosis = (() => {
                 btn.className = h > .05 || m > .08 ? "risk" : h < 0 && m < 0 ? "win" : "";
                 btn.onclick = () => showProbe(btn, p);
                 const severity = Math.max(h / .05, m / .08);
-                if (severity > peak) {
+                if (a.worst_probe === undefined ? severity > peak : p === a.probes[a.worst_probe]) {
                     peak = severity;
                     initial = btn;
                 }

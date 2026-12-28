@@ -427,6 +427,7 @@ const Scene = (() => {
         left = el("scBase").value;
         if (left === "single") left = assessment.single;
         selected = choice.value;
+        if (selected === "single") selected = assessment.single;
         if (selected === "auto") selected = oneLayer ? assessment.single : assessment.selected;
         el("scLeft").textContent = labels[left];
         el("scRight").textContent = labels[selected];
@@ -824,7 +825,7 @@ const Scene = (() => {
                 await new Promise(requestAnimationFrame);
                 if (job !== ticket || !dialog.open) return;
                 const [theta, phi] = sweep ? [yaw, pitch] : pose(i, frames);
-                const degrees = sweep ? 32 - (180 * i) / (frames - 1) : Number(el("scLight").value);
+                const degrees = sweep ? (sweep < 0 ? -148 + (180*i)/(frames-1) : 32 - (180*i)/(frames-1)) : Number(el("scLight").value);
                 const map = new Float32Array(w * h);
                 heat.push(map);
                 drawMesh(camera(theta, phi), [0, 0], true, null, degrees);
@@ -906,7 +907,7 @@ const Scene = (() => {
                 overlap: pairs,
                 log_rmse: rms,
                 delta_log_rmse: delta,
-                path: sweep ? "light" : "camera",
+                path: sweep < 0 ? "reverse" : sweep ? "light" : "camera",
                 frames: path,
             };
             if (sweep) report.light_degrees = null;
@@ -1067,12 +1068,14 @@ const Scene = (() => {
         refresh();
     };
     timingButton.onclick = profile;
-    el("scSweep").onclick = () => {
+    el("scSweep").onclick = () => sweepLight(1);
+    el("scReverse").onclick = () => sweepLight(-1);
+    function sweepLight(direction) {
         el("scBase").value = "single";
         choice.value = "radial";
         update();
-        if (!run.disabled) measure(true);
-    };
+        if (!run.disabled) measure(direction);
+    }
     run.onclick = () => measure();
     return {
         set(value) {

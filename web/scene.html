@@ -16,17 +16,18 @@
                 <label for="scSplit">分界线</label>
                 <input type="range" id="scSplit" aria-label="分界线" min="0" max="100" value="50">
                 <button id="scGrazing" title="单层推荐和角度拟合，斜视平面，同向光，自动测量">斜视对比</button>
+                <button id="scReverse" title="固定镜头，光源从 −148° 反向扫到 32°">反向扫光</button>
                 <button id="scSweep" title="固定镜头，光源转过 180°，比较单层推荐和径向拟合">径向扫光</button>
                 <button id="scReset">重置镜头</button>
             </div>
         </div>
         <section class="sceneControls" aria-label="渲染参数">
             <label>模型<select id="scMesh">
-                <option value="ring">金属环</option><option value="bottle">水瓶 · Microsoft</option>
+                <option value="sphere">球面</option><option value="ring" selected>金属环</option><option value="bottle">水瓶 · Microsoft</option>
                 <option value="plane">斜视平面</option></select></label>
             <label>左侧<select id="scBase"><option value="box">面积平均</option><option value="vmf">vMF</option><option value="fit">原单峰</option><option value="single">单层推荐</option></select></label>
             <label>右侧<select id="scChoice">
-                <option value="auto">自动推荐</option><option value="radial">径向拟合</option><option value="directional">角度拟合</option><option value="joint">联合校正</option>
+                <option value="auto">自动推荐</option><option value="single">单层推荐</option><option value="radial">径向拟合</option><option value="directional">角度拟合</option><option value="joint">联合校正</option>
                 <option value="refine">校正单峰</option><option value="dual">双峰拟合</option>
                 <option value="vmf">vMF</option><option value="box">面积平均</option>
                 <option value="bc" disabled>压缩结果</option></select></label>

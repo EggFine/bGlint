@@ -278,6 +278,12 @@ with tempfile.TemporaryDirectory() as tmp:
     files = [ex/"normal.png", ex/"roughness.png"]
     choice = json.loads(run(*files, "--method", "guarded", "--json","-o",dst/"choice.ktx2"))
     inspection = choice["inspection"]
+    votes = [p["accepted"] for p in inspection["passes"]]
+    assert len(votes) == 2 and inspection["agreement"] == (votes[0] == votes[1])
+    assert inspection["use_radial"] == (all(votes) and all(inspection["checks"].values()))
+    assert 0 <= inspection["worst_probe"] < 96
+    assert inspection["checks"]["risks"] == (inspection["risky"] <= 6)
+    assert inspection["checks"]["legacy"] == (inspection["legacy_risky"] <= 2)
     assert len(inspection["probes"]) == 96 and choice["schema"] == 5
     assert all(0 <= x < 1 for p in inspection["probes"] for x in p["uv"])
     args = ["--method","radial"] if inspection["use_radial"] else ["--method","auto","--max-layers","1"]

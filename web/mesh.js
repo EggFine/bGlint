@@ -40,6 +40,11 @@ function sceneMesh(name) {
                 v = j / nv;
             if (plane) {
                 vertices.push(5 * u - 2.5, 0, 2.5 - 5 * v, 0, 1, 0, 1, 0, 0, 1, u, v);
+            } else if (name === "sphere") {
+                // UV sphere with a split seam and stable tangents even at the poles.
+                const a = 2 * Math.PI * u, b = Math.PI * (v - 0.5);
+                const x = Math.cos(a), y = Math.sin(a), c = Math.cos(b), s = Math.sin(b);
+                vertices.push(c*x, c*y, s, c*x, c*y, s, -y, x, 0, 1, u, v);
             } else {
                 const a = 2 * Math.PI * u,
                     b = 2 * Math.PI * v;

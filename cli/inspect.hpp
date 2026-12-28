@@ -12,6 +12,19 @@ inline std::string inspectionJson(const Inspection& s) {
     pair(s.highlight);
     out << R"(,"motion":)";
     pair(s.motion);
+    const auto why = explain(s);
+    out << R"(,"passes":[)";
+    for (int i = 0; i < 2; ++i) {
+        const auto& p = why.passes[i];
+        if (i)
+            out << ',';
+        out << R"({"accepted":)" << p.accepted << R"(,"gain":)" << p.gain << R"(,"stability":)"
+            << p.stability << '}';
+    }
+    out << R"(],"agreement":)" << (why.passes[0].accepted == why.passes[1].accepted)
+        << R"(,"worst_probe":)" << why.worst << R"(,"checks":{"legacy":)" << why.legacy
+        << R"(,"risks":)" << why.risks << R"(,"highlight":)" << why.highlight << R"(,"motion":)"
+        << why.motion << '}';
     out << R"(,"probes":[)";
     bool first = true;
     for (const auto& p : s.probes) {

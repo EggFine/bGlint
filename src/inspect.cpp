@@ -1,6 +1,35 @@
 #include "probe.hpp"
 #include <bglint/inspect.hpp>
 namespace bglint {
+GuardReasons explain(const Inspection& s) {
+    if (s.probes.size() != 96)
+        throw std::invalid_argument("Expected two sets of 48 probes");
+    GuardReasons r{};
+    double peak = -std::numeric_limits<double>::infinity();
+    auto change = [](const double (&v)[2]) { return (v[1] - v[0]) / std::max(.001, v[0]); };
+    for (std::size_t i = 0; i < s.probes.size(); ++i) {
+        auto& p = r.passes[i / 48];
+        const auto& e = s.probes[i];
+        const double h = change(e.highlight), m = change(e.motion);
+        p.gain -= h;
+        p.stability -= m;
+        const auto score = std::max(h / .05, m / .08);
+        if (score > peak) {
+            peak = score;
+            r.worst = i;
+        }
+    }
+    for (auto& p : r.passes) {
+        p.accepted = p.gain > 0 && p.stability > 0;
+        p.gain /= 48;
+        p.stability /= 48;
+    }
+    r.legacy = s.legacy.risky <= 2;
+    r.risks = s.risky <= 6;
+    r.highlight = s.highlight[1] + 1e-6 < s.highlight[0];
+    r.motion = s.motion[1] < s.motion[0];
+    return r;
+}
 Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
     using namespace detail;
     Inspection report;
@@ -16,9 +45,9 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
     for (auto& l : radial.levels)
         alt.insert(alt.end(), l.pixels.begin(), l.pixels.end());
     constexpr unsigned count = 64;
-    bool both = true;
+
     for (unsigned pass = 0; pass < 2; ++pass) {
-        double gain = 0, stability = 0;
+
         for (unsigned aspect : {1u, 4u})
             for (unsigned dir = 0; dir < 4; ++dir)
                 for (int side : {-1, 1})
@@ -86,13 +115,11 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
                             return (v[1] - v[0]) / std::max(.001, v[0]);
                         };
                         const auto h = change(e.highlight), m = change(e.motion);
-                        gain -= h;
-                        stability -= m;
+
                         if (h > .05 || m > .08)
                             ++report.risky;
                         report.probes.push_back(e);
                     }
-        both = both && gain > 0 && stability > 0;
     }
     for (int i = 0; i < 2; ++i) {
         report.highlight[i] /= report.probes.size();
@@ -100,9 +127,7 @@ Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
     }
     // Require agreement on both disjoint sets, constrain outliers, and
     // do not switch layouts for imperceptibly small numerical differences.
-    report.radial = both && report.legacy.risky <= 2 && report.risky <= 6 &&
-                    report.highlight[1] + 1e-6 < report.highlight[0] &&
-                    report.motion[1] < report.motion[0];
+    report.radial = explain(report).accepted();
     return report;
 }
 } // namespace bglint
