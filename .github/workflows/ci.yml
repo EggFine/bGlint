@@ -66,6 +66,7 @@ jobs:
       - run: python bench/scene_report.py docs/v08/scene.csv
       - run: python bench/directional_report.py docs/v09 --legacy docs/v08/scene.csv
       - run: python bench/timing_report.py docs/v09/software-timing.json
+      - run: python bench/radial_report.py docs/v10
 
   studio:
     runs-on: ubuntu-24.04
