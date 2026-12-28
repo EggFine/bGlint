@@ -77,7 +77,19 @@ def bake(n):
         a["risky"],
         a["legacy_risky"],
         not a["agreement"],
-        *s.values(),
+        *(
+            s[k]
+            for k in (
+                "fixed",
+                "supplemental",
+                "count",
+                "risks",
+                "gain",
+                "stability",
+                "inspect_ms",
+                "extra_ms",
+            )
+        ),
     ]
 
 

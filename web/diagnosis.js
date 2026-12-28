@@ -30,6 +30,20 @@ const Diagnosis = (() => {
         el("diagStats").textContent = btn.title + "\n高光误差　" + pair(p.highlight) +
             "　　 移动误差　" + pair(p.motion);
     }
+    el("diagExport").onclick = () => {
+        if (!assessment) return;
+        const a = assessment.inspection;
+        const data = {
+            schema: "bglint-local-1", version: assets.version,
+            radial: a.use_radial, risk_count: a.risky, legacy_count: a.legacy_risky,
+            votes: a.passes.map(p => p.accepted), highlight: a.highlight, motion: a.motion
+        };
+        const link = document.createElement("a");
+        link.download = "bGlint-diagnostics.json";
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    };
     el("diagnose").onclick = () => {
         if (!assessment) return;
         const a = assessment.inspection, chosen = a.use_radial ? "radial" : assessment.single;
@@ -50,6 +64,7 @@ const Diagnosis = (() => {
                 "。整体降幅（高光 / 移动） " + pct(-change(a.highlight)) + " / " + pct(-change(a.motion)) +
                 (veto.length ? "。另有否决项　" + veto.join("、") : "。");
         }
+        if (a.use_radial) el("diagWhy").textContent += " 移动光源仍可能退化，建议在 3D 场景中反向扫光复核。";
         el("hitImage").src = thumbs[0];
         const grid = el("probes");
         grid.replaceChildren();

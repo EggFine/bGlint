@@ -22,6 +22,11 @@ with tempfile.TemporaryDirectory() as stage:
     add()
     d.update(
         renderer="fixture",
+        mesh="plane",
+        anisotropy=4,
+        repeat=2,
+        light_degrees=32,
+        texture_size=[1024, 1024],
         software_renderer_detected=False,
         clock=GPU,
         device_class="integrated",

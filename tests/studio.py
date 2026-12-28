@@ -86,6 +86,17 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#validation").click()
     study = page.frame_locator("#studyFrame")
     study.locator("#summary strong").first.wait_for()
+    assert study.locator("tbody tr").count() == 120
+    assert study.locator("#summary strong").first.text_content() == "+6.264%"
+    assert study.locator("#summary strong").last.text_content() == "9 / 12"
+    study.locator("#metric").select_option(index=1)
+    assert study.locator("#summary strong").nth(1).text_content() == "-30.282%"
+    if screenshots:
+        loc("#study").screenshot(path=screenshots / "blind.png")
+    study.locator("#candidate").select_option("baseline")
+    assert study.locator("#summary strong").first.text_content() == "+1.031%"
+    study.locator("#metric").select_option(index=0)
+    study.locator("nav button").first.click()
     assert study.locator("tbody tr").count() == 80
     assert study.locator("#summary strong").first.text_content() == "+2.763%"
     study.locator("#suite").select_option("1")
@@ -100,7 +111,7 @@ def test(page, html, native, folder, screenshots, url=None):
     study.locator("nav button").nth(1).click()
     assert study.locator("#summary strong").last.text_content() == "4 / 8"
     study.locator("nav button").nth(2).click()
-    assert study.locator("#summary strong").last.text_content() == "1 / 4"
+    assert study.locator("#summary strong").last.text_content() == "3 / 12"
     loc("#study .close").click()
     loc("#results").click()
     scores(tracks)
@@ -211,6 +222,10 @@ def test(page, html, native, folder, screenshots, url=None):
     assert native_info["use_radial"] == inspect["use_radial"]
     assert native_info["risky"] == inspect["risky"]
     loc("#diagnose").click()
+    local = json.loads(save("diagExport","small.json").read_bytes())
+    assert set(local) == {"schema","version","radial","risk_count","legacy_count","votes","highlight","motion"}
+    assert local["votes"] == [p["accepted"] for p in inspect["passes"]]
+    assert local["radial"] == native_info["use_radial"]
     assert loc("#probes button").count() == len(inspect["probes"]) == 96
     loc("#probes button").nth(25).click()
     assert "LOD" in loc("#diagStats").text_content()

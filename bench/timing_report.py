@@ -10,7 +10,8 @@ from statistics import median
 GPU = "EXT_disjoint_timer_query_webgl2"
 SYNC = "cpu_sync_readpixels"
 SOFTWARE = re.compile(
-    r"swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render", re.I
+    r"swiftshader|llvmpipe|softpipe|software|microsoft basic render|\bwarp\b|lavapipe",
+    re.I,
 )
 
 
@@ -96,6 +97,17 @@ def merge(files):
         try:
             d = json.loads(path.read_bytes())
             validate(d, True)
+            if (
+                d["mesh"] not in ("sphere", "bottle", "ring", "plane")
+                or d["anisotropy"] != 4
+                or d["repeat"] != 2
+                or d["light_degrees"] != 32
+                or len(d["texture_size"]) != 2
+                or any(
+                    type(k) is not int or not 1 <= k <= 8192 for k in d["texture_size"]
+                )
+            ):
+                raise ValueError("Unexpected device workload")
             if any(
                 not isinstance(d[k], str) or not d[k].strip()
                 for k in (

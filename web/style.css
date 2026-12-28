@@ -1252,6 +1252,8 @@ pre {
 #diagnosis { width:min(880px,96vw); }
 #diagnosis h2 { margin:0; }
 #diagnosis .diagTop { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; }
+.diagExport { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
+.diagExport button { padding:6px 10px; font-size:12px; }
 #diagName { font:600 20px/1.8 var(--mono); }
 #diagWhy, #diagBudget, #diagnosis small, #diagUV { font-size:12px; color:#b4bdc4; }
 #guardDownload { padding:10px 16px; font-weight:600; background:var(--lime); border-radius:8px; text-decoration:none; color:#1b2408; }

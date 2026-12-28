@@ -52,3 +52,15 @@ The [0.9 additional set](bench/angles.txt) references eight more CC0 pairs from 
 The optional HDR benchmarks use [Studio Small 08](https://polyhaven.com/a/studio_small_08)
 and [Venice Sunset](https://polyhaven.com/a/venice_sunset) from Poly Haven
 ([CC0](https://polyhaven.com/license)). The panorama files are downloaded only on request.
+
+## 2.1–2.4 verification assets
+
+[Poly Haven](https://polyhaven.com/license) publishes the 1K texture pairs in
+[validation21](bench/validation21.txt), [polyhaven23](bench/polyhaven23.txt) and
+[the additional wall control](bench/angles.txt) under CC0. The additional
+HDR environments are Brown Photostudio 02, Kiara 1 Dawn, Kloppenheim 06 and
+Spruit Sunrise. [ambientCG](https://ambientcg.com/license) publishes the
+[second import collection](bench/ambient23.txt) under CC0. The validation
+manifests hold URLs and checksums. The optional device kit also includes
+the unmodified Stacked Stone Wall and Rocks Ground 01 PNG controls.
+Third-party terms refer only to their respective components.

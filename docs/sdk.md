@@ -1,4 +1,6 @@
-# bGlint 2.0 SDK
+# bGlint 2.4 SDK
+
+[最小工程、安装、升级与回滚](v24/README.md)
 
 ## 集成
 

@@ -35,6 +35,9 @@ jobs:
       - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
       - run: cmake --build consumer --config Release
       - run: ctest --test-dir consumer -C Release --output-on-failure
+      - run: cmake -S examples/minimal -B minimal -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
+      - run: cmake --build minimal --config Release
+      - run: ctest --test-dir minimal -C Release --output-on-failure
       - name: Exercise installed binaries and assemble SDK
         id: package
         shell: bash
@@ -46,6 +49,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           python tests/batch.py "prefix/bin/bglint$ext" prefix/bin/bglint_batch.py
           python prefix/bin/bglint_batch.py prefix/share/bGlint/examples/batch.json --out sample-export --jobs 2 --threads 2
+          python prefix/bin/bglint_trial.py export local.json --report sample-export/report.json --version "$version" --outcome used --consent
+          python prefix/bin/bglint_trial.py summary local.json
+          python prefix/share/bGlint/tools/runtime.py prefix/viewer.html
           prefix/bin/bglint_bench --check
           cp -R docs examples bench tools tests shaders README.md README.zh-CN.md THIRD_PARTY.md prefix/
           if [ -f LICENSE ]; then cp LICENSE prefix/; fi
@@ -146,6 +152,7 @@ jobs:
         run: |
           echo "version=$(build/bglint --version)" >> "$GITHUB_OUTPUT"
           cp web/open_studio.py THIRD_PARTY.md out/
+          cp tools/bglint_trial.py out/
           if [ -f LICENSE ]; then cp LICENSE out/; fi
           cp -R shaders docs bench examples out/
           mkdir -p out/web

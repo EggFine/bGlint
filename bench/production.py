@@ -153,8 +153,12 @@ def workload(suite, writer):
             raise ValueError(label)
     # Force an error after preflight and check the last published directory.
     bad = root / jobs[0]["normal"]
-    bad.write_bytes(bad.read_bytes()[:32])
-    elapsed = build("failed", "ten", True)
+    original = bad.read_bytes()
+    try:
+        bad.write_bytes(original[:32])
+        elapsed = build("failed", "ten", True)
+    finally:
+        bad.write_bytes(original)
     if outputs(root / "ten") != tables[-1][2]:
         raise ValueError("Previous batch changed")
     writer.writerow([suite, "rollback", elapsed, 0, 0, 0, 0, 0])

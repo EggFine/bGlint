@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(glint_example LANGUAGES CXX)
+find_package(bGlint 2.4 CONFIG REQUIRED)
+add_executable(glint_example main.cpp)
+target_link_libraries(glint_example PRIVATE bGlint::core)
+enable_testing()
+add_test(NAME dispatch COMMAND glint_example)

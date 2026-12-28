@@ -43,7 +43,11 @@ def render():
                 ]
             )
     bundle = dict(
-        rows=rows, blocks=read("v2/block-levels.csv"), sky=read("v2/environment.csv")
+        rows=rows,
+        blocks=read("v2/block-levels.csv"),
+        sky=read("v23/hdr.csv"),
+        prospective=read("v22/paths.csv"),
+        votes=read("v22/choices.csv"),
     )
     data = json.dumps(bundle, separators=(",", ":")).replace("</", "<\\/")
     return (

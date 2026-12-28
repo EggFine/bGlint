@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>bGlint 2.0 · 材质验证</title>
+<title>bGlint 2.4 · 材质验证</title>
 <style>
 * { box-sizing:border-box }
 :root { color-scheme:dark; --gain:#caf576; --loss:#ffab79; --muted:#abb3bc; --line:#323639 }
@@ -37,12 +37,16 @@ tr:hover td { background:#212629 }
 footer { padding-top:16px; line-height:1.8 }
 @media(max-width:650px){body{padding:16px} .score{grid-template-columns:repeat(2,1fr)} .filter{gap:8px} nav{gap:4px} button,select{padding:6px 8px} }
 </style>
-<header><h1><span>bGlint 2.0</span>材质验证</h1>
-<nav><button aria-pressed="true">直射光</button><button aria-pressed="false">块压缩</button><button aria-pressed="false">环境光</button></nav></header>
+<header><h1><span>bGlint 2.4</span>材质验证</h1>
+<nav><button aria-pressed="false">历史直射光</button><button aria-pressed="false">块压缩</button><button aria-pressed="false">环境光</button><button aria-pressed="true">新组盲测</button></nav></header>
 <div class="filter">
 <label id="suiteLabel">数据集<select id="suite"><option value="2">新增验证组</option><option value="1">旧留出组</option><option value="0">标准组</option><option value="-1">全部轨迹</option></select></label>
 <label id="routeLabel">策略<select id="route"><option value="guarded">按材质回退</option><option value="radial">全部使用径向拟合</option></select></label>
 <label id="metricLabel">指标<select id="metric"><option>高光误差</option><option>移动误差</option></select></label>
+<label id="candidateLabel">比较<select id="candidate">
+<option value="supplemental">补采样 / 常规单层</option><option value="fixed">固定阈值 / 常规单层</option>
+<option value="guarded">2.0 策略 / 常规单层</option><option value="baseline">补采样 / 2.0 策略</option>
+</select></label>
 <label id="samplesLabel" hidden>环境采样<select id="samples"><option>4096</option><option>512</option></select></label>
 </div>
 <div id="summary" class="score" aria-live="polite"></div>
@@ -50,12 +54,12 @@ footer { padding-top:16px; line-height:1.8 }
 <div class="scroll" tabindex="0"><table><thead></thead><tbody></tbody></table></div>
 <footer><small id="notes"></small></footer>
 <script>
-const {rows,blocks,sky}=@@data@@;
+const {rows,blocks,sky,prospective,votes}=@@data@@;
 const get=id=>document.getElementById(id);
 const percent=n=>(n>0?"+":"")+n.toFixed(3)+"%";
 const tone=x=>x>0?"gain":x<0?"loss":"";
 const buttons=[...document.querySelectorAll("nav button")];
-let page=0;
+let page=3;
 function update() {
     const metric=get("metric").selectedIndex, group=Number(get("suite").value);
     const guarded=get("route").value==="guarded";
@@ -64,9 +68,24 @@ function update() {
     hide("route",page!==0);
     hide("suite",page!==0);
     hide("samples",page!==2);
+    hide("candidate",page!==3);
     const data=[];
     let tag, label;
-    if (page===0) {
+    if (page===3) {
+        tag="镜头 · 过滤 · 光源"; label="径向 / 材质数";
+        const mode=get("candidate").value, key=metric?"delta":"log";
+        for(const r of prospective) {
+            const choice=votes.find(v=>v.material===r.material);
+            const use=choice[mode==="baseline"?"supplemental":mode]==="True";
+            const value=on=>+r[(on?"test_":"auto_")+key];
+            const base=value(mode==="baseline" && choice.guarded==="True");
+            const light=r.light==="reverse"?"反向扫光":r.light+"°"+(r.light==="-90"?" · 粗级":"");
+            data.push({material:r.material,detail:r.mesh+" · "+r.af+"× · "+light,
+                base,test:value(use),use,pick:use?"径向":"常规"});
+        }
+        get("caption").textContent="候选未通过。相对常规单层，9 条轨迹至少一项退化超过 1%。反向扫光下帧间误差最高增加 30.28%。已保留 2.0 策略。";
+        get("notes").textContent="12 种新材质，每种 10 条轨迹。每条 12 帧，参考积分每像素 64 点。按误差总和计算降幅。固定阈值和补采样在本组选择相同。2.0 策略也会在移动光源下退化，请用自己的素材复核。软件渲染结果。";
+    } else if (page===0) {
         tag="镜头 · 过滤 · 光源";
         label="径向 / 材质数";
         for(const [suite,material,mesh,af,light,chosen,h0,h1,m0,m1] of rows) {
@@ -102,7 +121,7 @@ function update() {
     const sum=k=>data.reduce((s,d)=>s+d[k],0);
     const average=100*(1-sum("test")/sum("base"));
     const worst=data[0].gain;
-    const count=arr=>page===0?new Set(arr.map(d=>d.material)).size:arr.length;
+    const count=arr=>(page===0||page===3)?new Set(arr.map(d=>d.material)).size:arr.length;
     const summary=get("summary");
     summary.replaceChildren();
     for(const [name,text,color] of [["平均误差降幅",percent(average),tone(average)],["最差一组降幅",percent(worst),tone(worst)],

@@ -114,13 +114,15 @@
 @@scene.html@@
 <dialog id="study" aria-label="材质验证">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
-<iframe title="2.0 材质验证" sandbox="allow-scripts" id="studyFrame"></iframe>
+<iframe title="2.4 材质验证" sandbox="allow-scripts" id="studyFrame"></iframe>
 </dialog>
 <dialog id="diagnosis" aria-labelledby="diagTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2 id="diagTitle">材质诊断　/　单层纹理</h2>
 <div class="diagTop"><div><strong id="diagName"></strong><div id="diagWhy"></div></div>
 <a download id="guardDownload"></a></div>
+<div class="diagExport"><button id="diagExport">保存本地诊断 JSON</button>
+<small>仅含版本、选择与汇总指标。不含文件名、图片、UV 或设备信息。不会上传。</small></div>
 <div class="diagGrid">
 <div><div class="diagLegend">径向拟合相对常规单层　<i>误差降低</i>　<span>有退化风险</span></div>
 <div id="probes"></div>
