@@ -30,6 +30,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
   --method ellipse          Two-layer anisotropic GGX, use glintEllipse
   --guard-study             Evaluate frozen candidates with --method guarded --json, no output change
   --method guarded          Inspect radial vs single, export one with layout in JSON
+  --comparison-output FILE  Export the other layout with guarded JSON for motion review
   --method radial           Single RGBA8, normal length stores tail correction (glintRadial)
   --method directional      Single RGBA8 (normal XY, off-peak R, peak R)
                             Requires glintDirectional and repeat addressing
@@ -62,7 +63,7 @@ Refine, joint and auto assume repeat addressing. Auto outputs the selected layou
 
 struct Args {
     std::string normal, roughness, output;
-    std::string roughOutput, islands;
+    std::string roughOutput, islands, comparison;
     std::string_view address;
     unsigned padding = 1, atlasTaps = 0;
     bool study = false;
@@ -118,7 +119,11 @@ Args parse(int argc, char** argv) {
         const std::string_view v = argv[i];
         if (key == "--output" || key == "-o")
             a.output = v;
-        else if (key == "--islands") {
+        else if (key == "--comparison-output") {
+            if (v.empty() || !a.comparison.empty())
+                throw std::invalid_argument("Expected one comparison file");
+            a.comparison = v;
+        } else if (key == "--islands") {
             if (v.empty())
                 throw std::invalid_argument("Missing UV chart map");
             a.islands = v;
@@ -183,6 +188,10 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
+    if (!a.comparison.empty() &&
+        (a.method != "guarded" || !a.json || a.output == a.comparison ||
+         std::filesystem::exists(a.comparison)))
+        throw std::invalid_argument("--comparison-output requires guarded JSON and a new file");
     if (a.study && (a.method != "guarded" || !a.json))
         throw std::invalid_argument("--guard-study requires guarded JSON");
     if ((a.method == "guarded" || a.method == "ellipse") && a.format != "rgba8")
@@ -399,11 +408,22 @@ int main(int argc, char** argv) try {
         if (args.study)
             study = studyGuard(source, radial, audit);
         const auto extra = elapsed() - ms;
-        if (audit.radial)
-            cli::write_ktx2(args.output, radial);
-        else
-            cli::write_ktx2(args.output,
-                            cli::SingleView{source.dual.base, source.singleMips(radial.peak)});
+        const auto emit = [&](const std::string& path, bool useRadial) {
+            if (useRadial)
+                cli::write_ktx2(path, radial);
+            else
+                cli::write_ktx2(path, cli::SingleView{source.dual.base, source.singleMips(radial.peak)});
+        };
+        emit(args.output, audit.radial);
+        if (!args.comparison.empty()) {
+            try {
+                emit(args.comparison, !audit.radial);
+            } catch (...) {
+                std::error_code ignored;
+                std::filesystem::remove(args.output, ignored);
+                throw;
+            }
+        }
         const auto layout = audit.radial ? "radial-xyz-peak-v1" : "single-xyz-r-v1";
         if (args.json) {
             std::cout << R"({"schema":5,"method":"guarded","layout":")" << layout
@@ -412,6 +432,9 @@ int main(int argc, char** argv) try {
                       << radial.levels.size() << R"(,"bytes":)"
                       << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms
                       << R"(,"inspection":)" << cli::inspectionJson(audit);
+            if (!args.comparison.empty())
+                std::cout << R"(,"comparison_layout":")"
+                          << (audit.radial ? "single-xyz-r-v1" : "radial-xyz-peak-v1") << '"';
             if (args.study)
                 std::cout << std::boolalpha << R"(,"study":{"fixed":)" << study.fixed
                           << R"(,"supplemental":)" << study.supplemental << R"(,"count":)"

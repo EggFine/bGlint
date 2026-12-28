@@ -294,6 +294,18 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*files,*args,"-o",dst/"ref.ktx2")
     assert (dst/"ref.ktx2").read_bytes() == (dst/"choice.ktx2").read_bytes()
     run(*files,"--method","guarded","--format","bc7","-o",dst/"bad.ktx2",ok=False)
+    pair = ["--method","guarded","--json","--comparison-output",dst/"other.ktx2"]
+    paired = json.loads(run(*files,*pair,"-o",dst/"main.ktx2"))
+    assert paired["inspection"] == inspection
+    assert {paired["layout"],paired["comparison_layout"]} == {"single-xyz-r-v1","radial-xyz-peak-v1"}
+    assert (dst/"main.ktx2").read_bytes() == (dst/"choice.ktx2").read_bytes()
+    other = ["--method","auto","--max-layers","1"] if inspection["use_radial"] else ["--method","radial"]
+    run(*files,*other,"-o",dst/"alternative.ktx2")
+    assert (dst/"alternative.ktx2").read_bytes() == (dst/"other.ktx2").read_bytes()
+    run(*files,*pair,"-o",dst/"oops.ktx2",ok=False)
+    run(*files,"--comparison-output",dst/"ignored.ktx2","-o",dst/"oops.ktx2",ok=False)
+    run(*files,*pair[:-1],dst/"absent"/"other.ktx2","-o",dst/"oops.ktx2",ok=False)
+    assert not (dst/"oops.ktx2").exists()
     ellipse = dst/"ellipse.ktx2"
     result = json.loads(run(*files, "--method","ellipse", "--json", "-o",ellipse))
     assert result["shaped"] > 0 and result["layers"] == 2

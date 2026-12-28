@@ -22,7 +22,7 @@ CHOICES = {
     "address": ["repeat", "clamp"],
     "channel": list("rgba")
 }
-FLAGS = {"flip_y", "feedback", "perceptual", "legacy", "no_joint"}
+FLAGS = {"comparison", "flip_y", "feedback", "perceptual", "legacy", "no_joint"}
 LIMITS = {"max_layers": (1, 2), "padding": (0, 32), "atlas_taps": (1, 16)}
 INPUTS = ("normal", "roughness", "islands")
 
@@ -85,7 +85,9 @@ def prepare(args, cli_hash):
             raise ValueError(f"Invalid output name {name}")
         opts = options(job)
         outputs = [name + ".ktx2"]
-        if opts["format"] == "bc5-bc7":
+        if opts.get("comparison") and (opts["method"] != "guarded" or opts["format"] != "rgba8"):
+            raise ValueError("comparison requires guarded RGBA8")
+        if opts["format"] == "bc5-bc7" or opts.get("comparison"):
             outputs.append(name + "-second.ktx2")
         for file in outputs:
             if file.lower() in names:
@@ -254,13 +256,15 @@ def bake(args, folder, entry):
         cmd = [args.cli, paths["normal"], paths["roughness"], "--json", "--threads",
                str(args.threads), "-o", targets[0]]
         for k, v in sorted(opts.items()):
+            if k == "comparison":
+                continue
             cmd.append("--" + k.replace("_", "-"))
             if k not in FLAGS:
                 cmd.append(str(v))
         if "islands" in paths:
             cmd.extend(["--islands", paths["islands"]])
         if len(targets) == 2:
-            cmd.extend(["--roughness-output", targets[1]])
+            cmd.extend(["--comparison-output" if opts.get("comparison") else "--roughness-output", targets[1]])
         result = subprocess.run(cmd, capture_output=True)
         if result.returncode:
             raise ValueError(f"{first}: {result.stderr.decode(errors='replace').strip()}")

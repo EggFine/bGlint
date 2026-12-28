@@ -2,7 +2,7 @@
 // works without WebGL and reads the exact files offered for download.
 const el = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
-function parseKTX(data, count) {
+function parseKTX(data, count, pixelLimit = 4194304) {
     const view = new DataView(data);
     const get = (i) => view.getUint32(i, true);
     let w = get(20),
@@ -13,7 +13,7 @@ function parseKTX(data, count) {
         get(44) !== 0 ||
         !w ||
         !h ||
-        w * h > 4194304 ||
+        w * h > pixelLimit ||
         get(40) !== 1 + Math.floor(Math.log2(Math.max(w, h)))
     )
         throw new Error("无法读取纹理布局。");

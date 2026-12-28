@@ -1,0 +1,939 @@
+{
+  "materials": {
+    "rock_wall_10": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "cobblestone_floor_05": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "asbestos_sheet_02": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-camera",
+        "check-light"
+      ]
+    },
+    "forest_ground_05": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "white_sandstone_bricks": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "rock_embedded_concrete": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "aerial_rocks_04": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "rock_tile_floor": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "wooden_gate": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "damp_beach_sand": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "patterned_concrete_wall": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "mixed_brick_wall": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "checkered_pavement_tiles": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "coast_sand_rocks_02": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "black_walnut_veneer_03": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "marble_cliff_01": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "coral_ground_02": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "tatami_mat": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-joint"
+      ]
+    },
+    "concrete_pavers_02": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-camera",
+        "check-light"
+      ]
+    },
+    "rusty_painted_metal": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "rocky_trail_02": {
+      "single": false,
+      "guarded": true,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "asphalt_04": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": [
+        "check-light"
+      ]
+    },
+    "rough_plaster_brick_04": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    },
+    "romantic_veneer": {
+      "single": false,
+      "guarded": false,
+      "checked": false,
+      "radial": true,
+      "veto": []
+    }
+  },
+  "by_motion": {
+    "all": {
+      "single": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.01186609943996443,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -1.901618555795026,
+            "ci95": [
+              -3.5069063577727833,
+              -0.6819082962335912
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0096653721049785,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.519882484699874,
+            "ci95": [
+              -1.1482588185066693,
+              -0.14859449714378914
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "guarded": {
+        "radial_count": 9,
+        "log": {
+          "mean_rmse": 0.011644662379398114,
+          "over_limit": 0,
+          "max_loss_pct": 0.9014815224543504,
+          "worst": "mixed_brick_wall/light-bottle",
+          "gain_vs_single": {
+            "pct": 1.8661318463296106,
+            "ci95": [
+              0.6772898007548894,
+              3.3880892407602214
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.009615383410789071,
+          "over_limit": 9,
+          "max_loss_pct": 26.35041791538186,
+          "worst": "forest_ground_05/light-flat",
+          "gain_vs_single": {
+            "pct": 0.5171936853179293,
+            "ci95": [
+              0.14837402151245765,
+              1.1352235143847926
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "failed_paths": 9,
+        "failed_materials": 9
+      },
+      "checked": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.01186609943996443,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -1.901618555795026,
+            "ci95": [
+              -3.5069063577727833,
+              -0.6819082962335912
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0096653721049785,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.519882484699874,
+            "ci95": [
+              -1.1482588185066693,
+              -0.14859449714378914
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "radial": {
+        "radial_count": 24,
+        "log": {
+          "mean_rmse": 0.011402869130124888,
+          "over_limit": 4,
+          "max_loss_pct": 4.1816238656522176,
+          "worst": "tatami_mat/camera-flat",
+          "gain_vs_single": {
+            "pct": 3.903812808776952,
+            "ci95": [
+              2.616882568274355,
+              5.268227770633369
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 2.0764298817371296,
+            "ci95": [
+              0.7624169020091554,
+              3.4991550315643005
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.009514204959049992,
+          "over_limit": 13,
+          "max_loss_pct": 32.115125828112625,
+          "worst": "patterned_concrete_wall/light-flat",
+          "gain_vs_single": {
+            "pct": 1.564007513488741,
+            "ci95": [
+              0.9379852827906469,
+              2.144192174164729
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 1.0522560299108918,
+            "ci95": [
+              0.3250946819581685,
+              1.6655112593343906
+            ]
+          }
+        },
+        "failed_paths": 17,
+        "failed_materials": 14
+      }
+    },
+    "camera": {
+      "single": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.011172031292114295,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -2.5898088274640463,
+            "ci95": [
+              -4.671574155815995,
+              -0.9384133460186252
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0099941913159973,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.9372226783681548,
+            "ci95": [
+              -1.9340498144188811,
+              -0.2671631879374743
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "guarded": {
+        "radial_count": 9,
+        "log": {
+          "mean_rmse": 0.010890001082761997,
+          "over_limit": 0,
+          "max_loss_pct": 0.11839314457213757,
+          "worst": "concrete_pavers_02/camera-round",
+          "gain_vs_single": {
+            "pct": 2.5244308933449644,
+            "ci95": [
+              0.9296890200398022,
+              4.463078150298437
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.009901393213327591,
+          "over_limit": 0,
+          "max_loss_pct": 0.13988176157821997,
+          "worst": "concrete_pavers_02/camera-round",
+          "gain_vs_single": {
+            "pct": 0.928520374841868,
+            "ci95": [
+              0.2664513280513753,
+              1.8973540417439547
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "checked": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.011172031292114295,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -2.5898088274640463,
+            "ci95": [
+              -4.671574155815995,
+              -0.9384133460186252
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0099941913159973,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/camera-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.9372226783681548,
+            "ci95": [
+              -1.9340498144188811,
+              -0.2671631879374743
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "radial": {
+        "radial_count": 24,
+        "log": {
+          "mean_rmse": 0.010564204029966577,
+          "over_limit": 1,
+          "max_loss_pct": 4.1816238656522176,
+          "worst": "tatami_mat/camera-flat",
+          "gain_vs_single": {
+            "pct": 5.440615464232968,
+            "ci95": [
+              3.840671068285552,
+              6.996177862528147
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 2.991708176329999,
+            "ci95": [
+              1.1343819981028131,
+              4.863116648796387
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.009751624432984326,
+          "over_limit": 0,
+          "max_loss_pct": 0.9221708299518516,
+          "worst": "rusty_painted_metal/camera-bottle",
+          "gain_vs_single": {
+            "pct": 2.427078643418701,
+            "ci95": [
+              1.458211881619423,
+              3.2970973179222995
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 1.5126030965185056,
+            "ci95": [
+              0.43962845688618024,
+              2.4943705123322597
+            ]
+          }
+        },
+        "failed_paths": 1,
+        "failed_materials": 1
+      }
+    },
+    "light": {
+      "single": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.013160076946941848,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/light-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -1.2383396843976158,
+            "ci95": [
+              -2.3388761441613237,
+              -0.4573329020888761
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.007558225555979178,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/light-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.0288796435452765,
+            "ci95": [
+              -0.19983038863370606,
+              0.1084575183666755
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "guarded": {
+        "radial_count": 9,
+        "log": {
+          "mean_rmse": 0.012999103884918825,
+          "over_limit": 0,
+          "max_loss_pct": 0.9014815224543504,
+          "worst": "mixed_brick_wall/light-bottle",
+          "gain_vs_single": {
+            "pct": 1.223192407400242,
+            "ci95": [
+              0.45525088998187885,
+              2.2854229324003117
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0075560433975798294,
+          "over_limit": 9,
+          "max_loss_pct": 26.35041791538186,
+          "worst": "forest_ground_05/light-flat",
+          "gain_vs_single": {
+            "pct": 0.02887130561511908,
+            "ci95": [
+              -0.10857527642238018,
+              0.19943186316578984
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "failed_paths": 9,
+        "failed_materials": 9
+      },
+      "checked": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.013160076946941848,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/light-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -1.2383396843976158,
+            "ci95": [
+              -2.3388761441613237,
+              -0.4573329020888761
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.007558225555979178,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/light-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.0288796435452765,
+            "ci95": [
+              -0.19983038863370606,
+              0.1084575183666755
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "radial": {
+        "radial_count": 24,
+        "log": {
+          "mean_rmse": 0.012830514310863801,
+          "over_limit": 1,
+          "max_loss_pct": 1.3664928819685285,
+          "worst": "tatami_mat/light-ring",
+          "gain_vs_single": {
+            "pct": 2.50426070764449,
+            "ci95": [
+              1.7395380861041787,
+              3.3961075204876674
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 1.2969322773904057,
+            "ci95": [
+              0.5107483735180277,
+              2.0937269733078714
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.0074950696944469045,
+          "over_limit": 13,
+          "max_loss_pct": 32.115125828112625,
+          "worst": "patterned_concrete_wall/light-flat",
+          "gain_vs_single": {
+            "pct": 0.8355911194302679,
+            "ci95": [
+              0.08224814880122111,
+              1.429147603353082
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.8069527916217956,
+            "ci95": [
+              0.08818837295291149,
+              1.4018136452843215
+            ]
+          }
+        },
+        "failed_paths": 14,
+        "failed_materials": 14
+      }
+    },
+    "joint": {
+      "single": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.011266190080837145,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/joint-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -2.0037145431433867,
+            "ci95": [
+              -3.751842970259009,
+              -0.685393688208478
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.011443699442959022,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/joint-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.48280976523651375,
+            "ci95": [
+              -1.0064752014266498,
+              -0.15293934269572151
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "guarded": {
+        "radial_count": 9,
+        "log": {
+          "mean_rmse": 0.011044882170513517,
+          "over_limit": 0,
+          "max_loss_pct": 0.02065130968731399,
+          "worst": "forest_ground_05/joint-bottle",
+          "gain_vs_single": {
+            "pct": 1.964354486616171,
+            "ci95": [
+              0.6807280211185257,
+              3.6161699520206474
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.011388713621459795,
+          "over_limit": 0,
+          "max_loss_pct": 0.28151377693372837,
+          "worst": "rocky_trail_02/joint-flat",
+          "gain_vs_single": {
+            "pct": 0.4804899130154916,
+            "ci95": [
+              0.1527057954556696,
+              0.9964462172239269
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "checked": {
+        "radial_count": 0,
+        "log": {
+          "mean_rmse": 0.011266190080837145,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/joint-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -2.0037145431433867,
+            "ci95": [
+              -3.751842970259009,
+              -0.685393688208478
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.011443699442959022,
+          "over_limit": 0,
+          "max_loss_pct": 0,
+          "worst": "rock_wall_10/joint-flat",
+          "gain_vs_single": {
+            "pct": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": -0.48280976523651375,
+            "ci95": [
+              -1.0064752014266498,
+              -0.15293934269572151
+            ]
+          }
+        },
+        "failed_paths": 0,
+        "failed_materials": 0
+      },
+      "radial": {
+        "radial_count": 24,
+        "log": {
+          "mean_rmse": 0.010813889049544287,
+          "over_limit": 2,
+          "max_loss_pct": 2.0318747243822655,
+          "worst": "tatami_mat/joint-flat",
+          "gain_vs_single": {
+            "pct": 4.014676017779828,
+            "ci95": [
+              2.4630427581295815,
+              5.668899554398833
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 2.0914041218647927,
+            "ci95": [
+              0.6474181208312269,
+              3.7622952469087947
+            ]
+          }
+        },
+        "delta": {
+          "mean_rmse": 0.011295920749718746,
+          "over_limit": 0,
+          "max_loss_pct": 0.5516207921076655,
+          "worst": "rough_plaster_brick_04/joint-ring",
+          "gain_vs_single": {
+            "pct": 1.291354198673933,
+            "ci95": [
+              0.8239677914621899,
+              1.8394256714944082
+            ]
+          },
+          "gain_vs_guarded": {
+            "pct": 0.8147792176124158,
+            "ci95": [
+              0.2962501957780883,
+              1.3711089234885172
+            ]
+          }
+        },
+        "failed_paths": 2,
+        "failed_materials": 1
+      }
+    }
+  },
+  "superiority": false
+}

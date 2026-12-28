@@ -51,10 +51,12 @@ def outputs(folder):
     result = {}
     for job in report["jobs"]:
         name = job["name"]
-        path = folder / (name + ".ktx2")
-        digest = sha(path)
-        assert digest == job["outputs"][path.name]["sha256"]
-        result[name] = (digest, job["source"])
+        digests = {}
+        for file, record in job["outputs"].items():
+            path = folder / file
+            assert sha(path) == record["sha256"]
+            digests[file] = record["sha256"]
+        result[name] = (digests, job["source"])
     return result
 
 
@@ -69,6 +71,9 @@ def workload(suite, writer):
         dict(name=n, normal=n + "_nor_gl.png", roughness=n + "_Rough.png", method=m)
         for n, m in zip(names, modes)
     ]
+    if args.paired:
+        for job in jobs:
+            job.update(method="guarded", comparison=True)
     manifest.write_text(json.dumps(dict(schema=1, jobs=jobs)))
 
     def build(label, prior=None, fail=False):
@@ -116,27 +121,41 @@ def workload(suite, writer):
         previous = label
         print(suite, label, len(rebuilt), elapsed, flush=True)
     _, oracle = build("oracle")
+    # Independently rebuild the original versions of the eleven edited inputs.
+    originals = {}
+    if args.paired:
+        clean = [
+            dict(job, roughness=str((args.assets / job["roughness"]).resolve()))
+            for job in jobs[:11]
+        ]
+        manifest.write_text(json.dumps(dict(schema=1, jobs=clean)))
+        _, originals = build("original")
+        manifest.write_text(json.dumps(dict(schema=1, jobs=jobs)))
+        assert len(originals) == 11
+        shutil.rmtree(root / "oracle")
+        shutil.rmtree(root / "original")
     for label, elapsed, table, expected, rebuilt in tables:
         # Compare every edited file to a full clean rebuild of the final inputs.
         # Earlier versions of jobs 1..10 still have their cold inputs in stage one.
         wrong = 0
         for i, n in enumerate(names):
             ref = (
-                tables[0][2]
-                if label == "cold" or (label == "one" and 1 <= i <= 10)
+                (originals or tables[0][2])
+                if (label == "cold" and i <= 10) or (label == "one" and 1 <= i <= 10)
                 else oracle
             )
             wrong += table[n][0] != ref[n][0]
             if shutil.which("ktx"):
-                subprocess.run(
-                    [
-                        "ktx",
-                        "validate",
-                        "--warnings-as-errors",
-                        root / label / (n + ".ktx2"),
-                    ],
-                    check=True,
-                )
+                for file in table[n][0]:
+                    subprocess.run(
+                        [
+                            "ktx",
+                            "validate",
+                            "--warnings-as-errors",
+                            root / label / file,
+                        ],
+                        check=True,
+                    )
         writer.writerow(
             [
                 suite,
@@ -169,6 +188,11 @@ if __name__ == "__main__":
     p.add_argument("cli", type=Path)
     p.add_argument("assets", type=Path)
     p.add_argument("work", type=Path)
+    p.add_argument(
+        "--paired",
+        action="store_true",
+        help="full guarded and counterpart for each job",
+    )
     p.add_argument("--download", action="store_true")
     args = p.parse_args()
     args.work.mkdir(parents=True)

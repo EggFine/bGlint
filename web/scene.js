@@ -717,6 +717,7 @@ const Scene = (() => {
     function clearMetrics() {
         el("scHeat").hidden = true;
         el("scVerdict").hidden = true;
+        Motion.clear();
         el("scFrame").oninput = null;
         el("scMotion").onclick = null;
         clearCost();
@@ -744,7 +745,7 @@ const Scene = (() => {
         run.textContent = state && !timing ? "取消测量" : "测量移动误差";
         timingButton.textContent = state && timing ? "取消计时" : "测量绘制耗时";
         for (const e of dialog.querySelectorAll(
-            ".sceneControls input,.sceneControls select,.scTransport button,.scTransport input",
+            ".sceneControls input,.sceneControls select,.scTransport button,.scTransport input,.scTransport select",
         ))
             e.disabled = state;
         af.disabled = state || !(extensions?.maxAF > 1);
@@ -1161,6 +1162,34 @@ const Scene = (() => {
         refresh();
     };
     timingButton.onclick = profile;
+    el("scImport").onclick = () => el("scFile").click();
+    let project = [];
+    const projectStatus = (s) => el("scFileStatus").textContent = s;
+    el("scFile").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        e.target.value = "";
+        try {
+            if (file.size > 1024*1024) throw new Error("轨迹文件须小于 1 MiB。");
+            project = Motion.parse(JSON.parse(await file.text()));
+            el("scProject").replaceChildren(...project.map((t,i) => new Option(t.name, i)));
+            el("scReview").hidden = el("scProject").hidden = false;
+            projectStatus(project.length + " 条轨迹　·　使用标准镜头距离");
+        } catch (error) {
+            el("scReview").hidden = el("scProject").hidden = true;
+            project = [];
+            projectStatus("无法读取项目轨迹。");
+        }
+    };
+    el("scReview").onclick = async () => {
+        try {
+            const track = project[Number(el("scProject").value)];
+            projectStatus(track.name);
+            await Scene.check(track);
+        } catch (e) {
+            projectStatus(e.message);
+        }
+    };
     el("scCamera").onclick = () => sweepLight(0);
     el("scJoint").onclick = () => sweepLight(2);
     el("scSweep").onclick = () => sweepLight(1);
@@ -1173,6 +1202,10 @@ const Scene = (() => {
     }
     run.onclick = () => measure();
     return {
+        device() {
+            return { renderer: extensions.renderer, maxAF: extensions.maxAF,
+                version: gl.getParameter(gl.VERSION), shading: gl.getParameter(gl.SHADING_LANGUAGE_VERSION) };
+        },
         async check(track) {
             if (busy || !dialog.open || !extensions || track.frames.length !== frames ||
                 track.af > extensions.maxAF) throw new Error("轨迹或过滤倍率不可用。");

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "jobs": [
+    {"name": "waves", "normal": "normal.png", "roughness": "roughness.png", "method": "guarded", "comparison": true}
+  ]
+}

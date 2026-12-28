@@ -1,0 +1,152 @@
+"""Offline CLI / Studio agreement, repeat consistency, publication and rollback."""
+
+import argparse
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "tools"))
+import bglint_verify as verify
+
+
+def invalid(data):
+    try:
+        verify.protocol(data)
+    except ValueError:
+        return
+    raise AssertionError(data)
+
+
+def rules():
+    data = json.loads((root / "examples/motion.json").read_bytes())
+    verify.protocol(data)
+    for v in (None, 0, 1.5, "4", True):
+        bad = deepcopy(data)
+        bad["tracks"][0]["af"] = v
+        invalid(bad)
+    invalid(dict(data, tracks=data["tracks"] * 2))
+    t = data["tracks"][0]
+    r = dict(
+        taa=False,
+        resolution=[192, 108],
+        mesh=t["mesh"],
+        repeat=t["repeat"],
+        anisotropy=t["af"],
+        samples_per_pixel=t["samples"],
+        track=t["name"],
+        frames=[],
+        covered=12 * 100,
+        overlap=11 * 100,
+        log_rmse=[1, 1.01],
+        delta_log_rmse=[0, 0],
+        motion=dict(status="pass"),
+    )
+    for i, (x, y, z) in enumerate(t["frames"]):
+        r["frames"].append(
+            dict(
+                yaw=x,
+                pitch=y,
+                light_degrees=z,
+                pixels=100,
+                overlap=100 if i else 0,
+                rmse=[1, 1.01],
+                delta_rmse=[0, 0] if i else None,
+            )
+        )
+    assert verify.score(r, t) == "pass"
+    assert verify.assess([r], t, 2)[0] == "inconclusive"
+    bad = deepcopy(r)
+    bad["frames"][2]["overlap"] = 1
+    assert verify.assess([bad, bad], t, 2)[1] == "Insufficient overlap"
+    bad = deepcopy(r)
+    bad["frames"][1]["rmse"][0] = float("nan")
+    assert verify.assess([bad, bad], t, 2)[0] == "inconclusive"
+    bad = deepcopy(r)
+    for f in bad["frames"]:
+        f["rmse"] = [1, 1]
+    bad["log_rmse"] = [1, 1]
+    assert verify.assess([r, bad], t, 2)[1] == "Unstable repeats"
+    for f in bad["frames"][1:]:
+        f["delta_rmse"] = [0, 1e-9]
+    bad["delta_log_rmse"] = [0, 1e-9]
+    bad["motion"]["status"] = "exceeded"
+    assert verify.assess([bad, bad], t, 2)[0] == "exceeded"
+    assert verify.assess([r, bad], t, 2)[1] == "Unstable verdict"
+
+
+def integration(args, folder):
+    batch = folder / "pairs"
+    subprocess.run(
+        [
+            sys.executable,
+            root / "tools/bglint_batch.py",
+            root / "examples/verify.json",
+            "--cli",
+            args.cli,
+            "--out",
+            batch,
+        ],
+        check=True,
+    )
+    paths = folder / "path.json"
+    d = json.loads((root / "examples/motion.json").read_bytes())
+    d["tracks"] = d["tracks"][:1]
+    paths.write_text(json.dumps(d))
+
+    def check(label, *flags, code=0):
+        out = folder / label
+        cmd = [
+            sys.executable,
+            root / "tools/bglint_verify.py",
+            batch,
+            "--html",
+            args.html,
+            "--paths",
+            paths,
+            "--out",
+            out,
+            "--software",
+            "--chromium",
+            args.chromium,
+            *flags,
+        ]
+        assert subprocess.run(cmd).returncode == code
+        assert "RMSE" in (out / "report.html").read_text(encoding="utf-8")
+        return json.loads((out / "report.json").read_bytes())["jobs"][0]
+
+    first = check("review")
+    assert first["status"] in ("pass", "exceeded")
+    assert not (folder / "review/release").exists() and not first["checks"][0]["reused"]
+    prior = ["--previous", folder / "review", "--policy", "block"]
+    picked = check("safe", *prior, "--single", "waves")
+    assert picked["decoder"] == "glintSingle" and picked["checks"][0]["reused"]
+    safe = folder / "safe/release/waves.ktx2"
+    assert verify.content(safe) == picked["texture"]
+    d["tracks"][0]["frames"][0][0] += 0.1
+    paths.write_text(json.dumps(d))
+    fresh = check("changed", "--previous", folder / "review")
+    assert (
+        not fresh["checks"][0]["reused"]
+        and first["checks"][0]["key"] != fresh["checks"][0]["key"]
+    )
+    (batch / "waves-second.ktx2").write_bytes(b"broken")
+    broken = check("bad", *prior, code=2)
+    assert broken["status"] == "inconclusive" and not (folder / "bad/release").exists()
+    assert verify.content(safe) == picked["texture"]
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--html", type=Path)
+    p.add_argument("--cli", type=Path)
+    p.add_argument("--chromium")
+    args = p.parse_args()
+    rules()
+    if args.html:
+        with tempfile.TemporaryDirectory() as tmp:
+            integration(args, Path(tmp))
+    print("Motion review checks passed")

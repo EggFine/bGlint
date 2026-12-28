@@ -22,6 +22,13 @@
                 <button id="scSweep" title="固定镜头，光源转过 180°，比较单层推荐和径向拟合">径向扫光</button>
                 <button id="scReset">重置镜头</button>
             </div>
+            <div class="scTransport">
+                <input type="file" accept=".json" id="scFile" hidden>
+                <button id="scImport">载入项目轨迹</button>
+                <select id="scProject" aria-label="项目轨迹" hidden></select>
+                <button id="scReview" hidden>复核此轨迹</button>
+                <span id="scFileStatus" role="status"></span>
+            </div>
         </div>
         <section class="sceneControls" aria-label="渲染参数">
             <label>模型<select id="scMesh">
@@ -57,6 +64,7 @@
         <div class="scTransport">
             <a id="scFallback" download>导出常规单层</a>
             <a id="scRadial" download>导出径向</a>
+            <a id="scPath" download="motion.json">保存轨迹</a>
             <a id="scShader" download="bglint.glsl">下载 GLSL 与用法</a>
         </div>
     </section>

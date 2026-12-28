@@ -116,6 +116,8 @@ jobs:
       - run: python tests/study.py
       - run: python bench/track_totals.py
       - run: python tests/diagnose.py
+      - run: python bench/motion_report.py
+      - run: python tests/verify.py
 
   studio:
     runs-on: ubuntu-24.04
@@ -145,6 +147,7 @@ jobs:
           python tests/studio.py out/bGlint.html build/bglint --loopback --chromium "$chrome"
           python tests/webgl.py out/bGlint.html --chromium "$chrome"
           python tests/scene.py out/bGlint.html --chromium "$chrome"
+          python tests/verify.py --html out/bGlint.html --cli build/bglint --chromium "$chrome"
       - name: Exercise WebGL timer queries and reject SwiftShader as hardware
         run: |
           python bench/measure_timing.py out/bGlint.html out/query.json --method radial --software-test --chromium "$(command -v google-chrome)"

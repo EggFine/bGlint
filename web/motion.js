@@ -103,7 +103,33 @@ const Motion = (() => {
             cpu_radial:radial, gpu_radial:gpuRadial };
     }
 
-    let shaderURL;
+    function parse(data) {
+        const valid = condition => {
+            if (!condition) throw new Error("Invalid bglint-motion-1 file");
+        };
+        valid(data.schema === "bglint-motion-1" && Object.keys(data).length === 2 &&
+            Array.isArray(data.tracks) && data.tracks.length && data.tracks.length <= 128);
+        const names = new Set();
+        for (const t of data.tracks) {
+            valid(Object.keys(t).length === 6 && typeof t.name === "string" &&
+                /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(t.name) && !names.has(t.name));
+            names.add(t.name);
+            valid(["ring","plane","bottle","sphere"].includes(t.mesh) &&
+                [1,4,8,16].includes(t.af) && [1,2,4,8].includes(t.repeat) &&
+                [64,256].includes(t.samples) && Array.isArray(t.frames) && t.frames.length === 12);
+            for (const f of t.frames) valid(Array.isArray(f) && f.length === 3 &&
+                f.every(Number.isFinite) && Math.abs(f[0]) <= Math.PI*2 &&
+                Math.abs(f[1]) < Math.PI/2 && Math.abs(f[2]) <= 360);
+            valid(kind(t.frames) !== "static");
+        }
+        return data.tracks;
+    }
+    let shaderURL, pathURL;
+    function clear() {
+        if (pathURL) URL.revokeObjectURL(pathURL);
+        pathURL = null;
+        el("scPath").removeAttribute("href");
+    }
     function display(r, peak) {
         const show = r.diagnosis && r.left === peak;
         el("scVerdict").hidden = !show;
@@ -136,6 +162,19 @@ const Motion = (() => {
             el("glint-glsl").textContent
         ], {type:"text/plain"}));
         el("scShader").href = shaderURL;
+        // The portable path schema uses the reset distance for each mesh.
+        const poses = r.frames.map(f=>[f.yaw,f.pitch,f.light_degrees]);
+        const canSave = r.distance === (r.mesh === "plane" ? 3.3 : 3.45) &&
+            kind(poses) !== "static" && poses.every(p=>Math.abs(p[0])<=Math.PI*2);
+        el("scPath").hidden = !canSave;
+        if (canSave) {
+            const track = {name:r.track || r.path, mesh:r.mesh, af:r.anisotropy,
+                repeat:r.repeat, samples:r.samples_per_pixel, frames:poses};
+            pathURL = URL.createObjectURL(new Blob([JSON.stringify({
+                schema:"bglint-motion-1", tracks:[track]
+            },null,2)], {type:"application/json"}));
+            el("scPath").href = pathURL;
+        }
     }
-    return { kind, compare, Controls, reference, display };
+    return { kind, compare, Controls, reference, display, parse, clear };
 })();

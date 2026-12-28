@@ -227,6 +227,15 @@ def smoke(page, screenshots):
     if screenshots:
         loc("#scFrame").fill("1")
         loc("#scene").screenshot(path=screenshots / "heat.png")
+    with page.expect_download() as saved:
+        loc("#scPath").click()
+    project = json.loads(saved.value.path().read_bytes())
+    assert project["schema"] == "bglint-motion-1" and len(project["tracks"]) == 1
+    loc("#scFile").set_input_files(saved.value.path())
+    loc("#scReview").click()
+    page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+    custom = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+    assert custom["motion"] == data["motion"]
     loc("#scReverse").click()
     page.wait_for_function("!el('scMesh').disabled", timeout=120000)
     reverse = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
