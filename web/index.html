@@ -39,6 +39,8 @@
 <section id="exports">
 <h2>导出纹理</h2>
 <a id="recommended" download><svg><use href="#arrow"/></svg><b>导出推荐</b><small></small></a>
+<a id="save4" download><svg><use href="#arrow"/></svg>面积平均 KTX2 <small></small></a>
+<a id="save5" download><svg><use href="#arrow"/></svg>vMF KTX2 <small></small></a>
 <a id="save0" download><svg><use href="#arrow"/></svg>原单峰 KTX2 <small></small></a>
 <a id="save1" download><svg><use href="#arrow"/></svg>校正单峰 KTX2 <small></small></a>
 <a id="save3" download><svg><use href="#arrow"/></svg>联合校正 KTX2 <small></small></a>
@@ -86,7 +88,7 @@
 <thead><tr><th>烘焙方案</th><th>高光误差</th><th>移动误差</th><th>超限方向</th><th>大小</th></tr></thead>
 <tbody id="stats"></tbody>
 </table>
-<small>两项误差越低越好。与原单峰相比，任一方向的高光或移动误差超过容差，就保留更稳妥的方案。</small>
+<small>两项误差越低越好。与 vMF 相比，任一方向的高光或移动误差超过容差，就保留更稳妥的方案。</small>
 </section>
 </article>
 </main>
@@ -97,7 +99,7 @@
 <div id="glError" role="status"></div>
 <div id="glBody">
 <div class="glTop"><span><b id="glName"></b> · 左侧为原单峰</span>
-<label>右侧 <select id="glMode"><option value="joint">联合校正</option><option value="refine">校正单峰</option><option value="dual">双峰拟合</option></select></label></div>
+<label>右侧 <select id="glMode"><option value="vmf">vMF</option><option value="box">面积平均</option><option value="joint">联合校正</option><option value="refine">校正单峰</option><option value="dual">双峰拟合</option></select></label></div>
 <div class="glScene">
 <canvas id="glCanvas" width="1040" height="480" aria-label="同一材质的着色器对照"></canvas>
 <div id="glDivider"><span>‹　›</span></div>
@@ -119,7 +121,7 @@
 </dialog>
 <dialog id="evidence">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
-<h2>真实材质实测</h2>
+<h2>真实材质实测 · 0.5 存档</h2>
 <p>对比实际导出的 KTX2。自动模式按整张材质选定方案，切换镜头不会改变选择。</p>
 <div class="filters">
 <label>材质集<select id="scope"><option value="all">全部材质</option><option value="new">新增验证集</option><option value="old">原有材质</option></select></label>
@@ -146,8 +148,8 @@
 <p>选择内置示例，或把两张相同尺寸的 8 位或 16 位 PNG 分别拖入左侧。法线为切线空间 RGB，Z 朝向正半球。粗糙度贴图默认为红色通道，使用 glTF 素材时可改为绿色。每个文件最多 32 MiB，解码后最多 4,194,304 个像素。大图请优先使用原生 CLI。</p>
 <p>点“烘焙并评估”后，四种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
 <h3>怎样选择方案</h3>
-<p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过原单峰的 1.05 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
-<p>点“仅单层”可排除双峰，无需重算。推荐随纹理预算切换，预览滑杆只影响当前画面。四种方案均可手动导出。联合校正尝试同时修正法线和粗糙度，缩小层的法线相对原单峰最多偏转 3°，第零级保持不变。</p>
+<p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过vMF 的 1.08 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
+<p>点“仅单层”可排除双峰，无需重算。推荐随纹理预算切换，预览滑杆只影响当前画面。六种方案均可手动导出。联合校正尝试同时修正法线和粗糙度，缩小层的法线相对原单峰最多偏转 3°，第零级保持不变。</p>
 <h3>预览如何计算</h3>
 <p>参考图在第零级逐纹素计算 GGX 直射镜面项，再按精确面积缩小。视线与光源均在 XZ 平面内移动。所有面板采用同一曝光。误差为两者 log(1 + 高光) 之差的均方根。误差图越亮代表差异越大，参考图保持原样。</p>
 <p>整数层级直接读取纹素。小数层级将两层尺寸按几何平均插值取整，在新网格中心进行三线性过滤，超出边界时重复采样。单峰用 RGB 法线，双峰从 XY 重建 Z。选点曲线的横轴为光源角度，纵轴为 log(1 + 高光)。较大覆盖区域会使用分层采样估算曲线。数字来自当前层级全部纹素，曲线只反映选点。</p>

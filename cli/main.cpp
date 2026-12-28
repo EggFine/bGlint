@@ -24,7 +24,8 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             fit (default), roughness or joint normal + roughness
                             correction, two lobes, automatic selection, variance
                             or area average
-  --no-joint                For auto, keep the 0.4 candidate set
+  --legacy                  For auto, restore the 0.5 fit-relative policy
+  --no-joint                For auto, restore the 0.4 policy (implies --legacy)
   --max-layers 1|2          For auto, restrict to single-layer candidates or also
                             test dual (default 2). Read assessment.selected in JSON.
   --min-improvement X       For dual/auto, minimum relative RMS gain [0,1] (default 0.1)
@@ -46,7 +47,7 @@ struct Args {
     std::string normal, roughness, output;
     Options options;
     unsigned channel = 0, maxLayers = 0;
-    bool flip = false, json = false, thresholdSet = false, joint = true;
+    bool flip = false, json = false, thresholdSet = false, joint = true, legacy = false;
     std::string_view method = "fit";
     DualOptions dual;
 };
@@ -63,7 +64,12 @@ Args parse(int argc, char** argv) {
             a.json = true;
             continue;
         }
+        if (key == "--legacy") {
+            a.legacy = true;
+            continue;
+        }
         if (key == "--no-joint") {
+            a.legacy = true;
             a.joint = false;
             continue;
         }
@@ -119,6 +125,8 @@ Args parse(int argc, char** argv) {
     }
     if (!a.joint && a.method != "auto")
         throw std::invalid_argument("--no-joint requires --method auto");
+    if (a.legacy && a.method != "auto")
+        throw std::invalid_argument("--legacy requires --method auto");
     if (a.maxLayers && a.method != "auto")
         throw std::invalid_argument("--max-layers requires --method auto");
     if (a.thresholdSet && a.method != "dual" && (a.method != "auto" || a.maxLayers == 1))
@@ -199,7 +207,7 @@ int main(int argc, char** argv) try {
     };
     if (args.method == "auto") {
         const auto chain = bakeAdaptive(src.pixels, src.width, src.height,
-                                        {args.dual, args.maxLayers != 1, args.joint});
+                                        {args.dual, args.maxLayers != 1, args.joint, !args.legacy});
         const double ms = elapsed();
         const auto choice = chain.assessment.selected;
         if (choice == Choice::dual)

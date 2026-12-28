@@ -39,4 +39,6 @@ The standalone benchmark uses the same initial set of Poly Haven CC0 assets and 
 
 The [0.4 validation set](bench/validation.txt) adds twelve Poly Haven CC0 pairs. The optional interactive results view bundles only numerical measurements and material names. The generated sample maps and scaling fixture come from this project's procedural examples.
 
+The [0.6 validation set](bench/unseen.txt) lists twelve further CC0 normal and roughness pairs from Poly Haven. Only URLs, checksums and measurements are included.
+
 The [0.5 validation set](bench/blind.txt) adds twelve more CC0 pairs from [Poly Haven](https://polyhaven.com/license). The manifest pins each PNG by URL and SHA-256. It contains no texture data.

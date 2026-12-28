@@ -37,7 +37,7 @@ def tile(gloss=False):
         u = (x+.5)*2/size-1
         v = (y+.5)*2/size-1
         if gloss:
-            a, b = .32*u+.08*math.sin(4*v+u), .28*v
+            a, b = .18*(u+.25*math.sin(4*v+u)), .18*v
         else:
             ripple = .13*math.sin(3*v+u)+.032*math.sin(8*u+4*v)
             a = .42*u + ripple + (.16 if x % 2 else -.16)
@@ -47,7 +47,7 @@ def tile(gloss=False):
 
     def rough(x, y):
         if gloss:
-            return [46 if (x+y) % 2 else 158]
+            return [28 if (x+y) % 2 else 86]
         return [round(65+8*math.cos(.05*x+.03*y)+3*math.sin(.23*x))]
 
     return png(size, 3, pixel), png(size, 1, rough)
@@ -113,7 +113,7 @@ def build(args, tmp):
     normal.write_bytes(preset[0])
     rough.write_bytes(preset[1])
     baked = []
-    for mode in ("fit", "refine", "dual", "joint"):
+    for mode in ("fit", "refine", "dual", "joint", "box", "vmf"):
         path = tmp / (mode + ".ktx2")
         subprocess.run([tool, normal, rough, "--method", mode, "-o", path], check=True)
         baked.append(b64(path.read_bytes()))

@@ -1,4 +1,4 @@
-#include "sampling.hpp"
+#include "probe.hpp"
 #include <bglint/adaptive.hpp>
 #include <iostream>
 #include <stdexcept>
@@ -96,22 +96,44 @@ void consistent(unsigned w, unsigned h) {
     if (w * h > 1000)
         check(changed, "Correction did nothing");
 }
+void guardPolicy() {
+    using namespace detail;
+    const Level level{1, 1, {Texel{}}};
+    const Packed packed(level, {});
+    // The lowest average can hide a catastrophic directional regression.
+    const auto choose = [&](double box, double joint) {
+        return assess(packed, true, true, true, [&](const Light& ray, double, double, double) {
+            const bool grazing = ray.v.z < .25;
+            return Errors{.09, .08, joint, grazing ? .2 : .01, box, .1};
+        });
+    };
+    auto a = choose(.07, .06);
+    check(a.baseline == Choice::vmf && a.selected == Choice::joint && a.dual.regressions &&
+              a.dual.worstIncrease > .09 && a.dual.worstDirection > 12,
+          "Directional outlier passed");
+    check(choose(.02, .03).selected == Choice::box, "Box never wins");
+    check(choose(.09, .1).selected == Choice::refine, "Ranked an unsafe candidate");
+    const auto mixed = bakeAdaptive(level.pixels, 1, 1);
+    check(mixed.assessment.guarded && mixed.assessment.directions == 24 &&
+              mixed.singleMips(Choice::box).empty() && mixed.singleMips(Choice::vmf).empty(),
+          "Guarded 1x1 contract changed");
+}
 void choices() {
     const std::vector<Texel> flat(65, Texel{0, 0, 1, .44f});
     const auto fixed = bakeAdaptive(flat, 13, 5);
-    check(fixed.assessment.selected == Choice::fit, "Flat material paid for a second layer");
+    check(fixed.assessment.selected == Choice::vmf, "Flat material paid for a second layer");
     for (auto& l : fixed.refinedMips)
         for (auto p : l.pixels)
             check(p.roughness == .44f, "Flat material changed");
     const auto tiny = bakeAdaptive(std::span(flat).first(1), 1, 1);
-    check(tiny.assessment.selected == Choice::fit && tiny.fitMips.empty(), "Invalid 1x1");
+    check(tiny.assessment.selected == Choice::vmf && tiny.fitMips.empty(), "Invalid 1x1");
     std::vector<Texel> mixed;
     for (unsigned j = 0; j < 32; ++j)
         for (unsigned i = 0; i < 32; ++i)
             mixed.push_back({0, 0, 1, (i + j) % 2 ? .62f : .18f});
     // On a flat checker the two-lobe average improves, but it regresses
     // on two directions. A curved checker has no such outlier.
-    const auto guard = bakeAdaptive(mixed, 32, 32).assessment;
+    const auto guard = bakeAdaptive(mixed, 32, 32, {{}, true, true, false}).assessment;
     check(guard.dual.highlight < guard.fit.highlight && guard.dual.motion < guard.fit.motion &&
               guard.dual.regressions > 0 && guard.selected == Choice::fit,
           "Directional guard bypassed");
@@ -119,7 +141,7 @@ void choices() {
         mixed[i].x = .32f * (float(i % 32) - 15.5f) / 16;
         mixed[i].y = .28f * (float(i / 32) - 15.5f) / 16;
     }
-    const auto rich = bakeAdaptive(mixed, 32, 32);
+    const auto rich = bakeAdaptive(mixed, 32, 32, {{}, true, true, false});
     check(rich.assessment.selected == Choice::dual && rich.assessment.dual.regressions == 0,
           "Clear gloss mixture was not selected");
 }
@@ -130,6 +152,7 @@ int main() try {
     consistent(65, 67);
     consistent(1, 19);
     consistent(17, 1);
+    guardPolicy();
     choices();
     std::cout << "Adaptive checks passed\n";
 } catch (const std::exception& e) {

@@ -7,6 +7,10 @@
 namespace bglint::cli {
 inline const char* name(Choice c) {
     switch (c) {
+    case Choice::box:
+        return "box";
+    case Choice::vmf:
+        return "vmf";
     case Choice::fit:
         return "fit";
     case Choice::refine:
@@ -25,10 +29,21 @@ inline std::string assessmentJson(const Assessment& a) {
     out << std::setprecision(9) << "{\"selected\":\"" << name(a.selected) << "\",\"single\":\""
         << name(a.single) << "\",\"directions\":" << a.directions
         << ",\"pairs_per_direction\":" << a.pairsPerDirection;
+    out << ",\"baseline\":\"" << name(a.baseline) << "\",\"reason\":\""
+        << (a.selected == a.baseline     ? "retain_baseline"
+            : a.selected == Choice::dual ? "dual_gain"
+                                         : "single_gain")
+        << "\"";
     const auto score = [&](Choice method, ProbeScore s) {
         out << ",\"" << name(method) << "\":{\"highlight\":" << s.highlight
-            << ",\"motion\":" << s.motion << ",\"regressions\":" << s.regressions << "}";
+            << ",\"motion\":" << s.motion << ",\"regressions\":" << s.regressions
+            << ",\"worst_increase\":" << s.worstIncrease << ",\"worst_direction\":" << s.worstDirection
+            << "}";
     };
+    if (a.guarded) {
+        score(Choice::box, a.box);
+        score(Choice::vmf, a.vmf);
+    }
     score(Choice::fit, a.fit);
     score(Choice::refine, a.refined);
     if (a.testedJoint)

@@ -21,7 +21,7 @@ def test(browser, html, screenshots):
     loc = page.locator
     loc("#shader").click()
     assert loc("#glBody").is_visible(), loc("#glError").text_content()
-    assert loc("#glMode").input_value() == "dual"
+    assert loc("#glMode").input_value() == "vmf"
     page.wait_for_function('el("glDivider").style.left === "50%"')
     loc("#glCheck").click()
     assert float(loc("#glRms").text_content()) < .025, loc("#glError").text_content()

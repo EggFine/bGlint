@@ -1,5 +1,5 @@
 // Replay the checked-in camera scores, separate from the current bake and its
-// 12-direction selection probes. Use byte counts once per asset, not per track.
+// 24-direction selection probes. Use byte counts once per asset, not per track.
 (() => {
     const data = assets.benchmark;
     const titles = { near: "近轴光", off: "侧光", oblique: "斜视", sweep: "变角跨接缝" };

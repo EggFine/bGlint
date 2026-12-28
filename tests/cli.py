@@ -104,16 +104,21 @@ with tempfile.TemporaryDirectory() as folder:
     assert read_levels(joint, 16, 8)[0] == read_levels(fit, 16, 8)[0]
     assert joint.stat().st_size == fit.stat().st_size
     run(n, r, "--no-joint", "--method", "joint", "-o", root / "conflict.ktx2", ok=False)
+    box6, vmf6 = root / "box6.ktx2", root / "vmf6.ktx2"
+    for method, path in [("box", box6), ("vmf", vmf6)]:
+        run(n, r, "--method", method, "-o", path)
     for limit in (1, 2):
         dest = root / f"auto{limit}.ktx2"
         stats = json.loads(run(n, r, "--method", "auto", "--json", "--max-layers",
                                str(limit), "--threads", "2", "-o", dest))
         decision = stats["assessment"]
         assert stats["max_layers"] == limit and ("min_error_drop" in stats) == (limit == 2)
-        assert decision["directions"] == 12 and ("dual" in decision) == (limit == 2)
-        assert stats["layers"] <= limit and decision["single"] in ("fit", "refine", "joint")
-        assert "joint" in decision
-        chosen = {"fit": fit, "refine": refined, "dual": dual, "joint": joint}[decision["selected"]]
+        assert decision["directions"] == 24 and ("dual" in decision) == (limit == 2)
+        assert stats["layers"] <= limit and decision["single"] in ("box", "vmf", "fit", "refine", "joint")
+        assert "joint" in decision and decision["baseline"] == "vmf"
+        assert not decision[decision["selected"]]["regressions"]
+        assert decision["vmf"]["worst_increase"] == 0
+        chosen = {"fit": fit, "refine": refined, "dual": dual, "joint": joint, "box": box6, "vmf": vmf6}[decision["selected"]]
         assert dest.read_bytes() == chosen.read_bytes()
         read_levels(dest, 16, 8, stats["layers"])
         legacy = root / f"legacy{limit}.ktx2"
@@ -122,6 +127,10 @@ with tempfile.TemporaryDirectory() as folder:
         assert "joint" not in old and old["single"] in ("fit", "refine")
         assert legacy.read_bytes() == {"fit": fit, "refine": refined, "dual": dual}[old["selected"]].read_bytes()
     merged = root / "merged.ktx2"
+    prior = json.loads(run(n, r, "--method", "auto", "--legacy", "--json",
+                           "-o", root / "prior.ktx2"))["assessment"]
+    assert prior["directions"] == 12 and "joint" in prior and "vmf" not in prior
+    run(n, r, "--legacy", "-o", root / "bad-legacy.ktx2", ok=False)
     info = json.loads(run(n, r, "--method", "dual", "--min-improvement", "1",
                           "--json", "-o", merged))
     assert all(m["split"] == 0 for m in info["mips"])

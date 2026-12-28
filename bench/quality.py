@@ -37,6 +37,8 @@ def generate(folder, tool, png, download):
             for method in METHODS:
                 flags = (["--method", "auto", "--max-layers", "1"] if method == "one"
                          else ["--method", method])
+                if method in ("one", "auto"):
+                    flags.append("--legacy")
                 target = dst / (method + ".ktx2")
                 raw = subprocess.check_output([tool.resolve(), png / (name+"_nor_gl.png"),
                                                png / (name+"_Rough.png"), *flags,

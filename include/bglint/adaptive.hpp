@@ -3,12 +3,14 @@
 
 namespace bglint {
 
-enum class Choice { fit, refine, dual, joint };
+enum class Choice { fit, refine, dual, joint, box, vmf };
 
 struct ProbeScore {
-    double highlight = 0;     // Mean of per-direction RMS log errors.
-    double motion = 0;        // Mean per-direction RMS change in the residual.
-    unsigned regressions = 0; // Directions exceeding the tolerance in either metric.
+    double highlight = 0;        // Mean of per-direction RMS log errors.
+    double motion = 0;           // Mean per-direction RMS change in the residual.
+    unsigned regressions = 0;    // Directions exceeding the tolerance in either metric.
+    double worstIncrease = 0;    // Maximum absolute RMS increase vs the baseline.
+    unsigned worstDirection = 0; // 1-based, zero when neither metric increased.
 };
 
 struct Assessment {
@@ -19,12 +21,16 @@ struct Assessment {
     bool testedDual = false;
     ProbeScore joint;
     bool testedJoint = false;
+    ProbeScore box, vmf;
+    bool guarded = false;
+    Choice baseline = Choice::fit;
 };
 
 struct AdaptiveOptions {
     DualOptions dual{}; // The worker limit applies to the entire bake.
     bool allowDual = true;
-    bool allowJoint = true; // Disable for the 0.4 candidate set.
+    bool allowJoint = true;
+    bool guard = true; // Compare against vMF and include box. Disable for 0.5.
 };
 
 struct AdaptiveChain {
@@ -33,7 +39,7 @@ struct AdaptiveChain {
     DualChain dual;
     std::vector<Level> fitMips, refinedMips;
     Assessment assessment;
-    std::vector<Level> jointMips;
+    std::vector<Level> jointMips, boxMips, vmfMips;
 
     // Retrieve the single-layer tail for an evaluated choice. Throws
     // std::invalid_argument for a dual or unevaluated choice.

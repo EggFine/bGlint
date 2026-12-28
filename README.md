@@ -4,6 +4,8 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
+**0.6.0** screens candidates against vMF on 24 directions, including grazing angles. Automatic selection now also considers area averaging. See the [52-material evaluation](docs/guard.md). Use `--method auto --legacy` to recover the 0.5 policy.
+
 **0.5.0** adds `joint`, a single-layer solve for both normal direction and roughness. It accounts for trilinear interpolation and compares quantized corrections. Try `--method auto --max-layers 1` in a conventional one-layer pipeline. If the renderer supports two GGX lobes, use `--method auto` and dispatch on `layers` in the JSON report. The default method stays `fit`. Use `--method auto --no-joint` for the 0.4 candidate set.
 
 ![Studio compares the reference and four material representations at a selected texel.](docs/v05/studio.png)
@@ -22,12 +24,12 @@ Choose **着色器对比** to compare the original fit against a candidate with 
 | `refine` | Same RGBA8 | Adjust roughness at LOD 1 and above to account for interpolation |
 | `joint` | Same RGBA8 | Jointly correct normal and roughness, with a 3° cap per texel relative to fit |
 | `dual` | Two RGBA8 layers | Separate highlight peaks, twice the payload and two GGX evaluations |
-| `auto --max-layers 1` | RGBA8 | Choose fit, refine or joint per material |
-| `auto` | One or two layers | Compare all four. Dispatch the shader using `layers` |
+| `auto --max-layers 1` | RGBA8 | Choose box, vMF, fit, refine or joint per material |
+| `auto` | One or two layers | Compare all six. Dispatch the shader using `layers` |
 
 Refinement uses a single damped Gauss–Newton step with 24 lighting probes. Selection tests the quantized chains on 12 other directions, with pairs of shifted UVs and fractional LODs. Both assume periodic UVs. Assets with unrelated texture islands, clamp addressing or strongly anisotropic footprints need independent validation.
 
-Across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. Full scenes and hardware GPU cost remain unmeasured.
+For 0.5, across [160 CPU camera tracks on 40 materials](docs/v05/cameras.csv), automatic selection reduced mean highlight error by 9.33% and mean frame-to-frame residual error by 5.80% relative to fit. It improved 145 tracks, tied 12 and regressed on 3. Three materials used two layers. Total file size rose by 7.50%. With a one-layer limit, the mean highlight reduction was 7.31% at unchanged size. On the 28 materials shared with 0.4, the corresponding highlight gain for unrestricted auto rose from 5.38% to 7.84%. The 12 new materials were held out. Full scenes and hardware GPU cost remain unmeasured.
 
 ## Build the native tools
 
@@ -88,7 +90,7 @@ int main() {
 
 The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and all filtered levels. The [two-lobe API](include/bglint/dual.hpp) returns `DualChain::base` and `mips` starting at LOD 1. Call `packDual` on each filtered texel for the two RGBA8 values.
 
-The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
+The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `boxMips`, `vmfMips`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
 For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 0.5 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 

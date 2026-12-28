@@ -1,6 +1,6 @@
 const fromBase64 = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-const modes = ["fit", "refine", "dual", "joint"];
-const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合", joint: "联合校正" };
+const modes = ["fit", "refine", "dual", "joint", "box", "vmf"];
+const labels = { fit: "原单峰", refine: "校正单峰", dual: "双峰拟合", joint: "联合校正", box: "面积平均", vmf: "vMF" };
 let assessment,
     diagnostics,
     oneLayer = false;
@@ -32,7 +32,7 @@ function changed() {
     document.querySelector(".verdict").classList.add("pending");
     el("stats").replaceChildren();
     el("points").textContent = "重新烘焙后显示整张材质的采样结果。";
-    for (const id of ["save0", "save1", "save2", "save3", "recommended", "json"]) {
+    for (const id of ["save0", "save1", "save2", "save3", "save4", "save5", "recommended", "json"]) {
         el(id).removeAttribute("href");
         el(id).setAttribute("aria-disabled", "true");
     }
@@ -53,25 +53,25 @@ function recommendation() {
     link.querySelector("small").textContent = labels[winner];
     el("choice").textContent = labels[winner];
     document.querySelector(".verdict").classList.remove("pending");
-    const gain = (k) => (100 * (1 - a[winner][k] / Math.max(1e-16, a.fit[k]))).toFixed(1) + "%";
+    const gain = (k) => (100 * (1 - a[winner][k] / Math.max(1e-16, a.vmf[k]))).toFixed(1) + "%";
     let reason = "本次评估中，其他方案未同时满足画质与稳定性要求。";
-    if (winner !== "fit")
+    if (winner !== "vmf")
         reason =
-            "相对原单峰，高光误差降低 " +
+            "相对 vMF，高光误差降低 " +
             gain("highlight") +
             "，移动误差降低 " +
             gain("motion") +
             "。";
-    else if (!oneLayer && a.dual.highlight < a.fit.highlight && a.dual.motion > a.fit.motion)
+    else if (!oneLayer && a.dual.highlight < a.vmf.highlight && a.dual.motion > a.vmf.motion)
         reason = "双峰的高光更接近参考，但移动误差较大。";
-    else if (a.fit.highlight < 1e-8) reason = "原单峰已接近参考，保留单层纹理。";
+    else if (a.vmf.highlight < 1e-8) reason = "vMF 已接近参考，保留单层纹理。";
     el("why").textContent = reason;
     el("points").textContent =
         a.directions +
         " 个方向 × " +
         a.pairs_per_direction.toLocaleString("zh-CN") +
         " 对移动采样点  ·  独立于上方预览  ·  误差越低越好";
-    const rows = ["fit", "refine", "joint", "dual"].map((m) => {
+    const rows = ["box", "vmf", "fit", "refine", "joint", "dual"].map((m) => {
         const i = modes.indexOf(m);
         const row = document.createElement("tr");
         row.classList.toggle("selected", m === winner);
@@ -122,7 +122,7 @@ function complete(results, report, text) {
         dual = parseKTX(results[2], 2);
     const joint = parseKTX(results[3], 1);
     Preview(fit, refined, dual, joint);
-    ShaderView.set([fit, refined, dual, joint]);
+    ShaderView.set([fit, refined, dual, joint, parseKTX(results[4], 1), parseKTX(results[5], 1)]);
     el("shader").disabled = false;
     el("title").textContent = title;
     el("meta").textContent =
@@ -246,7 +246,7 @@ async function run() {
                 return;
             }
             if (data.stage) {
-                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入三组 KTX2…");
+                notice(data.stage === "fit" ? "正在拟合纹理并评估跨级采样…" : "正在写入六组 KTX2…");
                 return;
             }
             stop();

@@ -55,8 +55,8 @@ def test(page, html, native, folder, screenshots, url=None):
                     cells.reduce((s, [k,a]) => s+(k%2 === 0 ? a : 0), 0)]
         }""", [width, height])
         assert count <= 4096 and abs(1-mass) < 1e-10 and abs(even-.5) < .02
-    assert loc("#choice").text_content() == "原单峰"
-    assert loc("#stats tr").count() == 4
+    assert loc("#choice").text_content() == "vMF"
+    assert loc("#stats tr").count() == 6
     # A half-texel seam is an equal blend of the first and last codes.
     value = page.evaluate("""() => {
         const layer = {w:2,h:1,count:1,pixels:[255,0,0,40, 0,255,0,120]};
@@ -146,21 +146,21 @@ def test(page, html, native, folder, screenshots, url=None):
     assert loc("#title").text_content() == "混合光泽"
     assert loc("#choice").text_content() == "双峰拟合"
     loc("#one").click()
-    assert loc("#choice").text_content() == "原单峰"
-    assert loc("#recommended").get_attribute("href") == loc("#save0").get_attribute("href")
+    assert loc("#choice").text_content() == "vMF"
+    assert loc("#recommended").get_attribute("href") == loc("#save5").get_attribute("href")
     report = json.loads(save("json", "mix.json").read_bytes())
-    assert report["max_layers"] == 1 and report["selected"] == "fit"
+    assert report["max_layers"] == 1 and report["selected"] == "vmf"
     loc("#both").click()
     assert loc("#recommended").get_attribute("href") == loc("#save2").get_attribute("href")
     loc('[data-demo="2"]').click()
     successful()
-    assert loc("#choice").text_content() == "联合校正"
+    assert loc("#choice").text_content() == "vMF"
     print("Checked all three presets, automatic selection and budget changes")
     # Cancel in the same event loop turn so this works even for a tiny material.
     page.evaluate("()=>{const b=document.querySelector('#bake');b.click();b.click()}")
     assert "已取消" in status.text_content()
     assert all(loc("#"+name).get_attribute("href") is None
-               for name in ("save0", "save1", "save2", "save3", "recommended", "json"))
+               for name in ("save0", "save1", "save2", "save3", "save4", "save5", "recommended", "json"))
     loc('[data-demo="0"]').click()
     n, r = ROOT / "examples/normal.png", ROOT / "examples/roughness.png"
     loc("#file0").set_input_files(n)
@@ -170,7 +170,7 @@ def test(page, html, native, folder, screenshots, url=None):
     loc("#file1").set_input_files(r)
     loc("#bake").click()
     successful()
-    for i, mode in enumerate(("fit", "refine", "dual", "joint", "auto")):
+    for i, mode in enumerate(("fit", "refine", "dual", "joint", "box", "vmf", "auto")):
         web = save("recommended" if mode == "auto" else "save"+str(i), mode+"-browser.ktx2")
         expected = folder / (mode + "-native.ktx2")
         subprocess.run([native.resolve(), n, r, "-o", expected, "--method", mode], check=True)
@@ -179,11 +179,11 @@ def test(page, html, native, folder, screenshots, url=None):
     result = json.loads(subprocess.check_output([native.resolve(), n, r, "-o", folder/"check.ktx2",
                                                 "--method", "auto", "--json"]))
     assert result["assessment"]["selected"] == report["selected"]
-    for candidate in ("fit", "refine", "dual", "joint"):
+    for candidate in ("fit", "refine", "dual", "joint", "box", "vmf"):
         for metric in ("highlight", "motion"):
             assert abs(result["assessment"][candidate][metric] -
                        report["assessment"][candidate][metric]) < 1e-7
-    print("Recovered from mismatched inputs and verified all five exports and the JSON report")
+    print("Recovered from mismatched inputs and verified all seven exports and the JSON report")
     loc("#advanced summary").click()
     loc("#minGain").fill("1")
     loc("#flip").check()
