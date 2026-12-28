@@ -19,6 +19,7 @@ void emit_ktx2(const Sink& sink, const DirectionalChain& chain);
 struct SingleView {
     const Level& base;
     std::span<const Level> mips;
+    bool clamp = false;
 };
 void emit_ktx2(const Sink& sink, SingleView levels);
 void emit_ktx2(const Sink& sink, std::span<const Level> levels);

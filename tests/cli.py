@@ -90,6 +90,21 @@ with tempfile.TemporaryDirectory() as folder:
     assert out.read_bytes() == before
     run(n, r, "-o", n, ok=False)
 
+    mask = root/"charts.png"
+    png(mask, 16, 8, lambda x,y: (1 if x<4 else 2 if x>=12 else 0,0,0,255))
+    png(n, 16, 8, lambda x,y: (128,128,0 if 4<=x<12 else 255,255))
+    png(r, 16, 8, lambda x,y: (30 if x<4 else 210,0,0,255))
+    out = root/"atlas.ktx2"
+    info = json.loads(run(n,r,"--islands",mask,"--json","-o",out))
+    assert info["stop"]=="overlapping_padding" and info["levels"]==3 and info["max_lod"]==2
+    assert b"clamp-xyz-r-v1" in out.read_bytes()[:512]
+    if shutil.which("ktx"):
+        subprocess.run(["ktx","validate","--warnings-as-errors",out], check=True)
+    for bad in (["--address","repeat"],["--padding","5"],["--method","auto"]):
+        run(n,r,"--islands",mask,*bad,"-o",root/"badmask.ktx2",ok=False)
+        assert not (root/"badmask.ktx2").exists()
+    png(mask,8,16,lambda x,y:(1,0,0,255))
+    run(n,r,"--islands",mask,"-o",root/"badmask.ktx2",ok=False)
     png(n, 16, 8, lambda x, y: (174 if x % 2 else 81, 148, 245, 255))
     png(r, 16, 8, lambda x, y: (50, 80, 120, 255))
     for method in ("vmf", "fit"):

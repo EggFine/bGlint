@@ -1,6 +1,7 @@
 #include "assessment.hpp"
 #include "ktx2.hpp"
 #include "png.hpp"
+#include <bglint/atlas.hpp>
 #include <lodepng.h>
 
 #include <algorithm>
@@ -29,6 +30,9 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             Requires glintDirectional and repeat addressing
   --format rgba8|bc7|bc5-bc7  Linear RGBA8 (default), BC7 RGBA or BC5 XY + BC7 roughness
   --roughness-output FILE   Second KTX2 for bc5-bc7 (angular ZW in RG, else roughness G)
+  --islands ID.png          Bake isolated UV charts, red ID 0 = unused. Clamp to edge.
+  --padding N               Required chart gutter per level [0,32] (default 1)
+  --address clamp|repeat    Clamp only supports uncompressed fit, box and vmf
   --feedback                Try experimental error feedback in compressed auto mode
   --legacy                  For auto, restore the 0.5 fit-relative policy
   --no-joint                For auto, restore the 0.4 policy (implies --legacy)
@@ -51,7 +55,10 @@ Refine, joint and auto assume repeat addressing. Auto outputs the selected layou
 
 struct Args {
     std::string normal, roughness, output;
-    std::string roughOutput;
+    std::string roughOutput, islands;
+    std::string_view address;
+    unsigned padding = 1;
+    bool explicitPadding = false;
     std::string_view format = "rgba8";
     bool feedback = false;
     Options options;
@@ -95,7 +102,20 @@ Args parse(int argc, char** argv) {
         const std::string_view v = argv[i];
         if (key == "--output" || key == "-o")
             a.output = v;
-        else if (key == "--roughness-output")
+        else if (key == "--islands") {
+            if (v.empty())
+                throw std::invalid_argument("Missing UV chart map");
+            a.islands = v;
+        } else if (key == "--address") {
+            if (v != "clamp" && v != "repeat")
+                throw std::invalid_argument("Expected clamp or repeat");
+            a.address = v;
+        } else if (key == "--padding") {
+            a.explicitPadding = true;
+            auto [ptr, ec] = std::from_chars(v.data(), v.data() + v.size(), a.padding);
+            if (ec != std::errc{} || ptr != v.data() + v.size() || a.padding > 32)
+                throw std::invalid_argument("Expected --padding in [0,32]");
+        } else if (key == "--roughness-output")
             a.roughOutput = v;
         else if (key == "--format") {
             if (v != "rgba8" && v != "bc7" && v != "bc5-bc7")
@@ -142,6 +162,16 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
+    if (a.explicitPadding && a.islands.empty())
+        throw std::invalid_argument("--padding requires --islands");
+    if (!a.islands.empty()) {
+        if (a.address == "repeat")
+            throw std::invalid_argument("UV charts require clamp addressing");
+        a.address = "clamp";
+    }
+    if (a.address == "clamp" &&
+        (a.format != "rgba8" || (a.method != "fit" && a.method != "box" && a.method != "vmf")))
+        throw std::invalid_argument("Clamp requires uncompressed fit, box or vmf");
     if ((a.format == "bc5-bc7") != !a.roughOutput.empty())
         throw std::invalid_argument("--format bc5-bc7 requires a separate --roughness-output FILE");
     if (!a.roughOutput.empty() && (a.roughOutput == a.output || std::filesystem::exists(a.roughOutput)))
@@ -255,13 +285,43 @@ int main(int argc, char** argv) try {
         return 0;
     }
     auto args = parse(argc, argv);
-    const auto src = cli::decode(read(args.normal), read(args.roughness), args.channel, args.flip);
+    unsigned maskW = 0, maskH = 0;
+    std::vector<std::uint16_t> islands;
+    if (!args.islands.empty())
+        islands = cli::decodeIslands(read(args.islands), maskW, maskH);
+    const auto src = cli::decode(read(args.normal), read(args.roughness), args.channel, args.flip,
+                                 8192ull * 8192, islands);
+    if (!islands.empty() && (maskW != src.width || maskH != src.height))
+        throw std::invalid_argument("UV mask dimensions differ");
     const auto start = std::chrono::steady_clock::now();
     const auto elapsed = [&] {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
     };
-    if (args.format != "rgba8" && (args.method == "directional" || args.method == "radial")) {
+    if (args.address == "clamp") {
+        AtlasChain result;
+        if (islands.empty())
+            result.levels = bake(src.pixels, src.width, src.height, args.options);
+        else
+            result = bakeAtlas(src.pixels, islands, src.width, src.height,
+                               {args.options.method, args.padding, args.options.threads});
+        const auto ms = elapsed();
+        cli::write_ktx2(args.output, cli::SingleView{result.levels.front(),
+                                                     std::span(result.levels).subspan(1), true});
+        const char* reason = result.stop == AtlasStop::complete             ? "complete"
+                             : result.stop == AtlasStop::overlappingPadding ? "overlapping_padding"
+                                                                            : "mixed_footprint";
+        if (args.json)
+            std::cout << R"({"schema":4,"address":"clamp","method":")" << args.method
+                      << R"(","levels":)" << result.levels.size() << R"(,"width":)" << src.width
+                      << R"(,"height":)" << src.height << R"(,"layers":1,"padding":)"
+                      << (islands.empty() ? 0 : args.padding) << R"(,"stop":")" << reason
+                      << R"(","max_lod":)" << result.levels.size() - 1 << R"(,"bytes":)"
+                      << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms << "}\n";
+        else
+            std::cout << args.output << " clamp, max LOD " << result.levels.size() - 1 << "  " << reason
+                      << "\n";
+    } else if (args.format != "rgba8" && (args.method == "directional" || args.method == "radial")) {
         const auto layout = args.format == "bc7" ? Layout::bc7 : Layout::bc5_bc7;
         const auto data = (args.method == "radial" ? bakeRadial : bakeDirectional)(
             src.pixels, src.width, src.height, args.options.threads);

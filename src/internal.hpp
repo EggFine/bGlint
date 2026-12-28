@@ -163,6 +163,29 @@ template <class Region> double fit(const Region& region, Vec n, Samples* probes 
     return best / 255.0;
 }
 
+template <class Region> Texel filter(const Region& region, Method method) {
+    Vec sum{};
+    double roughness = 0, minR = 1, maxR = 0;
+    region.visit([&](Texel p, double w) {
+        sum = sum + normal(p) * w;
+        roughness += p.roughness * w;
+        minR = std::min(minR, double(p.roughness));
+        maxR = std::max(maxR, double(p.roughness));
+    });
+    const double len = sum.length();
+    const Vec n = len > 1e-12 * region.area() ? sum * (1 / len) : Vec{0, 0, 1};
+    const double rho = std::clamp(len / region.area(), 0.0, 1.0);
+    double r = roughness / region.area();
+    if (method == Method::vmf && rho < 1 - 1e-7) {
+        // Approximate concentration of a von Mises-Fisher distribution.
+        const double inv = rho > 0 ? (1 - rho * rho) / (rho * (3 - rho * rho)) : 1;
+        r = std::min(1.0, std::sqrt(std::sqrt(square(square(r)) + std::min(0.5 * inv, 0.04))));
+    } else if (method == Method::fit && (rho < 1 - 1e-7 || minR != maxR)) {
+        r = fit(region, n);
+    }
+    return texel(n, r);
+}
+
 // Every footprint reads the same immutable source. Start the most expensive
 // texels first so the last 1x1 reduction can run alongside the finer levels.
 // Ranges describe whole levels. No per-pixel queue or partial sums are needed.

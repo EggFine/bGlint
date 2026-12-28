@@ -39,8 +39,19 @@ Image read(std::span<const unsigned char> bytes, const std::string& path, std::s
 
 } // namespace
 
+std::vector<std::uint16_t> decodeIslands(std::span<const unsigned char> bytes, unsigned& width,
+                                         unsigned& height) {
+    const auto image = read(bytes, "Islands", 8192ull * 8192);
+    width = image.w;
+    height = image.h;
+    std::vector<std::uint16_t> ids(std::size_t(width) * height);
+    for (std::size_t i = 0; i < ids.size(); ++i)
+        ids[i] = std::uint16_t(image.code(i, 0));
+    return ids;
+}
 Level decode(std::span<const unsigned char> normal, std::span<const unsigned char> roughness,
-             unsigned channel, bool flip, std::size_t maxPixels) {
+             unsigned channel, bool flip, std::size_t maxPixels,
+             std::span<const std::uint16_t> labels) {
     if (channel > 3)
         throw std::invalid_argument("Invalid roughness channel");
     const auto n = read(normal, "Normal", maxPixels), r = read(roughness, "Roughness", maxPixels);
@@ -48,8 +59,14 @@ Level decode(std::span<const unsigned char> normal, std::span<const unsigned cha
         throw std::invalid_argument("Input image dimensions differ");
     Level src{n.w, n.h, {}};
     const auto count = std::size_t(n.w) * n.h;
+    if (!labels.empty() && labels.size() != count)
+        throw std::invalid_argument("Island size mismatch");
     src.pixels.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
+        if (!labels.empty() && !labels[i]) {
+            src.pixels.push_back({});
+            continue;
+        }
         const auto x = 2 * n.unit(i, 0) - 1, y = 2 * n.unit(i, 1) - 1;
         if (n.code(i, 2) < n.maxCode() / 2)
             throw std::invalid_argument(

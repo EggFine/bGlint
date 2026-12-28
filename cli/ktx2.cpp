@@ -204,10 +204,13 @@ void emit_ktx2(const Sink& sink, SingleView levels) {
     std::vector<Size> sizes{{levels.base.width, levels.base.height}};
     for (const auto& l : levels.mips)
         sizes.push_back({l.width, l.height});
-    write(sink, sizes, 1, [&](std::size_t lod, std::size_t i, unsigned) {
-        const auto& level = lod ? levels.mips[lod - 1] : levels.base;
-        return packSingle(level.pixels[i]);
-    });
+    write(
+        sink, sizes, 1,
+        [&](std::size_t lod, std::size_t i, unsigned) {
+            const auto& level = lod ? levels.mips[lod - 1] : levels.base;
+            return packSingle(level.pixels[i]);
+        },
+        levels.clamp ? "clamp-xyz-r-v1" : "");
 }
 
 void emit_ktx2(const Sink& sink, const DirectionalChain& chain) {
