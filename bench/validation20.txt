@@ -1,0 +1,16 @@
+park_sand_nor_gl.png b978021fdfef5f9840fcec430630a9e49d6588c7fd8c7c2b90131cf297070f9b https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/park_sand/park_sand_nor_gl_1k.png
+park_sand_Rough.png 7699abc3e93778246d6def12b66922ada0b3c159c4550b6ed87acad6c381e67e https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/park_sand/park_sand_rough_1k.png
+sand_02_nor_gl.png 2b434ba4e4e50aa45cada350d21304bd6e4da49a8f3032f4d373ef2f976bc682 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/sand_02/sand_02_nor_gl_1k.png
+sand_02_Rough.png ac1de6be279588b6b955bd19467d589715d5cd94338083c2401eaaa85cebb5f1 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/sand_02/sand_02_rough_1k.png
+double_brick_floor_nor_gl.png 6478cbff7ad4f1d6cefde0099dc5a7e772cbd824452858df153524fea0e7ade0 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/double_brick_floor/double_brick_floor_nor_gl_1k.png
+double_brick_floor_Rough.png 3ce45d8119fa62dca75128a1036b6672fd015ff18b235e1cd1e9fb16d8be3578 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/double_brick_floor/double_brick_floor_rough_1k.png
+brick_wall_13_nor_gl.png a60bc2ebfa60a675132524126d178bf7051fd7fe0caca88b61a49435b1863b08 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_wall_13/brick_wall_13_nor_gl_1k.png
+brick_wall_13_Rough.png cc696f5be752ddd5028c4487e475a242b45bba4943a527453851fb17c8ec2785 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_wall_13/brick_wall_13_rough_1k.png
+brick_wall_09_nor_gl.png e9438c0741bbb94ffaee2f5523a3bfc2c894aa70a09952606ea7a0b7922f17ad https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_wall_09/brick_wall_09_nor_gl_1k.png
+brick_wall_09_Rough.png cc4ade93d17c663aad9ac1b57194a4f305ec1e3ac96f169ff1f0de63a64e81db https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brick_wall_09/brick_wall_09_rough_1k.png
+stone_wall_04_nor_gl.png b0d74a9ad518818cd38cd641b35658231a5e9b8690d1a910c021fb8af7169436 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/stone_wall_04/stone_wall_04_nor_gl_1k.png
+stone_wall_04_Rough.png 8207356e54ad421c0752112df6d2188c2327c1a72a562693e7d6f2db8900f38e https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/stone_wall_04/stone_wall_04_rough_1k.png
+smooth_concrete_floor_nor_gl.png eca8fe3aafab185e12de4f39f98cb7888636fb6bb378fd4f4b692370368fa648 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/smooth_concrete_floor/smooth_concrete_floor_nor_gl_1k.png
+smooth_concrete_floor_Rough.png 6a1859c4e66f989d9884967a6cedb97804f6fc9aa103da75b9fe3032f1b5c984 https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/smooth_concrete_floor/smooth_concrete_floor_rough_1k.png
+rough_plaster_03_nor_gl.png 682888a9ab354e4e6ec6773f2ff6ff419e0c9362ff73f123313f1868d8856d5d https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rough_plaster_03/rough_plaster_03_nor_gl_1k.png
+rough_plaster_03_Rough.png ce9880f7a8a64cfd221a8600dbfb56f8518077efe66c3aad73e26aa2cf2807ca https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rough_plaster_03/rough_plaster_03_rough_1k.png
