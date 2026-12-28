@@ -65,9 +65,22 @@ build/bglint examples/rocks_ground_01_nor_gl.png examples/rocks_ground_01_Rough.
 - 无此扩展时，使用 CPU 墙钟测量一次提交和单像素同步读回，报告 `sync_ms` 并将 `gpu_ms` 留空。它包含浏览器、驱动和读回的成本。两类时间不能直接比较。
 - 本次本地和 CI 使用软件渲染。设备查询流程另有模拟异常测试。尚无物理显卡测量，不能据此给出硬件帧率或额外着色成本。
 
-导出计时后可用 `python3 bench/timing_report.py bGlint-timing.json` 独立复验配对顺序、相机路径和统计值。加 `--require-device-timer` 会拒绝 CPU 同步结果和已识别的软件渲染器。浏览器可能隐藏设备信息，过滤器无法证明实际硬件型号。
+导出计时后可用 `python3 bench/timing_report.py bGlint-timing.json` 独立复验配对顺序、相机路径和统计值。加 `--require-device-timer` 会拒绝 CPU 同步结果、通用的隐藏设备名和已识别的软件渲染器。设备字符串只能用于初筛，无法证明实际硬件型号。
 
 仓库附有[软件渲染下的同步计时示例](v09/software-timing.json)，可用 `python3 bench/timing_report.py docs/v09/software-timing.json` 检查报告格式和统计值。
+
+### 固定镜头复测
+
+在安装了 Playwright 和 Chrome 或 Chromium 的电脑上，使用本机构建或随包提供的可信 HTML。脚本会新建隔离的离线浏览器会话，在该进程中启用 WebGL 开发者扩展，保留默认的硬件选择。也可以用 `--chromium` 指定浏览器可执行文件。运行时保持窗口在前台。
+
+```sh
+python3 bench/measure_timing.py out/bGlint.html out/device.json
+python3 bench/timing_report.py out/device.json --require-device-timer
+```
+
+[脚本](../bench/measure_timing.py)使用内置 1K 石质地面、斜视平面、4× 各向异性、32° 灯光，左侧单层推荐，右侧角度拟合。会记录浏览器版本，检查渲染器、输入、两侧算法、配对顺序和统计结果。若缺少扩展、无法读取设备名称，或检测到常见的软件渲染器，就不写入结果。输出文件须使用新名称。
+
+`--software-test` 在 Chromium 的 SwiftShader 上运行同一组 WebGL 计时查询，验证读回流程并检查硬件筛选器能否拒绝这份报告。CI 使用这个模式。即使软件渲染器能返回查询值，这些结果也不能用于推断显卡性能。
 
 ## 重跑
 

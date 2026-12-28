@@ -93,3 +93,7 @@ jobs:
           python tests/studio.py out/bGlint.html build/bglint --loopback --chromium "$chrome"
           python tests/webgl.py out/bGlint.html --chromium "$chrome"
           python tests/scene.py out/bGlint.html --chromium "$chrome"
+      - name: Exercise WebGL timer queries and reject SwiftShader as hardware
+        run: |
+          python bench/measure_timing.py out/bGlint.html out/query.json --software-test --chromium "$(command -v google-chrome)"
+          python bench/timing_report.py out/query.json
