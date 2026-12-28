@@ -44,12 +44,17 @@ def main():
     parser.add_argument("old", type=Path)
     parser.add_argument("new", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--since-1", action="store_true", help="also check the 1.0 angular layouts and feedback")
     args = parser.parse_args()
     versions = [subprocess.check_output([tool.resolve(), "--version"], text=True).strip()
                 for tool in (args.old, args.new)]
     cases = [(method, "rgba8", []) for method in
              ("box", "vmf", "fit", "refine", "joint", "dual", "auto", "directional")]
     cases += [("auto", "rgba8", ["--max-layers", "1"]), ("auto", "bc7", []), ("auto", "bc5-bc7", [])]
+    if args.since_1:
+        cases += [("radial", "rgba8", [])]
+        cases += [(mode, layout, flags) for layout in ("bc7", "bc5-bc7")
+                  for mode, flags in (("auto", ["--feedback"]), ("directional", []), ("radial", []))]
     with args.out.open("x", newline="") as f, tempfile.TemporaryDirectory() as tmp:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow("old new method layout flags plane vkFormat width height layerCount levels mip_sha256".split())

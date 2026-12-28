@@ -156,4 +156,26 @@ float glintEllipse(sampler2DArray m, vec2 uv, vec3 v, vec3 l) {
 float glintEllipseLod(sampler2DArray m, vec2 uv, vec3 v, vec3 l, float lod) {
     return glintEvaluateEllipse(textureLod(m, vec3(uv,0.0), lod), textureLod(m, vec3(uv,1.0), lod).rg, v, l);
 }
+
+// Bounded line filter. Use clamp, bilinear filtering and hardware anisotropy 1.
+// axis is in texel space. Match taps to the atlas build and last to max_lod.
+vec4 glintAtlasLine(sampler2D m, vec2 uv, vec2 axis, int lod, int taps) {
+    vec2 size = vec2(textureSize(m, lod));
+    vec4 sum = vec4(0.0);
+    for (int i=0; i<taps; ++i) {
+        vec2 delta = axis*(float(i)-0.5*float(taps-1))/size;
+        sum += textureLod(m,uv+delta,float(lod));
+    }
+    return sum/float(taps);
+}
+vec4 glintAtlasLod(sampler2D m, vec2 uv, vec2 axis, float lod, int last, int taps) {
+    vec2 d = dot(axis,axis)>1e-12 ? normalize(axis) : vec2(1.0,0.0);
+    float level = clamp(lod,0.0,float(last));
+    int lo = int(level);
+    int n = clamp(taps,1,16);
+    vec4 a = glintAtlasLine(m,uv,d,lo,n);
+    if (lo==last || level==float(lo)) return a;
+    vec4 b = glintAtlasLine(m,uv,d,lo+1,n);
+    return mix(a,b,level-float(lo));
+}
 #endif

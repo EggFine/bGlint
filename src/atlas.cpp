@@ -53,6 +53,11 @@ bool pad(Level& level, std::vector<Id>& labels, unsigned radius) {
     return true;
 }
 } // namespace
+unsigned atlasPadding(unsigned taps) {
+    if (!taps || taps > 16)
+        throw std::invalid_argument("Atlas tap count must be in [1,16]");
+    return (taps + 1) / 2;
+}
 AtlasChain bakeAtlas(std::span<const Texel> pixels, std::span<const Id> labels, std::uint32_t width,
                      std::uint32_t height, AtlasOptions options) {
     if (!width || !height || std::uint64_t(width) * height != pixels.size() ||

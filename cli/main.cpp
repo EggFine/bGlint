@@ -35,6 +35,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
   --format rgba8|bc7|bc5-bc7  Linear RGBA8 (default), BC7 RGBA or BC5 XY + BC7 roughness
   --roughness-output FILE   Second KTX2 for bc5-bc7 (angular ZW in RG, else roughness G)
   --islands ID.png          Bake isolated UV charts, red ID 0 = unused. Clamp to edge.
+  --atlas-taps N            Derive island padding for glintAtlasLod [1,16]
   --padding N               Required chart gutter per level [0,32] (default 1)
   --address clamp|repeat    Clamp only supports uncompressed fit, box and vmf
   --perceptual              Filter across BC block edges and mips in compressed auto
@@ -62,7 +63,7 @@ struct Args {
     std::string normal, roughness, output;
     std::string roughOutput, islands;
     std::string_view address;
-    unsigned padding = 1;
+    unsigned padding = 1, atlasTaps = 0;
     bool explicitPadding = false;
     std::string_view format = "rgba8";
     bool feedback = false, perceptual = false;
@@ -119,6 +120,10 @@ Args parse(int argc, char** argv) {
             if (v != "clamp" && v != "repeat")
                 throw std::invalid_argument("Expected clamp or repeat");
             a.address = v;
+        } else if (key == "--atlas-taps") {
+            auto [ptr, ec] = std::from_chars(v.data(), v.data() + v.size(), a.atlasTaps);
+            if (ec != std::errc{} || ptr != v.data() + v.size() || !a.atlasTaps || a.atlasTaps > 16)
+                throw std::invalid_argument("Expected --atlas-taps in [1,16]");
         } else if (key == "--padding") {
             a.explicitPadding = true;
             auto [ptr, ec] = std::from_chars(v.data(), v.data() + v.size(), a.padding);
@@ -174,6 +179,13 @@ Args parse(int argc, char** argv) {
     }
     if ((a.method == "guarded" || a.method == "ellipse") && a.format != "rgba8")
         throw std::invalid_argument("Guarded and ellipse require RGBA8");
+    if (a.atlasTaps) {
+        const auto required = atlasPadding(a.atlasTaps);
+        if (a.islands.empty() || (a.explicitPadding && a.padding < required))
+            throw std::invalid_argument("Atlas taps require islands with sufficient padding");
+        if (!a.explicitPadding)
+            a.padding = required;
+    }
     if (a.explicitPadding && a.islands.empty())
         throw std::invalid_argument("--padding requires --islands");
     if (!a.islands.empty()) {
@@ -330,9 +342,9 @@ int main(int argc, char** argv) try {
                       << R"(","levels":)" << result.levels.size() << R"(,"width":)"
                       << result.levels.front().width << R"(,"height":)" << result.levels.front().height
                       << R"(,"layers":1,"padding":)" << (islands.empty() ? 0 : args.padding)
-                      << R"(,"stop":")" << reason << R"(","max_lod":)" << result.levels.size() - 1
-                      << R"(,"bytes":)" << std::filesystem::file_size(args.output) << R"(,"bake_ms":)"
-                      << ms << "}\n";
+                      << R"(,"atlas_taps":)" << args.atlasTaps << R"(,"stop":")" << reason
+                      << R"(","max_lod":)" << result.levels.size() - 1 << R"(,"bytes":)"
+                      << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms << "}\n";
         else
             std::cout << args.output << " clamp, max LOD " << result.levels.size() - 1 << "  " << reason
                       << "\n";

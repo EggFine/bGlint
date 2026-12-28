@@ -39,6 +39,10 @@ def report(name, data, count):
             ((value(r, "log") / float(r["auto_log"]) - 1) * 100, r["material"])
             for r in data
         ]
+        if guided:
+            # Fixed before the fresh set was rendered. Keep it a release check.
+            assert change("log") < 0 and change("delta") < 0
+            assert max(worst)[0] <= 5
         print(
             "guarded" if guided else "radial",
             len(data),

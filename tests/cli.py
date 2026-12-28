@@ -100,7 +100,10 @@ with tempfile.TemporaryDirectory() as folder:
     assert b"clamp-xyz-r-v1" in out.read_bytes()[:512]
     if shutil.which("ktx"):
         subprocess.run(["ktx","validate","--warnings-as-errors",out], check=True)
-    for bad in (["--address","repeat"],["--padding","5"],["--method","auto"]):
+    tapped = json.loads(run(n,r,"--islands",mask,"--atlas-taps","8","--json","-o",root/"line.ktx2"))
+    assert tapped["atlas_taps"] == 8 and tapped["padding"] == 4 and tapped["max_lod"] == 0
+    for bad in (["--atlas-taps","4","--padding","1"],["--atlas-taps","17"],
+                ["--address","repeat"],["--padding","5"],["--method","auto"]):
         run(n,r,"--islands",mask,*bad,"-o",root/"badmask.ktx2",ok=False)
         assert not (root/"badmask.ktx2").exists()
     png(mask,8,16,lambda x,y:(1,0,0,255))

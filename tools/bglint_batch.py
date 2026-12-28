@@ -23,7 +23,7 @@ CHOICES = {
     "channel": list("rgba")
 }
 FLAGS = {"flip_y", "feedback", "perceptual", "legacy", "no_joint"}
-LIMITS = {"max_layers": (1, 2), "padding": (0, 32)}
+LIMITS = {"max_layers": (1, 2), "padding": (0, 32), "atlas_taps": (1, 16)}
 INPUTS = ("normal", "roughness", "islands")
 
 

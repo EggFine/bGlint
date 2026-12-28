@@ -64,6 +64,51 @@ int main() try {
             for (unsigned j = 0; j < a[i].pixels.size(); ++j)
                 check(packSingle(a[i].pixels[j]) == packSingle(b.levels[i].pixels[j]));
     }
+    // The line filter is bilinear on each of two independently padded levels.
+    // Check every contributing neighbor at oblique orientations near both
+    // chart boundaries, including positions close to the edge of a cell.
+    constexpr unsigned w = 257, h = 129;
+    tex.assign(w * h, {});
+    ids.assign(tex.size(), 0);
+    for (unsigned i = 0; i < tex.size(); ++i) {
+        if (i % w < 49) {
+            ids[i] = 1;
+            tex[i].roughness = .25f;
+        }
+        if (i % w >= 199) {
+            ids[i] = 2;
+            tex[i].roughness = .75f;
+        }
+    }
+    std::size_t tested = 0;
+    for (unsigned taps : {1, 2, 3, 4, 8, 16}) {
+        auto atlas = bakeAtlas(tex, ids, w, h, {Method::box, atlasPadding(taps), 3});
+        check(atlas.levels.size() >= 3);
+        for (auto& level : atlas.levels)
+            for (int angle = 0; angle < 64; ++angle)
+                for (bool right : {true, false})
+                    for (double v : {.00001, .5, .9789})
+                        for (unsigned i = 0; i < taps; ++i) {
+                            const double a = angle * .098174770424681;
+                            const double d = i - .5 * (taps - 1);
+                            double u = (right ? 199.0001 : 48.9999) / w;
+                            const double x = u * level.width - .5 + d * std::cos(a);
+                            const double y = v * level.height - .5 + d * std::sin(a);
+                            for (int dy : {0, 1})
+                                for (int dx : {0, 1}) {
+                                    auto ix =
+                                        std::clamp(int(std::floor(x)) + dx, 0, int(level.width) - 1);
+                                    auto iy =
+                                        std::clamp(int(std::floor(y)) + dy, 0, int(level.height) - 1);
+                                    check(level.pixels[iy * level.width + ix].roughness ==
+                                          (right ? .75f : .25f));
+                                    ++tested;
+                                }
+                        }
+    }
+    reject([] { (void)atlasPadding(17); });
+    reject([] { (void)atlasPadding(0); });
+    std::cout << tested << " bounded atlas taps, no chart contamination\n";
     std::cout << "Atlas checks passed\n";
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

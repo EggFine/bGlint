@@ -1,6 +1,8 @@
 #pragma once
 #include <bglint/bake.hpp>
 namespace bglint {
+// Chebyshev radius for glintAtlasLod's bounded, per-level line of bilinear taps.
+[[nodiscard]] unsigned atlasPadding(unsigned taps);
 enum class AtlasStop { complete, mixedFootprint, overlappingPadding };
 struct AtlasOptions {
     Method method = Method::fit; // fit, box, vmf only
