@@ -43,7 +43,7 @@ def main():
         p.add_argument(name, type=Path)
     p.add_argument("--chromium")
     args = p.parse_args()
-    args.out.mkdir(exist_ok=True, parents=True)
+    args.out.mkdir(parents=True)
     materials = [
         l.split()[0][:-11]
         for l in (ROOT / "bench/validation26.txt").read_text().splitlines()
@@ -51,7 +51,8 @@ def main():
     ]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=args.chromium, args=["--enable-unsafe-swiftshader"]
+            executable_path=args.chromium,
+            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
         )
         page = browser.new_page(offline=True, viewport={"width": 1420, "height": 1200})
         page.set_content(args.html.read_text(encoding="utf-8"))
@@ -63,8 +64,6 @@ def main():
             tracks = json.loads((ROOT / path).read_bytes())["tracks"]
             for name in materials:
                 output = args.out / (name + "-" + stage + ".json")
-                if output.exists():
-                    continue
                 folder = args.bakes / name
                 d = json.loads((folder / "guarded.json").read_bytes())
                 results = list(measure(page, folder, tracks))

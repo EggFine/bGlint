@@ -123,8 +123,8 @@ def extract(raw, output):
                 )
 
 
-def read():
-    with (FOLDER / "measures.csv").open() as f:
+def read(source=FOLDER / "measures.csv"):
+    with source.open() as f:
         records = list(csv.DictReader(f))
     paths = list(protocol())
     assert len(records) == len(paths) * len(NAMES)
@@ -133,7 +133,7 @@ def read():
         group = records[i * 15 : i * 15 + 15]
         assert len({(r["guarded"], r["peak"]) for r in group}) == 1
         assert group[0]["guarded"] in ("0", "1")
-        for r, (stage, t, kind) in zip(group, paths):
+        for r, (stage, t, kind) in zip(group, paths, strict=True):
             assert (
                 r["material"],
                 r["stage"],
@@ -150,9 +150,15 @@ def read():
             fail = any(
                 r["radial_" + k] > 1.01 * r["single_" + k] for k in ("log", "delta")
             )
-            assert 1<=int(r["worst_frame"])<=12 and 2<=int(r["worst_pair_end"])<=12
-            assert math.isclose(float(r["highlight_difference"]), r["radial_log"]-r["single_log"])
-            assert math.isclose(float(r["temporal_difference"]), r["radial_delta"]-r["single_delta"])
+            assert (
+                1 <= int(r["worst_frame"]) <= 12 and 2 <= int(r["worst_pair_end"]) <= 12
+            )
+            assert math.isclose(
+                float(r["highlight_difference"]), r["radial_log"] - r["single_log"]
+            )
+            assert math.isclose(
+                float(r["temporal_difference"]), r["radial_delta"] - r["single_delta"]
+            )
             assert r["status"] == ("exceeded" if fail else "pass")
         guarded = group[0]["guarded"] == "1"
         veto = [
@@ -168,10 +174,10 @@ def read():
     return [r for r in records if r["stage"] == "eval"], decisions
 
 
-def aggregate():
+def aggregate(source=FOLDER / "measures.csv"):
     import numpy as np
 
-    records, decisions = read()
+    records, decisions = read(source)
     rng = random.Random(202628)
     draws = np.asarray([rng.choices(range(24), k=24) for _ in range(10000)])
     results = {"materials": decisions, "by_motion": {}}
@@ -180,7 +186,7 @@ def aggregate():
         assert len(group) == (288 if kind == "all" else 96)
         out = results["by_motion"][kind] = {}
 
-        def values(m, k):
+        def values(m, k, group=group):
             return np.array(
                 [
                     r[("radial_" if decisions[r["material"]][m] else "single_") + k]
@@ -236,8 +242,10 @@ if __name__ == "__main__":
     if args.extract:
         extract(args.extract, args.out)
     if args.write:
-        (FOLDER / "results.json").write_text(json.dumps(aggregate(), indent=2) + "\n")
+        (FOLDER / "results.json").write_text(
+            json.dumps(aggregate(args.out), indent=2) + "\n"
+        )
     else:
-        records, decisions = read()
+        records, decisions = read(args.out)
         assert len(records) == 288
     print("24 materials, 72 project checks and 288 evaluation paths")

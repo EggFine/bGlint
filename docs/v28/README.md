@@ -26,6 +26,28 @@ python bin/bglint_verify.py pairs --html bGlint.html --paths examples/motion.jso
 
 在 24 种新材质上，锁定的试验规则把原有 9 种径向选择全部回退，合并高光误差比原策略高 1.90%。未采用新策略。不同项目可保留自己的轨迹或手动回退。不能将单条轨迹通过解释为全局安全。[设备流程](../v27/README.md)要求分别收集物理集显、物理独显证据。
 
+## 2.8.0 验收记录
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| 旧版 guarded 复算 | 27 种材质，每种 96 个探针，选择和检查值一致。297 层纹理有效载荷逐字节一致 | [分材质结果](replay.csv) |
+| 旧版格式 | 分别对照 2.0 和 2.4。18 种配置、22 份输出的格式描述及各层数据一致。文件中的写入程序版本会变化 | [对照 2.0](compatibility.csv) · [对照 2.4](since24.csv) |
+| 批处理 | 两套各 50 种 1K 材质均用 guarded 成对构建，另测 4K。独立核对增量重建和镜头变化 | [烘焙](../v26/imports.csv) · [运动复核](../v26/motion.csv) · [4K 复测](../v26/4k.json) |
+| 设备 | 27 次独立启动，108 对预热、648 对正式计时。软件结果全部排除在实机预算之外 | [软件对照](../v27/control.json) |
+| 外部使用 | 无已确认的外部记录，尚无法判断复用意愿 | [空记录汇总](trials.json) · [参与说明](participant.md) |
+
+在源码根目录运行 `python tests/evidence28.py` 可离线核对已提交的表格、判断和设备报告。另有原始证据包时，解压后用 `python tests/evidence28.py --evidence /path/to/bGlint-2.8.0-evidence` 复算每条轨迹及复核缓存。两项操作均无需浏览器。源码中的 `bench/compatibility.py` 可在同一工具链上对照两个版本的 CLI。
+
+如需复算历史表格，可将同一工具链构建的 2.0、2.4 和 2.8 CLI 分别放在 local/ 下。在源码根目录运行以下命令，参数中的目录均为新目录。第一条会按清单下载缺失的公开样例并验证摘要，已有全部 PNG 时省略 `--download`。
+
+```sh
+python bench/guarded.py bakes20 stats20 --cli local/bglint20 --materials inputs --download
+python bench/guarded.py bakes28 stats28 --cli local/bglint28 --materials inputs
+python bench/compatibility.py bakes20 bakes28 replay.csv --guarded-bakes
+python bench/compatibility.py local/bglint20 local/bglint28 compatibility.csv --since-1
+python bench/compatibility.py local/bglint24 local/bglint28 since24.csv --since-1
+```
+
 ## 试用范围与许可
 
 目前供项目所有者本地验证。尚无主许可证和经确认的外部试用授权。提交历史只显示一个 EggFine 作者标识，无法据此确认完整权属、任职期间的工作成果归属或再许可权。第三方声明覆盖 [LodePNG、网格与素材](../../THIRD_PARTY.md)以及 [WebAssembly 运行库](../../web/NOTICES.md)。这些声明不授予 bGlint 主项目许可。所有者需确认权属、主许可证或书面试用范围、获准版本和接收团队，再决定是否启动。

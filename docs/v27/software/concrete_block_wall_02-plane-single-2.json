@@ -1,0 +1,357 @@
+{
+  "version": "2.7.0",
+  "inputs": [
+    "grooves-normal.png",
+    "grooves-roughness.png"
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "software_renderer_detected": true,
+  "mesh": "plane",
+  "triangles": 2,
+  "resolution": [
+    960,
+    540
+  ],
+  "framebuffer": "RGBA8",
+  "lighting": "direct",
+  "taa": false,
+  "environment": false,
+  "left": "vmf",
+  "right": "vmf",
+  "texture_size": [
+    1024,
+    1024
+  ],
+  "peak_source": null,
+  "compression": null,
+  "channel": "0",
+  "flip_y": false,
+  "tint": "copper",
+  "repeat": 2,
+  "anisotropy": 4,
+  "light_degrees": 32,
+  "distance": 3.3,
+  "motion_path": "light",
+  "light_path_degrees": [
+    -148,
+    -140.17391304347825,
+    -132.34782608695653,
+    -124.52173913043478,
+    -116.69565217391305,
+    -108.86956521739131,
+    -101.04347826086956,
+    -93.21739130434783,
+    -85.3913043478261,
+    -77.56521739130434,
+    -69.73913043478261,
+    -61.913043478260875,
+    -54.086956521739125,
+    -46.26086956521739,
+    -38.434782608695656,
+    -30.608695652173907,
+    -22.782608695652172,
+    -14.956521739130437,
+    -7.130434782608688,
+    0.6956521739130324,
+    8.521739130434781,
+    16.34782608695653,
+    24.17391304347825,
+    32
+  ],
+  "camera_yaw_pitch_radians": [
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ],
+    [
+      0.54,
+      0.36
+    ]
+  ],
+  "clock": "EXT_disjoint_timer_query_webgl2",
+  "gpu_ms": [
+    {
+      "median_ms": 109.5854665,
+      "p95_ms": 197.830258
+    },
+    {
+      "median_ms": 106.97194049999999,
+      "p95_ms": 572.186573
+    }
+  ],
+  "sync_ms": null,
+  "warmup_pairs": 4,
+  "discarded_pairs": 0,
+  "pairs": [
+    {
+      "left_first": true,
+      "ms": [
+        154.052143,
+        190.189294
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        173.766392,
+        58.02108
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        125.053715,
+        103.619986
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        102.485556,
+        121.91605
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        381.592288,
+        223.944843
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        109.384931,
+        135.180932
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        90.983239,
+        108.370612
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        71.527368,
+        174.788473
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        88.657294,
+        92.36071
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        124.879175,
+        105.0425
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        132.153144,
+        609.652371
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        91.400097,
+        71.627068
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        93.395823,
+        93.245307
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        117.920681,
+        96.014278
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        197.830258,
+        105.573269
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        101.202315,
+        109.321527
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        107.265028,
+        228.22628
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        105.620015,
+        84.573052
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        85.030311,
+        85.750886
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        109.786002,
+        84.957216
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        131.781734,
+        130.261318
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        124.576819,
+        128.732561
+      ]
+    },
+    {
+      "left_first": true,
+      "ms": [
+        110.350005,
+        572.186573
+      ]
+    },
+    {
+      "left_first": false,
+      "ms": [
+        108.916681,
+        97.298023
+      ]
+    }
+  ],
+  "route": "single",
+  "studio_sha256": "310103a9911615d0b85a4406abb25986c77f70c44a1c602d1af32a5aebba76fa",
+  "bake_key": "814ab3dae600d78d5452beb9a99e957c8e4d847fc7ddffa79c7f9a4967ada62a",
+  "guard_radial": true,
+  "input_sha256": [
+    "62a8db3d982702ac5f9f1d7216341e547779b06c31379475dcff776bbf88cd7c",
+    "da2b5f909b18eec3a606b13efa89a9ae540a3751199c1bd2591096fd9fc1bea6"
+  ],
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "device_class": null,
+  "power": null,
+  "launch": "ebfb2802-f5ed-4049-9588-bee55e99e0f6",
+  "chromium_version": "156.0.8078.79",
+  "driver_reported_by_operator": null
+}

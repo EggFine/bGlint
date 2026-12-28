@@ -121,6 +121,26 @@ def integration(args, folder):
     first = check("review")
     assert first["status"] in ("pass", "exceeded")
     assert not (folder / "review/release").exists() and not first["checks"][0]["reused"]
+
+    class DeviceOnly:
+        def evaluate(self, code):
+            # Any material upload on a subsequent full hit is a regression.
+            assert code == "Scene.device()"
+            return first["binding"]["device"]
+
+    args.batch, args.repeats = batch, 2
+    metadata = json.loads((batch / "report.json").read_bytes())["jobs"][0]
+    previous = json.loads((folder / "review/report.json").read_bytes())
+    binding, checks, _ = verify.review(
+        DeviceOnly(),
+        previous["backend"],
+        args,
+        metadata,
+        previous["tracks"],
+        verify.load_cache(folder / "review"),
+        initialized=True,
+    )
+    assert binding == first["binding"] and checks[0]["reused"]
     prior = ["--previous", folder / "review", "--policy", "block"]
     picked = check("safe", *prior, "--single", "waves")
     assert picked["decoder"] == "glintSingle" and picked["checks"][0]["reused"]

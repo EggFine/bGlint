@@ -28,6 +28,7 @@ def run(a):
         for suite in ["ambient23", "polyhaven23"]:
             root = a.work / suite
             previous = None
+            prior = {}
             for phase, expected in [
                 ("cold", 50),
                 ("one", 1),
@@ -64,13 +65,14 @@ def run(a):
                     cmd += ["--previous", previous]
                 log = root / (phase + ".log")
                 start = time.monotonic()
-                if not target.exists():
-                    with log.open("w") as f:
-                        subprocess.run(cmd, stdout=f, check=True)
-                    elapsed = round(time.monotonic() - start, 3)
-                    (target / "elapsed.txt").write_text(str(elapsed))
-                else:
-                    elapsed = float((target / "elapsed.txt").read_text())
+                if target.exists():
+                    raise ValueError(
+                        "Use a fresh workload directory. Existing results: "
+                        + str(target)
+                    )
+                with log.open("w") as f:
+                    subprocess.run(cmd, stdout=f, check=True)
+                elapsed = round(time.monotonic() - start, 3)
                 report = json.loads((target / "report.json").read_bytes())
                 checks = {j["name"]: j["checks"][0] for j in report["jobs"]}
                 assert (

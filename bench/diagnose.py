@@ -24,7 +24,8 @@ def main():
     reports = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=args.chromium, args=["--enable-unsafe-swiftshader"]
+            executable_path=args.chromium,
+            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
         )
         page = browser.new_page(offline=True, viewport={"width": 1420, "height": 1200})
         page.set_content(args.html.read_text(encoding="utf-8"))

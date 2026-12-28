@@ -87,6 +87,8 @@ if(BGLINT_TESTS)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME stability COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stability.py $<TARGET_FILE:bglint>)
         add_test(NAME trial COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/trial.py)
+        add_test(NAME motion_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify.py)
+        add_test(NAME diagnosis COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/diagnose.py)
         add_test(NAME batch COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/batch.py $<TARGET_FILE:bglint>)
         add_test(NAME ibl_cli COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ibl_cli.py $<TARGET_FILE:bglint_ibl>)
         add_test(NAME cli COMMAND ${Python3_EXECUTABLE}

@@ -297,9 +297,29 @@ def measure(page, track, job, device, repeats):
     return runs
 
 
-def review(page, backend, args, job, tracks, cache):
+def close_pair(page):
+    # Release textures before configuring the next material, even if no
+    # report URL was created (e.g. a missing AF mode).
+    page.evaluate("""async () => {
+        const panel = el("scene");
+        if (panel.open) await new Promise(resolve => {
+            panel.addEventListener("close", resolve, {once:true});
+            panel.close();
+        });
+    }""")
+
+
+def review(page, backend, args, job, tracks, cache, initialized=False):
+    # Verify both files on every hit. Query the live context, but avoid
+    # transferring mip chains to Chromium if every path can be reused.
     paths = pair(args.batch, job)
-    device = open_pair(page, paths, job["bake"])
+    opened = not (initialized and cache)
+    device = (
+        open_pair(page, paths, job["bake"])
+        if opened
+        else page.evaluate("Scene.device()")
+    )
+    require(device.get("version") and device.get("renderer"), "Missing WebGL device")
     binding = {
         "key": job["key"],
         "inputs": job["inputs"],
@@ -324,6 +344,10 @@ def review(page, backend, args, job, tracks, cache):
                 runs = prev["runs"]
                 reused = True
         if not reused:
+            if not opened:
+                actual = open_pair(page, paths, job["bake"])
+                require(actual == device, "WebGL device changed during review")
+                opened = True
             try:
                 runs = measure(page, t, job, device, args.repeats)
                 status, reason = assess(runs, t, args.repeats)
@@ -346,8 +370,8 @@ def review(page, backend, args, job, tracks, cache):
                 "sha256": digest(runs),
             }
         )
-    page.evaluate("el('scene').close()")
-    page.wait_for_function("!el('scExport').getAttribute('href')")
+    if opened:
+        close_pair(page)
     return binding, checks, paths
 
 
@@ -467,11 +491,15 @@ def run(args):
             "jobs": [],
         }
         exports = []
+        initialized = False
         for job in raw["jobs"]:
             name = job["name"]
             manual = name in args.single or "*" in args.single
             try:
-                binding, checks, paths = review(page, backend, args, job, tracks, cache)
+                binding, checks, paths = review(
+                    page, backend, args, job, tracks, cache, initialized
+                )
+                initialized = True
             except (
                 ValueError,
                 KeyError,
@@ -480,6 +508,7 @@ def run(args):
                 struct.error,
                 Error,
             ) as exc:
+                initialized = False
                 binding, paths = None, {}
                 checks = [
                     {
@@ -491,9 +520,8 @@ def run(args):
                     }
                     for t in tracks
                 ]
-                page.evaluate(
-                    """()=>{el('pairInput')?.remove(); if(el('scene').open) el('scene').close()}"""
-                )
+                page.evaluate("el('pairInput')?.remove()")
+                close_pair(page)
             statuses = {c["status"] for c in checks}
             status = next(
                 v for v in ("inconclusive", "exceeded", "pass") if v in statuses

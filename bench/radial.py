@@ -86,7 +86,9 @@ def archive(page, folder, name, data):
 
 
 def load_pair(page, folder, method):
-    peak = json.loads((folder / 'auto.json').read_bytes())['assessment']['single']
+    auto = folder / "auto.json"
+    peak = (json.loads(auto.read_bytes())["assessment"]["single"] if auto.exists()
+            else json.loads((folder/"guarded.json").read_bytes())["peak_source"])
     page.evaluate("""() => {
         const i = document.createElement('input');
         i.type='file'; i.multiple=true; i.id='loadBakes'; document.body.append(i);

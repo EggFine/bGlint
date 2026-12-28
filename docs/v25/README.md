@@ -53,3 +53,9 @@ reintegrates the same mip-0 texels with fixed tangent-space geometry and lightin
 and recomputes radial from the captured hardware-filtered sample. On these 72
 pixels both log-response differences are under 1e-7 on SwiftShader. This checks
 footprint integration and lighting only. It does not emulate native AF.
+
+The 2.8 CLI and Studio also replayed concrete_block_wall_02 from freshly
+baked paired files on the same software renderer. Both sample densities
+identified frames 9 → 10 at 1× and 10 → 11 at 4×. Coverage, overlap, the
+two path RMSE pairs, worst frames and diagnostic probes matched the original
+development captures. These repeats add no independent materials.

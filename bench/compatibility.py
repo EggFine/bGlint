@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import struct
@@ -39,13 +40,47 @@ def bake(tool, folder, method, layout, flags):
     return [payload(file) for file in outputs]
 
 
+def guarded(old, new, out):
+    """Compare two complete bench/guarded.py bake folders, including historical probes."""
+    with (examples.parent / "docs" / "v2" / "choices.csv").open(encoding="utf-8") as f:
+        materials = list(csv.DictReader(f))
+    if len({row["material"] for row in materials}) != 27:
+        raise ValueError("Incomplete historical input list")
+    matches = []
+    for row in materials:
+        name = row["material"]
+        folders = (old / name, new / name)
+        before, after = (json.loads((d / "guarded.json").read_bytes()) for d in folders)
+        expected = row["choice"] == "radial"
+        if (before["method"] != "guarded" or before["inspection"]["use_radial"] is not expected
+                or len(before["inspection"]["probes"]) != 96):
+            raise ValueError(f"Unexpected historical choice for {name}")
+        if any(before[k] != after[k] for k in ("method", "layout", "peak_source", "width", "height", "layers", "levels")):
+            raise ValueError(f"Changed guarded layout for {name}")
+        if any(after["inspection"][k] != value for k, value in before["inspection"].items()):
+            raise ValueError(f"Changed historical inspection for {name}")
+        a, b = (payload(d / "guarded.ktx2") for d in folders)
+        if a != b or len(a[2]) != after["levels"]:
+            raise ValueError(f"Changed guarded texture for {name}")
+        matches.append((name, after["layout"], len(after["inspection"]["probes"]), len(a[2])))
+    with out.open("x", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["material", "layout", "probes", "identical_mip_payloads"])
+        writer.writerows(matches)
+    print("Matched", len(matches), "guarded decisions and", sum(m[-1] for m in matches), "mip levels")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("old", type=Path)
     parser.add_argument("new", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--since-1", action="store_true", help="also check the 1.0 angular layouts and feedback")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--guarded-bakes", action="store_true", help="use two bench/guarded.py bake folders instead of CLI paths")
+    modes.add_argument("--since-1", action="store_true", help="also check the 1.0 angular layouts and feedback")
     args = parser.parse_args()
+    if args.guarded_bakes:
+        return guarded(args.old, args.new, args.out)
     versions = [subprocess.check_output([tool.resolve(), "--version"], text=True).strip()
                 for tool in (args.old, args.new)]
     cases = [(method, "rgba8", []) for method in

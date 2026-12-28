@@ -1,0 +1,4 @@
+# control.json records raw SHA-256 values for this measurement set.
+docs/v27/software/*.json text eol=lf
+docs/v27/software-uv.json text eol=lf
+docs/v27/software-vk.csv text eol=lf
