@@ -6,6 +6,7 @@ float main(float2 uv : TEXCOORD0) : SV_Target0 {
     float3 v = float3(0,0,1), l = normalize(float3(.2,0,1));
     return glintSpecular(maps, filterState, uv, v, l)
          + glintSpecularLod(maps, filterState, uv, v, l, 1.25)
+         + glintEllipse(maps, filterState, uv, v, l) + glintEllipseLod(maps, filterState, uv, v, l, 1.2)
          + glintSingle(mono, filterState, uv, v, l)
          + glintDirectional(mono, filterState, uv, v, l)
          + glintRadial(mono, filterState, uv, v, l)

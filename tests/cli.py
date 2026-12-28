@@ -281,3 +281,10 @@ with tempfile.TemporaryDirectory() as tmp:
     run(*files,*args,"-o",dst/"ref.ktx2")
     assert (dst/"ref.ktx2").read_bytes() == (dst/"choice.ktx2").read_bytes()
     run(*files,"--method","guarded","--format","bc7","-o",dst/"bad.ktx2",ok=False)
+    ellipse = dst/"ellipse.ktx2"
+    result = json.loads(run(*files, "--method","ellipse", "--json", "-o",ellipse))
+    assert result["shaped"] > 0 and result["layers"] == 2
+    assert b"ellipse-xyz-r-q-v1" in ellipse.read_bytes()[:512]
+    if shutil.which("ktx"):
+        subprocess.run(["ktx","validate","--warnings-as-errors",ellipse],check=True)
+    run(*files,"--method","ellipse","--format","bc7","-o",dst/"bad.ktx2",ok=False)

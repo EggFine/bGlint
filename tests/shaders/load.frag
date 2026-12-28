@@ -8,6 +8,7 @@ layout(location=0) out float spec;
 void main() {
     vec3 v = vec3(0,0,1), l = normalize(vec3(.2,0,1));
     spec = glintSpecular(maps, uv, v, l) + glintSpecularLod(maps, uv, v, l, 1.25)
+         + glintEllipse(maps, uv, v, l) + glintEllipseLod(maps, uv, v, l, 1.2)
          + glintSingle(mono, uv, v, l)
          + glintDirectional(mono, uv, v, l)
          + glintRadial(mono, uv, v, l)

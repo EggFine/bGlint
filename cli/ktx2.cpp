@@ -230,6 +230,24 @@ void emit_ktx2(const Sink& sink, const DirectionalChain& chain) {
                                                   : "directional-xy-tail-peak-v1");
 }
 
+void emit_ktx2(const Sink& sink, const AnisotropicChain& chain) {
+    if (chain.empty())
+        throw std::invalid_argument("Missing anisotropic data");
+    std::vector<Size> sizes;
+    for (const auto& l : chain) {
+        if (!l.width || !l.height || std::uint64_t(l.width) * l.height != l.pixels.size())
+            throw std::invalid_argument("Invalid anisotropic level");
+        sizes.push_back({l.width, l.height});
+    }
+    write(
+        sink, sizes, 2,
+        [&](std::size_t lod, std::size_t i, unsigned layer) {
+            const auto& p = chain[lod].pixels[i];
+            return layer ? p.stretch : p.material;
+        },
+        "ellipse-xyz-r-q-v1");
+}
+
 void emit_ktx2(const Sink& sink, const DualChain& chain) {
     std::vector<Size> sizes{{chain.base.width, chain.base.height}};
     for (const auto& l : chain.mips)
@@ -252,6 +270,9 @@ void write_ktx2(const std::filesystem::path& path, SingleView levels) {
     toFile(path, levels);
 }
 void write_ktx2(const std::filesystem::path& path, const DirectionalChain& chain) {
+    toFile(path, chain);
+}
+void write_ktx2(const std::filesystem::path& path, const AnisotropicChain& chain) {
     toFile(path, chain);
 }
 void write_ktx2(const std::filesystem::path& path, const DualChain& chain) {

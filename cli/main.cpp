@@ -27,6 +27,7 @@ Usage: bglint normal.png roughness.png --output material.ktx2 [options]
                             fit (default), roughness or joint normal + roughness
                             correction, two lobes, automatic selection, variance
                             or area average
+  --method ellipse          Two-layer anisotropic GGX, use glintEllipse
   --method guarded          Inspect radial vs single, export one with layout in JSON
   --method radial           Single RGBA8, normal length stores tail correction (glintRadial)
   --method directional      Single RGBA8 (normal XY, off-peak R, peak R)
@@ -127,7 +128,7 @@ Args parse(int argc, char** argv) {
         } else if (key == "--method") {
             a.method = v;
             if (v == "fit" || v == "dual" || v == "auto" || v == "directional" || v == "radial" ||
-                v == "guarded")
+                v == "guarded" || v == "ellipse")
                 a.options.method = Method::fit;
             else if (v == "joint")
                 a.options.method = Method::joint;
@@ -139,7 +140,7 @@ Args parse(int argc, char** argv) {
                 a.options.method = Method::box;
             else
                 throw std::invalid_argument("Expected --method fit, refine, joint, dual, auto, vmf, "
-                                            "box, directional, guarded or radial");
+                                            "box, directional, ellipse, guarded or radial");
         } else if (key == "--max-layers") {
             if (v != "1" && v != "2")
                 throw std::invalid_argument("Expected --max-layers 1 or 2");
@@ -166,8 +167,8 @@ Args parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("Unknown option " + key);
     }
-    if (a.method == "guarded" && a.format != "rgba8")
-        throw std::invalid_argument("Guarded selection requires RGBA8");
+    if ((a.method == "guarded" || a.method == "ellipse") && a.format != "rgba8")
+        throw std::invalid_argument("Guarded and ellipse require RGBA8");
     if (a.explicitPadding && a.islands.empty())
         throw std::invalid_argument("--padding requires --islands");
     if (!a.islands.empty()) {
@@ -343,6 +344,22 @@ int main(int argc, char** argv) try {
             opts.method = args.options.method;
         const auto chain = bakeCompressed(src.pixels, src.width, src.height, opts);
         saveCompressed(args, chain, elapsed());
+    } else if (args.method == "ellipse") {
+        auto chain = bakeAnisotropic(src.pixels, src.width, src.height, args.options.threads);
+        const auto ms = elapsed();
+        cli::write_ktx2(args.output, chain);
+        std::size_t shaped = 0;
+        for (auto& level : chain)
+            for (auto p : level.pixels)
+                shaped += (p.stretch[0] != 128 || p.stretch[1] != 128);
+        if (args.json)
+            std::cout
+                << R"({"schema":6,"method":"ellipse","layout":"ellipse-xyz-r-q-v1","layers":2,"levels":)"
+                << chain.size() << R"(,"width":)" << src.width << R"(,"height":)" << src.height
+                << R"(,"shaped":)" << shaped << R"(,"bytes":)"
+                << std::filesystem::file_size(args.output) << R"(,"bake_ms":)" << ms << "}\n";
+        else
+            std::cout << args.output << "  glintEllipse  " << shaped << " shaped texels\n";
     } else if (args.method == "guarded") {
         const auto source =
             bakeAdaptive(src.pixels, src.width, src.height, {{args.options.threads}, false});

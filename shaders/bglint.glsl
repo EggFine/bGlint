@@ -129,4 +129,31 @@ float glintSpecularLod(sampler2DArray material,
     vec4 b = textureLod(material, vec3(uv, 1.0), lod);
     return glintEvaluateDual(a, b, v, l);
 }
+
+// Layer 1 stores a double-angle vector so interpolation across the axis wrap is continuous.
+float glintEvaluateEllipse(vec4 m, vec2 q, vec3 v, vec3 l) {
+    vec3 n = normalize(2.0*m.xyz-1.0);
+    float nv=dot(n,v), nl=dot(n,l);
+    if(nv<=0.0 || nl<=0.0) return 0.0;
+    vec3 h=normalize(v+l);
+    vec2 e=(q*255.0-128.0)/127.0;
+    float strength=min(1.0,length(e));
+    float angle=strength>0.000001 ? 0.5*atan(e.y,e.x) : 0.0;
+    float k=1.0/(1.0+n.z);
+    vec3 t0=vec3(1.0-n.x*n.x*k,-n.x*n.y*k,-n.x);
+    vec3 b0=vec3(-n.x*n.y*k,1.0-n.y*n.y*k,-n.y);
+    vec3 t=t0*cos(angle)+b0*sin(angle), b=b0*cos(angle)-t0*sin(angle);
+    float alpha=max(0.075*0.075,m.a*m.a), ratio=exp(1.09861228867*strength);
+    float ax=min(1.0,alpha*ratio), ay=max(0.075*0.075,alpha/ratio);
+    vec3 d=vec3(dot(h,t)/ax,dot(h,b)/ay,dot(h,n));
+    float gv=length(vec3(dot(v,t)*ax,dot(v,b)*ay,nv));
+    float gl=length(vec3(dot(l,t)*ax,dot(l,b)*ay,nl));
+    return 0.5*nl/(3.14159265359*ax*ay*dot(d,d)*dot(d,d)*(nl*gv+nv*gl));
+}
+float glintEllipse(sampler2DArray m, vec2 uv, vec3 v, vec3 l) {
+    return glintEvaluateEllipse(texture(m, vec3(uv,0.0)), texture(m, vec3(uv,1.0)).rg, v, l);
+}
+float glintEllipseLod(sampler2DArray m, vec2 uv, vec3 v, vec3 l, float lod) {
+    return glintEvaluateEllipse(textureLod(m, vec3(uv,0.0), lod), textureLod(m, vec3(uv,1.0), lod).rg, v, l);
+}
 #endif

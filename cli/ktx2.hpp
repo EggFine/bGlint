@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bglint/anisotropic.hpp>
 #include <bglint/compress.hpp>
 #include <bglint/directional.hpp>
 
@@ -23,6 +24,7 @@ struct SingleView {
 };
 void emit_ktx2(const Sink& sink, SingleView levels);
 void emit_ktx2(const Sink& sink, std::span<const Level> levels);
+void emit_ktx2(const Sink& sink, const AnisotropicChain& chain);
 void emit_ktx2(const Sink& sink, const DualChain& chain);
 #ifndef BGLINT_MEMORY_ONLY
 void write_ktx2(const std::filesystem::path& path, BlockView view);
@@ -31,6 +33,7 @@ void write_ktx2(const std::filesystem::path& path, const DirectionalChain& chain
 void write_ktx2(const std::filesystem::path& path, SingleView levels);
 void write_ktx2(const std::filesystem::path& path, std::span<const Level> levels);
 // Two RGBA8 array layers. Both contain remapped XY, roughness and weight.
+void write_ktx2(const std::filesystem::path& path, const AnisotropicChain& chain);
 void write_ktx2(const std::filesystem::path& path, const DualChain& chain);
 #endif
 } // namespace bglint::cli
