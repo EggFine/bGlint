@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(bGlint VERSION 1.0.0 LANGUAGES CXX)
+project(bGlint VERSION 1.1.0 LANGUAGES CXX)
 
 option(BGLINT_CLI "Build the PNG to KTX2 command line tool" ${PROJECT_IS_TOP_LEVEL})
 option(BGLINT_BENCH "Build the angular response benchmark" ${PROJECT_IS_TOP_LEVEL})
@@ -8,7 +8,7 @@ option(BGLINT_TESTS "Build tests" ${PROJECT_IS_TOP_LEVEL})
 include(GNUInstallDirs)
 configure_file(cmake/version.hpp.in generated/bglint/version.hpp @ONLY)
 find_package(Threads REQUIRED)
-add_library(bglint_core src/bake.cpp src/atlas.cpp src/ibl.cpp src/dual.cpp src/adaptive.cpp src/refine.cpp src/directional.cpp src/blocks.cpp src/compress.cpp)
+add_library(bglint_core src/bake.cpp src/inspect.cpp src/atlas.cpp src/ibl.cpp src/dual.cpp src/adaptive.cpp src/refine.cpp src/directional.cpp src/blocks.cpp src/compress.cpp)
 add_library(bGlint::core ALIAS bglint_core)
 target_include_directories(bglint_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

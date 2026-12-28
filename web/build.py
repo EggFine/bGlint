@@ -59,7 +59,7 @@ def b64(data):
 
 
 def compile_wasm(sdk, png_root, version, out):
-    sources = ["src/bake.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp", "src/directional.cpp",
+    sources = ["src/bake.cpp", "src/inspect.cpp", "src/dual.cpp", "src/compress.cpp", "src/blocks.cpp", "src/adaptive.cpp", "src/refine.cpp", "src/directional.cpp",
                "cli/png.cpp", "cli/ktx2.cpp", "web/bridge.cpp"]
     subprocess.run([sdk.resolve() / "bin/clang++", "-std=c++23", "-O3", "-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false",
                     "-mexec-model=reactor", "-DBGLINT_SERIAL", "-DBGLINT_MEMORY_ONLY",

@@ -267,3 +267,17 @@ with tempfile.TemporaryDirectory() as folder:
     n.write_bytes(b"not a png")
     run(n, r, "-o", bad, ok=False)
     assert not bad.exists()
+
+# Explicitly inspect the selection and prove that the chosen bytes match its shader.
+with tempfile.TemporaryDirectory() as tmp:
+    dst = Path(tmp)
+    ex = Path(__file__).resolve().parents[1]/"examples"
+    files = [ex/"normal.png", ex/"roughness.png"]
+    choice = json.loads(run(*files, "--method", "guarded", "--json","-o",dst/"choice.ktx2"))
+    inspection = choice["inspection"]
+    assert len(inspection["probes"]) == 96 and choice["schema"] == 5
+    assert all(0 <= x < 1 for p in inspection["probes"] for x in p["uv"])
+    args = ["--method","radial"] if inspection["use_radial"] else ["--method","auto","--max-layers","1"]
+    run(*files,*args,"-o",dst/"ref.ktx2")
+    assert (dst/"ref.ktx2").read_bytes() == (dst/"choice.ktx2").read_bytes()
+    run(*files,"--method","guarded","--format","bc7","-o",dst/"bad.ktx2",ok=False)

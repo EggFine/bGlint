@@ -17,7 +17,7 @@ import zipfile
 MIB = 1024 * 1024
 KEY_VERSION = 1
 CHOICES = {
-    "method": "box vmf fit refine joint auto dual directional radial".split(),
+    "method": "box vmf fit refine joint auto dual directional radial guarded".split(),
     "format": ["rgba8", "bc7", "bc5-bc7"],
     "address": ["repeat", "clamp"],
     "channel": list("rgba")

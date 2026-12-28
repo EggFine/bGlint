@@ -1,0 +1,108 @@
+#include "probe.hpp"
+#include <bglint/inspect.hpp>
+namespace bglint {
+Inspection inspect(const AdaptiveChain& chain, const DirectionalChain& radial) {
+    using namespace detail;
+    Inspection report;
+    report.legacy = auditRadial(chain, radial);
+    const auto& base = chain.dual.base;
+    const auto mips = chain.singleMips(chain.assessment.single);
+    const Packed original(base, mips);
+    if (mips.size() + 1 != std::bit_width(std::max(base.width, base.height)))
+        throw std::invalid_argument("Expected the entire mip chain");
+    // The original base is the independent reference, never a filtered candidate.
+    std::vector<RGBA8> alt;
+    alt.reserve(original.pixels.size());
+    for (auto& l : radial.levels)
+        alt.insert(alt.end(), l.pixels.begin(), l.pixels.end());
+    constexpr unsigned count = 64;
+    bool both = true;
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        double gain = 0, stability = 0;
+        for (unsigned aspect : {1u, 4u})
+            for (unsigned dir = 0; dir < 4; ++dir)
+                for (int side : {-1, 1})
+                    for (double target : {.75, 1.75, 3.25}) {
+                        Exposure e{};
+                        e.aspect = aspect;
+                        e.bearing = dir * 90. + (pass ? 62. : 28.);
+                        e.light = side * (pass ? 54. : 43.);
+                        e.view = pass ? 72. : 61.;
+                        e.lod = std::min(double(mips.size()), target);
+                        const Light ray(e.view, e.light, e.bearing);
+                        const auto l = std::size_t(e.lod);
+                        const auto width = std::exp2(e.lod);
+                        double worst = -1;
+                        for (unsigned i = 1; i <= count; ++i) {
+                            const unsigned id = i + pass * count;
+                            double prior[2]{};
+                            for (int shift = 0; shift < 2; ++shift) {
+                                Sample a, b;
+                                double truth = 0;
+                                double x = fraction(radical(id, 2) + shift * .37 * width / base.width);
+                                double y = fraction(radical(id, 3) + shift * .29 * width / base.height);
+                                for (unsigned tap = 0; tap < aspect; ++tap) {
+                                    const double d = (tap - .5 * (aspect - 1)) * width;
+                                    const double u = fraction(x + (id % 2 ? d / base.width : 0));
+                                    const double v = fraction(y + (id % 2 ? 0 : d / base.height));
+                                    const Filter f(original.levels[l],
+                                                   original.levels[std::min(l + 1, mips.size())],
+                                                   e.lod - l, u, v);
+                                    for (auto t : f.taps) {
+                                        a.add(original.pixels[t.index], t.weight / aspect);
+                                        b.add(alt[t.index], t.weight / aspect);
+                                    }
+                                    truth += reference(original, ray, u, v, width) / aspect;
+                                }
+                                const auto n = b.normalRGB();
+                                const auto length = (b.rgb * (1 / 127.5) + Vec{-1, -1, -1}).length();
+                                const auto r =
+                                    radialRoughness(float(n.dot(ray.h)), float(ray.v.dot(ray.l)),
+                                                    float(length), float(b.alpha / 255.));
+                                const double f[] = {
+                                    std::log1p(ray.response(a.normalRGB(), a.alpha / 255.)) -
+                                        std::log1p(truth),
+                                    std::log1p(ray.response(n, r)) - std::log1p(truth)};
+                                for (int k = 0; k < 2; ++k) {
+                                    e.highlight[k] += square(f[k]);
+                                    if (shift)
+                                        e.motion[k] += square(f[k] - prior[k]);
+                                    prior[k] = f[k];
+                                }
+                                if (std::abs(f[1]) > worst) {
+                                    worst = std::abs(f[1]);
+                                    e.worstU = x;
+                                    e.worstV = y;
+                                }
+                            }
+                        }
+                        for (int k = 0; k < 2; ++k) {
+                            e.highlight[k] = std::sqrt(e.highlight[k] / (2 * count));
+                            e.motion[k] = std::sqrt(e.motion[k] / count);
+                            report.highlight[k] += e.highlight[k];
+                            report.motion[k] += e.motion[k];
+                        }
+                        auto change = [](const double (&v)[2]) {
+                            return (v[1] - v[0]) / std::max(.001, v[0]);
+                        };
+                        const auto h = change(e.highlight), m = change(e.motion);
+                        gain -= h;
+                        stability -= m;
+                        if (h > .05 || m > .08)
+                            ++report.risky;
+                        report.probes.push_back(e);
+                    }
+        both = both && gain > 0 && stability > 0;
+    }
+    for (int i = 0; i < 2; ++i) {
+        report.highlight[i] /= report.probes.size();
+        report.motion[i] /= report.probes.size();
+    }
+    // Require agreement on both disjoint sets, constrain outliers, and
+    // do not switch layouts for imperceptibly small numerical differences.
+    report.radial = both && report.legacy.risky <= 2 && report.risky <= 6 &&
+                    report.highlight[1] + 1e-6 < report.highlight[0] &&
+                    report.motion[1] < report.motion[0];
+    return report;
+}
+} // namespace bglint
