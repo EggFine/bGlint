@@ -43,11 +43,19 @@ int main(int argc, char** argv) try {
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     cli::write_ktx2(argv[3], chain);
     const auto& d = gpu.device();
+    const auto stats = gpu.statistics();
     std::cout << R"({"schema":1,"backend":"vulkan","name":)" << std::quoted(d.name) << R"(,"software":)"
               << std::boolalpha << d.software << R"(,"driver":)" << d.driver << R"(,"vendor":)"
               << d.vendor << R"(,"device":)" << d.index << R"(,"method":")" << method << R"(","width":)"
               << chain.front().width << R"(,"height":)" << chain.front().height << R"(,"levels":)"
-              << chain.size() << R"(,"host_bake_ms":)" << ms << "}\n";
+              << chain.size() << R"(,"host_bake_ms":)" << ms << R"(,"dispatch_ms":)";
+    if (stats.timestamps && stats.submissions)
+        std::cout << stats.dispatchMs;
+    else
+        std::cout << "null";
+    std::cout << R"(,"wait_ms":)" << stats.waitMs << R"(,"submissions":)" << stats.submissions
+              << R"(,"storage_bytes":)" << stats.storageBytes << R"(,"device_local_bytes":)"
+              << stats.deviceLocalBytes << "}\n";
 } catch (const std::exception& e) {
     std::cerr << "bglint_vk: " << e.what() << '\n';
     return 1;

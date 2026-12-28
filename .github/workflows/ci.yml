@@ -106,6 +106,7 @@ jobs:
       - run: python bench/radial_report.py docs/v10
       - run: python bench/frame_report.py docs/v10
       - run: python bench/guard_report.py
+      - run: python tests/timing.py
 
   studio:
     runs-on: ubuntu-24.04

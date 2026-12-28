@@ -16,6 +16,8 @@ from PIL import Image
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("vk", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--cpu", type=Path, help="also run matched CPU box and vMF")
+parser.add_argument("--device", type=int, help="Vulkan device index")
 args = parser.parse_args()
 out = args.output
 out.mkdir(parents=True)
@@ -75,55 +77,80 @@ for size in (4096, 8192):
             bitmap.save(dest, compress_level=2)
             del bitmap
 
-with (out / "vk.csv").open("w", newline="", buffering=1) as f:
+
+def run(cmd):
+    start = time.monotonic()
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as p:
+        obj = psutil.Process(p.pid)
+        peak = 0
+        while p.poll() is None:
+            try:
+                peak = max(peak, obj.memory_info().rss // 1024)
+            except psutil.NoSuchProcess:
+                pass
+            time.sleep(0.01)
+        if p.returncode:
+            raise subprocess.CalledProcessError(p.returncode, cmd)
+        report = json.loads(p.stdout.read())
+    return report, round(time.monotonic() - start, 3), peak
+
+
+with (out / "vk.csv").open("x", newline="", buffering=1) as f:
     writer = csv.writer(f, lineterminator="\n")
     writer.writerow(
-        "method size levels device software driver host_bake_ms elapsed_s peak_rss_kib bytes".split()
+        "backend method size levels device software driver host_bake_ms dispatch_ms wait_ms submissions elapsed_s peak_rss_kib storage_bytes device_local_bytes bytes".split()
     )
-    for mode in ("vmf", "hierarchical"):
-        for size in (4096, 8192):
-            target = out / f"{size}-{mode}.ktx2"
-            if target.exists():
-                target.unlink()
-            cmd = [
-                args.vk.resolve(),
-                out / f"{size}-normal.png",
-                out / f"{size}-roughness.png",
-                target,
-                mode,
-            ]
-            start = time.monotonic()
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE) as p:
-                obj = psutil.Process(p.pid)
-                peak = 0
-                while p.poll() is None:
-                    try:
-                        peak = max(peak, obj.memory_info().rss // 1024)
-                    except psutil.NoSuchProcess:
-                        pass
-                    time.sleep(0.01)
-                r = json.loads(p.stdout.read())
-                assert (
-                    p.returncode == 0
-                    and r["width"] == size
-                    and r["levels"] == size.bit_length()
-                )
-            delta = time.monotonic() - start
-            subprocess.run(
-                ["ktx", "validate", "--warnings-as-errors", target], check=True
-            )
-            writer.writerow(
-                [
-                    mode,
+    for size in (4096, 8192):
+        paths = [out / f"{size}-{kind}.png" for kind in ("normal", "roughness")]
+        for mode in ("box", "vmf", "hierarchical"):
+            for backend in (
+                ["cpu", "vulkan"] if args.cpu and mode != "hierarchical" else ["vulkan"]
+            ):
+                target = out / f"{size}-{backend}-{mode}.ktx2"
+                if backend == "cpu":
+                    cmd = [
+                        args.cpu.resolve(),
+                        *paths,
+                        "-o",
+                        target,
+                        "--method",
+                        mode,
+                        "--threads",
+                        "4",
+                        "--json",
+                    ]
+                else:
+                    cmd = [args.vk.resolve(), *paths, target, mode]
+                    if args.device is not None:
+                        cmd.append(str(args.device))
+                r, delta, peak = run(cmd)
+                assert (r["width"], r["height"], r["levels"], r["method"]) == (
                     size,
-                    r["levels"],
-                    r["name"],
-                    r["software"],
-                    r["driver"],
-                    r["host_bake_ms"],
-                    round(delta, 2),
-                    peak,
-                    target.stat().st_size,
-                ]
-            )
-            print(size, mode, delta, flush=True)
+                    size,
+                    size.bit_length(),
+                    mode,
+                )
+                subprocess.run(
+                    ["ktx", "validate", "--warnings-as-errors", target], check=True
+                )
+                writer.writerow(
+                    [
+                        backend,
+                        mode,
+                        size,
+                        r["levels"],
+                        r.get("name", "4 CPU threads"),
+                        r.get("software", ""),
+                        r.get("driver", ""),
+                        r.get("host_bake_ms", r.get("bake_ms")),
+                        r.get("dispatch_ms"),
+                        r.get("wait_ms"),
+                        r.get("submissions"),
+                        delta,
+                        peak,
+                        r.get("storage_bytes"),
+                        r.get("device_local_bytes"),
+                        target.stat().st_size,
+                    ]
+                )
+                print(size, backend, mode, delta, flush=True)

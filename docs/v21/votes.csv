@@ -1,0 +1,28 @@
+material,choice,A,B,legacy,risks,veto,highlight_gain,motion_gain,af,bearing,view,light,lod,u,v
+park_sand,auto,no,yes,0,13,A risks motion,1.8157,-2.8682,4,118,61,-43,0.75,0.875,0.555555556
+sand_02,auto,no,yes,0,15,A risks,1.3136,0.2499,4,118,61,43,3.25,0.15625,0.740740741
+double_brick_floor,radial,yes,yes,0,3,,8.2673,3.4924,4,208,61,43,3.25,0.3125,0.37037037
+brick_wall_13,auto,no,yes,5,13,A legacy risks motion,0.3978,-0.0202,4,118,61,43,0.75,0.21875,0.345679012
+brick_wall_09,auto,no,yes,0,17,A risks,1.0821,0.1118,1,118,61,43,0.75,0.515625,0.234567901
+stone_wall_04,radial,yes,yes,0,4,,11.6673,2.5347,1,242,72,54,1.75,0.790277858,0.671734471
+smooth_concrete_floor,radial,yes,yes,0,0,,0.1434,0.0378,4,28,61,43,0.75,0.359375,0.469135802
+rough_plaster_03,radial,yes,yes,0,6,,4.2223,2.1416,1,208,61,43,0.75,0.0078125,0.395061728
+exterior_wall_cladding_03,auto,no,no,6,22,A B legacy risks highlight motion,-0.6344,-0.0523,4,152,72,54,0.75,0.0546875,0.46090535
+cobblestone_floor_09,radial,yes,yes,0,6,,4.2778,1.1814,1,28,61,43,0.75,0.296875,0.864197531
+kitchen_wood,auto,no,no,0,0,A B highlight,-0.0215,0.0002,4,332,72,54,0.75,0.4296875,0.386831276
+brick_floor_02,auto,no,yes,3,12,A legacy risks,4.6501,0.815,4,208,61,43,0.75,0.25,0.666666667
+herringbone_brick_03,auto,no,yes,0,14,A risks,2.0205,1.6893,1,208,61,43,1.75,0.798090358,0.309594553
+gravel_concrete_02,auto,yes,yes,0,8,risks,7.7068,1.2709,4,28,61,43,0.75,0.406857679,0.518994808
+plank_flooring,auto,no,no,0,0,A B highlight,-0.0381,0.043,4,208,61,43,1.75,0.078125,0.49382716
+medieval_red_brick,radial,yes,yes,0,1,,6.655,2.7205,1,28,61,43,1.75,0.719965358,0.679964924
+coast_sand_05,auto,yes,yes,0,9,risks,7.5039,2.881,4,298,61,43,0.75,0.00842017905,0.395538017
+cracked_concrete_wall,radial,yes,yes,0,4,,6.4493,1.6787,4,208,61,43,3.25,0.09375,0.296296296
+rocks_ground_01,auto,no,yes,0,6,A,8.771,3.5564,4,28,61,43,1.75,0.438715358,0.815767393
+synthetic_wood,auto,no,yes,2,23,A risks,1.9117,0.2784,4,62,72,54,0.75,0.711545179,0.350270528
+rocky_gravel,radial,yes,yes,0,6,,12.8272,0.7725,4,298,61,-43,0.75,0.609982679,0.136278758
+forest_leaves_04,auto,yes,yes,0,10,risks,12.2419,2.8835,4,332,72,-54,3.25,0.4609375,0.683127572
+rocky_terrain,radial,yes,yes,0,2,,8.0714,4.6041,4,208,61,43,0.75,0.891232679,0.160970116
+stacked_stone_wall,radial,yes,yes,0,3,,10.0695,9.9938,4,242,72,-54,1.75,0.305902858,0.239635706
+thatch_roof_angled,radial,yes,yes,0,5,,13.9686,4.2103,1,62,72,-54,1.75,0.962152858,0.128524594
+brick_floor,radial,yes,yes,0,2,,6.2968,4.1678,4,28,61,43,0.75,0.719357679,0.679488635
+moon_dusted_01,auto,no,yes,5,5,A legacy,2.0853,0.9741,4,298,61,43,0.75,0.609375,0.135802469

@@ -1,5 +1,6 @@
 #include "ellipse.hpp"
 #include <bglint/vulkan.hpp>
+#include <chrono>
 #include <cstring>
 #include <utility>
 #include <vulkan/vulkan.h>
@@ -39,6 +40,10 @@ struct VulkanBaker::Impl {
     VkPipeline pipeline{};
     ComputeDevice info{};
     Storage input, output;
+    VkQueryPool query{};
+    unsigned bits = 0;
+    double period = 0;
+    ComputeStats stats{};
 
     void allocate(Storage& s, VkDeviceSize bytes) {
         VkBufferCreateInfo ci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -57,6 +62,9 @@ struct VulkanBaker::Impl {
                 alloc.allocationSize = req.size;
                 alloc.memoryTypeIndex = i;
                 check(vkAllocateMemory(device, &alloc, nullptr, &s.memory));
+                stats.storageBytes += req.size;
+                if (memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+                    stats.deviceLocalBytes += req.size;
                 check(vkBindBufferMemory(device, s.buffer, s.memory, 0));
                 check(vkMapMemory(device, s.memory, 0, bytes, 0, &s.mapped));
                 return;
@@ -94,6 +102,8 @@ struct VulkanBaker::Impl {
                 if (q[j].queueCount && (q[j].queueFlags & VK_QUEUE_COMPUTE_BIT)) {
                     physical = devices[i];
                     family = j;
+                    bits = q[j].timestampValidBits;
+                    period = p.limits.timestampPeriod;
                     ranking = rank;
                     std::string name = p.deviceName;
                     info = {name, i, p.vendorID, p.driverVersion,
@@ -170,6 +180,13 @@ struct VulkanBaker::Impl {
         pipe.stage.module = shader;
         pipe.stage.pName = "main";
         pipe.layout = layout;
+        if (bits && period > 0) {
+            VkQueryPoolCreateInfo infoQuery{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+            infoQuery.queryType = VK_QUERY_TYPE_TIMESTAMP;
+            infoQuery.queryCount = 2;
+            if (vkCreateQueryPool(device, &infoQuery, nullptr, &query) != VK_SUCCESS)
+                query = {};
+        }
         check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &pipe, nullptr, &pipeline));
     }
     void execute(Config config) {
@@ -181,7 +198,13 @@ struct VulkanBaker::Impl {
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, 1, &set, 0,
                                 nullptr);
         vkCmdPushConstants(commands, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(config), &config);
+        if (query) {
+            vkCmdResetQueryPool(commands, query, 0, 2);
+            vkCmdWriteTimestamp(commands, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, query, 0);
+        }
         vkCmdDispatch(commands, (config.count + 63) / 64, 1, 1);
+        if (query)
+            vkCmdWriteTimestamp(commands, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, query, 1);
         VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
@@ -192,11 +215,27 @@ struct VulkanBaker::Impl {
         submit.commandBufferCount = 1;
         submit.pCommandBuffers = &commands;
         check(vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE));
+        const auto startWait = std::chrono::steady_clock::now();
         check(vkQueueWaitIdle(queue));
+        stats.waitMs +=
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startWait)
+                .count();
+        ++stats.submissions;
+        if (query) {
+            std::uint64_t ticks[2]{};
+            const auto rc = vkGetQueryPoolResults(device, query, 0, 2, sizeof(ticks), ticks,
+                                                  sizeof(ticks[0]), VK_QUERY_RESULT_64_BIT);
+            const auto interval = (ticks[1] - ticks[0]) & (~std::uint64_t{0} >> (64 - bits));
+            if (rc != VK_SUCCESS || !interval)
+                stats.timestamps = false;
+            else
+                stats.dispatchMs += double(interval) * period * 1e-6;
+        }
     }
     ~Impl() {
         if (device) {
             vkDeviceWaitIdle(device);
+            vkDestroyQueryPool(device, query, nullptr);
             vkDestroyCommandPool(device, pool, nullptr);
             vkDestroyPipeline(device, pipeline, nullptr);
             vkDestroyShaderModule(device, shader, nullptr);
@@ -222,11 +261,17 @@ VulkanBaker::~VulkanBaker() = default;
 const ComputeDevice& VulkanBaker::device() const noexcept {
     return worker->info;
 }
+ComputeStats VulkanBaker::statistics() const noexcept {
+    return worker->stats;
+}
 std::vector<Level> VulkanBaker::bake(Level base, ComputeMethod method) {
     unsigned w = base.width, h = base.height;
     if (!std::has_single_bit(w) || !std::has_single_bit(h) || w > 8192 || h > 8192 ||
         base.pixels.size() != std::size_t(w) * h || unsigned(method) > 2)
         throw std::invalid_argument("Vulkan requires valid power-of-two dimensions up to 8192");
+    worker->stats.dispatchMs = worker->stats.waitMs = 0;
+    worker->stats.submissions = 0;
+    worker->stats.timestamps = worker->query != VK_NULL_HANDLE;
     detail::normalizePixels(base);
     std::vector<Level> out;
     out.reserve(std::bit_width(std::max(w, h)));
