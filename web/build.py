@@ -11,6 +11,7 @@ import re
 import struct
 import subprocess
 import tempfile
+from validation import render as validation_report
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -142,7 +143,7 @@ def build(args, tmp):
     bottle = (ROOT / "examples/WaterBottle.bin").read_bytes()
     if hashlib.sha256(bottle).hexdigest() != "e4921f2d0c0a03cf65286bd195f3688d4f99d7b6a58f25935e70d516d744156e":
         raise ValueError("Unexpected Water Bottle buffer layout")
-    bundle = {"version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
+    bundle = {"validation": validation_report(), "version": version, "bottle": b64(bottle), "benchmark": benchmark(), "png": [[b64(a), b64(b)] for a, b in [preset, tile(True), waves, rocks]],
               "baked": baked, "assessment": report, "wasm": b64(binary.read_bytes())}
     html = (HERE / "index.html").read_text(encoding="utf-8")
     for name in ("style.css", "diagnosis.js", "worker.js", "preview.js", "app.js", "results.js", "shader.js", "compression.js", "timing.js", "scene.js", "scene.html", "scene.css", "mesh.js"):
@@ -151,7 +152,7 @@ def build(args, tmp):
     notice = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]
     notice += "\n\n" + (HERE / "NOTICES.md").read_text(encoding="utf-8")
     html = html.replace("@@notice@@", markup.escape(notice)).replace("@@version@@", version)
-    html = html.replace("@@assets@@", json.dumps(bundle, separators=(",", ":")))
+    html = html.replace("@@assets@@", json.dumps(bundle, separators=(",", ":")).replace("</", "<\\/"))
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(html, encoding="utf-8")
     print("Wrote", args.out, args.out.stat().st_size, "bytes")

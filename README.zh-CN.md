@@ -4,9 +4,13 @@
 
 bGlint 是独立的 C++23 材质烘焙工具。它把法线与粗糙度放在一起处理，先计算原始纹素在不同方向上的 GGX 反射，再为每一级 Mipmap 拟合材质参数。
 
-**1.0.0** 提供[可离线构建的 C++23 SDK](docs/sdk.md)、[批处理与缓存](docs/batch.md)、[UV 岛留边](docs/atlas.md)、[压缩布局](docs/compression.md)和[实拍 HDR 环境光验证](docs/ibl.md)。Windows x64、Linux x86-64 和离线 Studio 的构建产物可在 [GitHub Actions](https://github.com/EggFine/bGlint/actions/workflows/ci.yml) 中下载。Studio 用于单材质预览和导出。图集、批处理和真实环境光积分通过原生工具运行。
+**2.0.0** 提供[可离线构建的 C++23 SDK](docs/sdk.md)、[批处理与缓存](docs/batch.md)、[UV 岛留边](docs/atlas.md)、[压缩布局](docs/compression.md)和[实拍 HDR 环境光验证](docs/ibl.md)。Windows x64、Linux x86-64 和离线 Studio 的构建产物可在 [GitHub Actions](https://github.com/EggFine/bGlint/actions/workflows/ci.yml) 中下载。Studio 用于单材质预览和导出。图集、批处理和真实环境光积分通过原生工具运行。
 
-默认使用 `fit`。希望自动比较单层方案时使用 `--method auto --max-layers 1`。对照该模式，[实验性径向拟合](docs/radial.md)在 66 条标准轨迹上平均降低高光误差 10.69%、帧间误差 3.43%。独立留出组的最差一条高光误差增加 14.58%，超过预设的 5% 限制，因此只可手动启用。测试基于软件 WebGL，尚无物理 GPU 耗时结论。
+默认使用 `fit`。新增的 **guarded** 对每种材质复核一次，在常规单层和径向拟合间选择。[8 种新增材质、80 条轨迹](docs/v2/README.md)中，相对 1.0 单层 auto，高光误差平均降低 2.76%，帧间误差降低 1.57%，最差高光误差增加 0.113%。旧留出组全部使用径向拟合时，最差增加 14.58%。采用 guarded 后，同组最差增加 0.042%。上述结果来自软件 WebGL。
+
+试用 `build/bglint examples/normal.png examples/roughness.png --method guarded --json -o surface.ktx2`。请按 JSON 中的 layout 绑定着色器。只支持常规解码时使用 `--method auto --max-layers 1`。
+
+[2.0 实测与升级](docs/v2/README.md) · [Vulkan 与 WebGPU](docs/compute.md) · [Blender 材质](docs/blender.md)。在 Studio 点“材质实测”可筛选轨迹。“材质诊断与格式建议”可检查 96 组采样，并在自己的贴图上比较两种压缩格式。
 
 ![石质地面在连续扫光下的分屏、逐帧误差和热图](docs/v10/heat.png)
 
@@ -26,7 +30,7 @@ python3 tools/bglint_batch.py examples/batch.json --cli build/bglint --out baked
 3. 拖入一对 PNG，点“烘焙并评估”。可导出推荐结果、六种候选、独立的角度、径向拟合结果和 JSON 评估。每个 PNG 最大 32 MiB、4,194,304 像素。
 4. 点“着色器对比”，拖动分界线查看实际打包的纹理。点“校验右侧”比较 1,024 个 WebGL 2 着色器读回值与 CPU 结果。未启用 WebGL 时仍可使用主界面和导出功能。
 5. 点“3D 场景”，把左侧设为 vMF，拖动调整视角，点“测量移动误差”。可导出 12 帧的逐帧结果。要检查压缩纹理，先在导出区运行“GPU 块压缩”，再进入场景。左侧对照始终使用未压缩数据。
-6. “材质实测”保留 0.5 数据，可选择验证集、镜头或版本基准。0.6 至 0.9 的数据和复算命令见[自动筛选](docs/guard.md)、[压缩](docs/compression.md)、[三维测量](docs/scene.md)和[斜视评测](docs/directional.md)。
+6. 页尾“0.5 实测存档”保留旧数据，可选择验证集、镜头或版本基准。0.6 至 0.9 的数据和复算命令见[自动筛选](docs/guard.md)、[压缩](docs/compression.md)、[三维测量](docs/scene.md)和[斜视评测](docs/directional.md)。
 
 0.5 版在 [40 组材质的 160 条轨迹](docs/joint.md)中，自动模式相对原单峰平均高光误差降低 9.33%，帧间误差降低 5.80%。高光改善 145 条、持平 12 条、退化 3 条。文件总量增加 7.50%。限定单层时，文件大小与基线一致，平均高光误差降低 7.31%。在原有 28 组材质上，自动模式的高光误差降幅从 5.38% 提高到 7.84%。评测使用 CPU 直射高光模型，尚未测量硬件 GPU 性能。
 
@@ -63,6 +67,10 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，包括 `b
 | `--legacy` | 在未压缩的自动模式中使用 0.5 选择策略 |
 | `--no-joint` | 恢复 0.4 自动策略，隐含 `--legacy` |
 | `--max-layers 1` | 自动筛选只比较单层方案，跳过双峰计算 |
+| `--method guarded --json` | 根据 layout 使用 glintRadial 或 glintSingle |
+| `--method ellipse` | 两层 RGBA8 各向异性 GGX，使用 glintEllipse |
+| `--method auto --format bc7 --perceptual` | 在过滤与解码后复核块级改动，也支持 bc5-bc7 |
+| `--islands charts.png --atlas-taps 8` | 为 glintAtlasLod 保留每侧 4 纹素 |
 | `--method dual` | 在一个两层纹理数组内保存两组法线、粗糙度和权重 |
 | `--min-improvement 0.10` | 双峰要求拟合误差相对降幅超过 10% |
 | `--min-error-drop 0.005` | 双峰同时要求对数均方根误差至少下降 0.005 |
@@ -79,7 +87,7 @@ Visual Studio 多配置构建的程序在 `build/Release/` 目录中，包括 `b
 
 ## 集成核心库
 
-在已有 CMake 项目中调用 `add_subdirectory(bGlint)`，链接 `bGlint::core`。也可通过 `cmake --install build --config Release --prefix 安装路径` 安装。下游用 `find_package(bGlint 1.0 CONFIG REQUIRED)`，配置时将 `CMAKE_PREFIX_PATH` 指向该目录，按[独立工程示例](tests/consumer/CMakeLists.txt)查找库和着色器。单独编译离线核心可设 `-DBGLINT_CLI=OFF`。
+在已有 CMake 项目中调用 `add_subdirectory(bGlint)`，链接 `bGlint::core`。也可通过 `cmake --install build --config Release --prefix 安装路径` 安装。下游用 `find_package(bGlint 2.0 CONFIG REQUIRED)`，配置时将 `CMAKE_PREFIX_PATH` 指向该目录，按[独立工程示例](tests/consumer/CMakeLists.txt)查找库和着色器。单独编译离线核心可设 `-DBGLINT_CLI=OFF`。
 
 [单峰 API](include/bglint/bake.hpp) 直接返回包含第零级的浮点纹理链。[双峰 API](include/bglint/dual.hpp) 的 `base` 为第零级，`mips[0]` 从第一级开始，用 `packDual` 量化为两层 RGBA8。
 

@@ -1281,3 +1281,7 @@ pre {
     #probes div { gap:2px; }
     #diagStats, #diagScores { font-size:11px; }
 }
+#study { width:min(1140px,98vw); padding:12px; background:#151719; }
+#studyFrame { display:block; border:0; width:100%; height:min(80vh,890px); }
+#study form { display:flex; justify-content:end; }
+footer #results { color:var(--dim); padding:2px 8px; font-size:12px; }

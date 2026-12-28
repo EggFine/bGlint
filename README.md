@@ -4,9 +4,13 @@
 
 bGlint builds mipmaps for tangent-space normals and roughness together. It integrates the GGX reflection of the original texels, then fits a compact material for each footprint.
 
-**1.0.0** ships an [offline C++23 SDK](docs/sdk.md), [batch baking with a verified cache](docs/batch.md), [UV island padding](docs/atlas.md), [block compression](docs/compression.md) and an [HDR lighting reference](docs/ibl.md). Download the Windows x64, Linux x86-64 or standalone Studio artifacts from a successful [GitHub Actions run](https://github.com/EggFine/bGlint/actions/workflows/ci.yml). Studio handles individual materials. Use the native tools for batch jobs, atlases and HDR integration.
+**2.0.0** ships an [offline C++23 SDK](docs/sdk.md), [batch baking with a verified cache](docs/batch.md), [UV island padding](docs/atlas.md), [block compression](docs/compression.md) and an [HDR lighting reference](docs/ibl.md). Download the Windows x64, Linux x86-64 or standalone Studio artifacts from a successful [GitHub Actions run](https://github.com/EggFine/bGlint/actions/workflows/ci.yml). Studio handles individual materials. Use the native tools for batch jobs, atlases and HDR integration.
 
-The default is `fit`. For automatic selection on a single layer, use `--method auto --max-layers 1`. Against that baseline, [experimental radial fitting](docs/radial.md) reduced mean highlight error by 10.69% and frame-to-frame error by 3.43% across 66 standard camera paths. One held-out path regressed by 14.58%, exceeding the 5% limit. Radial remains opt-in. These results use software WebGL. Physical GPU costs are unverified.
+The default remains `fit`. The new **guarded** mode chooses either a standard single layer or radial encoding for a whole material. On [eight new materials and 80 camera paths](docs/v2/README.md), it reduced mean highlight error by 2.76% and motion error by 1.57% against 1.0 single-layer auto. The worst path increased by 0.113%. On the previous holdout, always choosing radial caused a 14.58% regression on one path. With guarded, the largest increase on that set was 0.042%. These are software WebGL results.
+
+Try `build/bglint examples/normal.png examples/roughness.png --method guarded --json -o surface.ktx2`. Check `layout` in the JSON before binding the shader. Use `--method auto --max-layers 1` to stay on the conventional decoder.
+
+[2.0 measurements and migration](docs/v2/README.md) · [Vulkan compute and WebGPU](docs/compute.md) · [Blender assets](docs/blender.md). Open **材质实测** in Studio for the measured data. **材质诊断与格式建议** checks 96 probe groups and can compare the two BC layouts on your material.
 
 ![Rocks Ground 01 under a moving light with the per-frame error heatmap](docs/v10/heat.png)
 
@@ -23,7 +27,7 @@ Try **石质地面** (Rocks Ground 01), wait for the local bake, then choose **3
 
 Choose **3D 场景** to compare a baseline with the selected material. To test a BC layout, compress it first. WebGL 2 needs BPTC for BC7 and RGTC for BC5. The left side always uses uncompressed data. **测量移动误差** compares both materials to a 64- or 256-sample reference over the same whole mesh. The split position only changes the preview.
 
-Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. **材质实测** opens the archived 0.5 camera results with a 0.4 baseline option. The main preview and exports also work with WebGL disabled.
+Choose **着色器对比** to compare the original fit against a candidate with a draggable divider. This optional WebGL 2 view samples the actual KTX2 levels using the shipped GLSL. **校验右侧** checks 1,024 shader readbacks against the CPU sampler. The footer link **0.5 实测存档** opens the archived 0.5 camera results with a 0.4 baseline option. The main preview and exports also work with WebGL disabled.
 
 ## What changes in the renderer
 
@@ -69,6 +73,10 @@ With a Visual Studio generator, use `build/Release/bglint.exe` and `build/Releas
 | `--islands labels.png --padding 1` | Bake isolated UV charts and honor max_lod. |
 | `--method directional` | Linear RGBA8. RG holds normal XY, B off-peak roughness, A near-peak roughness. Reconstruct positive Z after filtering. |
 | Conventional single-layer result | KTX2, uncompressed linear `VK_FORMAT_R8G8B8A8_UNORM`. RGB holds the normalized normal remapped to [0, 1]. A holds roughness. |
+| `--method guarded --json` | Single layer. Dispatch to glintRadial or glintSingle according to layout. |
+| `--method ellipse` | Two RGBA8 layers. Use glintEllipse for anisotropic GGX. |
+| `--method auto --format bc7 --perceptual` | Check proposed block edits after filtering and decoding. Also available for bc5-bc7. |
+| `--islands charts.png --atlas-taps 8` | Require four texels of padding per side for the bounded glintAtlasLod filter. |
 | `--method dual` | Two-layer linear RGBA8 KTX2 array. Each layer holds remapped normal XY, perceptual roughness and weight. |
 
 Treat both inputs as numeric data. The CLI does no color conversion or UV resampling. The two input depths can differ. Z codes of 127 and 32767 are accepted as quantized zero at 8 and 16 bits. Preserve other channels separately if importing a packed source. The loader must keep the supplied mip chain and disable alpha premultiplication.
@@ -107,7 +115,7 @@ The [single-lobe API](include/bglint/bake.hpp) returns normalized level zero and
 
 The [adaptive API](include/bglint/adaptive.hpp) returns a shared base in `dual.base`, `boxMips`, `vmfMips`, `fitMips`, `refinedMips` and `jointMips` starting at LOD 1, the optional `dual.mips` and an `assessment`. Set `AdaptiveOptions::allowDual` to false to skip the two-layer candidate. Set `AdaptiveOptions::allowJoint` to false to skip joint correction. Retrieve a single-layer tail with `chain.singleMips(chain.assessment.single)` or request a single method directly via `Options::method`.
 
-For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 1.0 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
+For an installed package run `cmake --install build --config Release --prefix /path/to/prefix`. Set `CMAKE_PREFIX_PATH` to that prefix in the [consumer](tests/consumer/CMakeLists.txt). Use `find_package(bGlint 2.0 CONFIG REQUIRED)` and link `bGlint::core`. `bGlint_SHADER_DIR` points to the installed shader includes. To build the library offline set `-DBGLINT_CLI=OFF`.
 
 ## Reproduce and inspect
 

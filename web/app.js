@@ -297,6 +297,10 @@ async function run() {
         if (!current || job === current) fail(e.message);
     }
 }
+el("validation").onclick = () => {
+    el("studyFrame").srcdoc = assets.validation;
+    el("study").showModal();
+};
 el("bake").onclick = run;
 el("info").onclick = () => el("help").showModal();
 selectDemo(0);

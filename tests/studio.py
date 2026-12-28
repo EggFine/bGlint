@@ -83,6 +83,25 @@ def test(page, html, native, folder, screenshots, url=None):
             assert loc("#records tr .orange").count() == loss
             assert worst[0] in loc("#records tr").first.text_content()
 
+    loc("#validation").click()
+    study = page.frame_locator("#studyFrame")
+    study.locator("#summary strong").first.wait_for()
+    assert study.locator("tbody tr").count() == 80
+    assert study.locator("#summary strong").first.text_content() == "+2.763%"
+    study.locator("#suite").select_option("1")
+    assert study.locator("#summary strong").nth(1).text_content() == "-0.042%"
+    study.locator("#route").select_option("radial")
+    assert study.locator("#summary strong").nth(1).text_content() == "-14.582%"
+    study.locator("#route").select_option("guarded")
+    study.locator("#suite").select_option("-1")
+    assert study.locator("tbody tr").count() == 226
+    if screenshots:
+        loc("#study").screenshot(path=screenshots / "validation.png")
+    study.locator("nav button").nth(1).click()
+    assert study.locator("#summary strong").last.text_content() == "4 / 8"
+    study.locator("nav button").nth(2).click()
+    assert study.locator("#summary strong").last.text_content() == "1 / 4"
+    loc("#study .close").click()
     loc("#results").click()
     scores(tracks)
     if screenshots:

@@ -16,7 +16,7 @@
 </svg>
 <header><div class="wrap">
 <div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 29 13 3h7L7 29zm11 0L24 3h6L17 29zm11 0 6-13h7l-6 13z"/></svg>bGlint<span>@@version@@</span></div>
-<div class="topright"><span class="local"><i></i>本地运行</span><button id="openScene" disabled>3D 场景</button><button id="results">材质实测</button><button id="info">使用说明</button></div>
+<div class="topright"><span class="local"><i></i>本地运行</span><button id="openScene" disabled>3D 场景</button><button id="validation">材质实测</button><button id="info">使用说明</button></div>
 </div></header>
 <main class="wrap">
 <aside>
@@ -110,8 +110,12 @@
 </section>
 </article>
 </main>
-<footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><span>CPU · WebAssembly</span></footer>
+<footer class="wrap"><span>bGlint　/　GGX 材质烘焙台</span><button id="results">0.5 实测存档</button></footer>
 @@scene.html@@
+<dialog id="study" aria-label="材质验证">
+<form method="dialog"><button aria-label="关闭" class="close">×</button></form>
+<iframe title="2.0 材质验证" sandbox="allow-scripts" id="studyFrame"></iframe>
+</dialog>
 <dialog id="diagnosis" aria-labelledby="diagTitle">
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2 id="diagTitle">材质诊断　/　单层纹理</h2>
@@ -180,8 +184,9 @@
 <form method="dialog"><button aria-label="关闭" class="close">×</button></form>
 <h2>怎样比较烘焙结果</h2>
 <p>选择内置示例，或把两张相同尺寸的 8 位或 16 位 PNG 分别拖入左侧。法线为切线空间 RGB，Z 朝向正半球。粗糙度贴图默认为红色通道，使用 glTF 素材时可改为绿色。每个文件最多 32 MiB，解码后最多 4,194,304 个像素。大图请优先使用原生 CLI。</p>
-<p>点“烘焙并评估”后，八种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
+<p>点“烘焙并评估”后，九种结果均可下载为线性 KTX2。浏览器需支持 WebAssembly 异常处理和本地 Web Worker。页面不会发送数据。推荐使用近期版本的 Chrome 或 Edge 在本地打开。</p>
 <h3>怎样选择方案</h3>
+<p>在导出区选择“材质诊断与格式建议”，可比较常规单层与径向拟合的 96 组采样，并下载通过复核的结果。使用标注的着色器。可额外运行两次标准压缩，对比实际文件大小与解码误差。</p>
 <p>推荐结果来自整张材质的独立采样。每个光照方向测量多个位置和相邻移动位置，模拟重复寻址与跨级过滤。移动误差衡量移动前后高光误差的变化。下方表格中的超限方向指任一误差超过 vMF 的 1.08 倍再加 0.0003。两个指标均不增加、没有超限方向且综合降幅足够，才采用新方案。</p>
 <p>点“仅单层”可排除双峰，无需重算。推荐随纹理预算切换，预览滑杆只影响当前画面。六种常规方案与独立的角度拟合均可手动导出。联合校正尝试同时修正法线和粗糙度，缩小层的法线相对原单峰最多偏转 3°，第零级保持不变。</p>
 <h3>预览如何计算</h3>

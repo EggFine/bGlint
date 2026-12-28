@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bGlint 2.0 · 材质验证</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; --gain:#caf576; --loss:#ffab79; --muted:#abb3bc; --line:#323639 }
+body { margin:0 auto; max-width:1100px; padding:30px; background:#151719; color:#f3f4f1; font:14px/1.6 system-ui,"Noto Sans CJK SC",sans-serif }
+header,nav,.score,.filter { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+header { justify-content:space-between }
+h1 { font-size:22px; letter-spacing:-.6px; font-weight:620; margin:0 }
+h1 span { margin-right:14px; color:var(--gain) }
+p,small,label,th { color:var(--muted); font-size:13px; font-weight:400 }
+p { margin:10px 0 18px }
+button,select { border:1px solid #42484d; color:#e8ebee; font:inherit; padding:7px 12px; border-radius:7px; background:#1b1f21 }
+button { cursor:pointer }
+button[aria-pressed=true] { background:var(--gain); color:#182008; border-color:var(--gain) }
+nav { gap:6px }
+.filter { margin:24px 0 16px; gap:16px }
+label { display:flex; align-items:center; gap:8px }
+.score { border-block:1px solid var(--line); padding:18px 0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+strong,b,td { font-family:ui-monospace,Consolas,monospace; font-variant-numeric:tabular-nums }
+strong { display:block; font-size:clamp(20px,3.1vw,30px); font-weight:530 }
+.gain { color:var(--gain) }
+.loss { color:var(--loss) }
+.scroll { overflow:auto; max-height:52vh; border-bottom:1px solid var(--line) }
+table { width:100%; border-spacing:0; white-space:nowrap }
+td,th { text-align:right; padding:9px 12px; border-bottom:1px solid #292d31; font-size:12px }
+td:first-child,th:first-child { text-align:left; padding-left:1px }
+th { background:#202427; position:sticky; top:0; z-index:1 }
+th:first-child { padding-left:8px }
+tr:hover td { background:#212629 }
+.bar { display:inline-block; position:relative; vertical-align:middle; width:120px; height:9px; background:linear-gradient(90deg,transparent 49%,#646c70 49%,#646c70 51%,transparent 51%) }
+.bar i { position:absolute; display:block; height:7px; border-radius:2px; background:currentColor }
+[hidden] { display:none }
+footer { padding-top:16px; line-height:1.8 }
+@media(max-width:650px){body{padding:16px} .score{grid-template-columns:repeat(2,1fr)} .filter{gap:8px} nav{gap:4px} button,select{padding:6px 8px} }
+</style>
+<header><h1><span>bGlint 2.0</span>材质验证</h1>
+<nav><button aria-pressed="true">直射光</button><button aria-pressed="false">块压缩</button><button aria-pressed="false">环境光</button></nav></header>
+<div class="filter">
+<label id="suiteLabel">数据集<select id="suite"><option value="2">新增验证组</option><option value="1">旧留出组</option><option value="0">标准组</option><option value="-1">全部轨迹</option></select></label>
+<label id="routeLabel">策略<select id="route"><option value="guarded">按材质回退</option><option value="radial">全部使用径向拟合</option></select></label>
+<label id="metricLabel">指标<select id="metric"><option>高光误差</option><option>移动误差</option></select></label>
+<label id="samplesLabel" hidden>环境采样<select id="samples"><option>4096</option><option>512</option></select></label>
+</div>
+<div id="summary" class="score" aria-live="polite"></div>
+<p id="caption"></p>
+<div class="scroll" tabindex="0"><table><thead></thead><tbody></tbody></table></div>
+<footer><small id="notes"></small></footer>
+<script>
+const {rows,blocks,sky}=@@data@@;
+const get=id=>document.getElementById(id);
+const percent=n=>(n>0?"+":"")+n.toFixed(3)+"%";
+const tone=x=>x>0?"gain":x<0?"loss":"";
+const buttons=[...document.querySelectorAll("nav button")];
+let page=0;
+function update() {
+    const metric=get("metric").selectedIndex, group=Number(get("suite").value);
+    const guarded=get("route").value==="guarded";
+    const hide=(id,hidden)=>get(id+"Label").hidden=hidden;
+    hide("metric",page===2);
+    hide("route",page!==0);
+    hide("suite",page!==0);
+    hide("samples",page!==2);
+    const data=[];
+    let tag, label;
+    if (page===0) {
+        tag="镜头 · 过滤 · 光源";
+        label="径向 / 材质数";
+        for(const [suite,material,mesh,af,light,chosen,h0,h1,m0,m1] of rows) {
+            if (group!==-1 && group!==suite) continue;
+            const use=chosen||!guarded, base=metric?m0:h0;
+            data.push({material,detail:mesh+" · "+af+"× · "+light+"°",base,
+                test:use?(metric?m1:h1):base,use,pick:use?"径向":"常规"});
+        }
+        get("caption").textContent="相对 1.0 单层自动选择。每条镜头 12 帧，参考积分每像素 64 点。按误差降幅从低到高排列。";
+        get("notes").textContent="按材质回退只在两组采样一致且风险受控时选用径向拟合。标准组 11 种材质，旧留出组和新增验证组各 8 种。新增组在评估前固定。数据来自 WebGL 2 软件渲染，不能用于推算显卡性能。";
+    } else if(page===1) {
+        tag="格式 · 修改块数";
+        label="采用 / 总数";
+        const key=metric?"motion":"log";
+        for(const r of blocks) data.push({material:r.material,detail:r.layout+" · "+r.applied,
+            use:+r.accepted,pick:+r.accepted?"采用":"回退",base:+r["before_"+key],test:+r["after_"+key]});
+        get("caption").textContent="四种 1K 材质，各两种格式。每组先做标准压缩，再逐级检查解码后的高光与移动误差。";
+        get("notes").textContent="输入与输出使用同一组整图复核采样。压缩数据不能用来推断独立相机轨迹的改善幅度。零变化表示保留标准编码。";
+    } else {
+        tag="HDR 全景";
+        label="改选 / 总数";
+        const valid=sky.filter(r=>r.camera==="validation"&&r.samples===get("samples").value);
+        for(const r of valid.filter(r=>r.layout==="single")) {
+            const pick=valid.find(t=>r.material===t.material&&r.environment===t.environment&&t.layout===r.selected);
+            data.push({material:r.material,detail:r.environment,base:+r.log_rgb,test:+pick.log_rgb,
+                use:r.selected!=="single",pick:r.selected});
+        }
+        get("caption").textContent="验证相机上的 RGB 对数误差。按同一材质与全景中的常规单层作为基准。";
+        get("notes").textContent="三台相机选取候选，另三台可否决。能量偏差容许增加至多一个百分点。验证相机参与最终回退，不能充当独立的泛化测试。";
+    }
+    for(const d of data) d.gain=100*(1-d.test/d.base);
+    data.sort((a,b)=>a.gain-b.gain);
+    const sum=k=>data.reduce((s,d)=>s+d[k],0);
+    const average=100*(1-sum("test")/sum("base"));
+    const worst=data[0].gain;
+    const count=arr=>page===0?new Set(arr.map(d=>d.material)).size:arr.length;
+    const summary=get("summary");
+    summary.replaceChildren();
+    for(const [name,text,color] of [["平均误差降幅",percent(average),tone(average)],["最差一组降幅",percent(worst),tone(worst)],
+        ["退化超过 1%",data.filter(d=>d.gain < -1).length+" / "+data.length,""],[label,count(data.filter(d=>d.use))+" / "+count(data),""]]){
+        const div=document.createElement("div"),value=document.createElement("strong"),title=document.createElement("small");
+        title.textContent=name;
+        value.className=color;
+        value.textContent=text;
+        div.append(title,value);
+        summary.append(div);
+    }
+    const head=document.querySelector("thead"), body=document.querySelector("tbody");
+    head.replaceChildren();
+    const tr=head.insertRow();
+    for (const field of ["材质",tag,"结果","基准","本次","降幅","退化　│　改善"]) {
+        const th=document.createElement("th"); th.textContent=field; tr.append(th);
+    }
+    body.replaceChildren();
+    const span=Math.max(.01,...data.map(d=>Math.abs(d.gain)));
+    for(const d of data) {
+        const row=body.insertRow();
+        for (const text of [d.material,d.detail,d.pick,d.base.toFixed(6),d.test.toFixed(6)]) row.insertCell().textContent=text;
+        const gain=row.insertCell(); gain.textContent=percent(d.gain); gain.className=tone(d.gain);
+        const bar=document.createElement("span"), line=document.createElement("i");
+        bar.className="bar "+tone(d.gain);
+        line.style.width=50*Math.abs(d.gain)/span+"%";
+        line.style[d.gain>=0?"left":"right"]="50%";
+        bar.append(line);
+        row.insertCell().append(bar);
+    }
+    document.querySelector(".scroll").scrollTop=0;
+}
+for (const s of document.querySelectorAll("select")) s.onchange=update;
+buttons.forEach((b,i)=>b.onclick=()=>{
+    page=i;
+    buttons.forEach(btn=>btn.setAttribute("aria-pressed",btn===b));
+    update();
+});
+update();
+</script>
+</html>
