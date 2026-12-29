@@ -48,9 +48,9 @@ def check_outputs():
             assert all(new[k] == v for k, v in old.items() if k not in ("old", "new"))
 
 
-def check_imports():
-    bakes = rows("v26/imports.csv")
-    reviews = rows("v26/motion.csv")
+def check_batched(version):
+    bakes = rows(version + "/imports.csv")
+    reviews = rows(version + "/motion.csv")
     assert len(bakes) == 8 and len(reviews) == 10
     for suite in ("ambient23", "polyhaven23"):
         entries = [r for r in bakes if r["collection"] == suite]
@@ -68,6 +68,10 @@ def check_imports():
             )
             assert int(r["pass"]) + int(r["exceeded"]) == 50
         assert checks[-1]["pass"] == checks[-2]["pass"]
+
+
+def check_imports():
+    check_batched("v26")
     k = json.loads((docs / "v26/4k.json").read_bytes())
     assert len(k["checks"]) == 3
     for c in k["checks"]:
@@ -162,22 +166,10 @@ def audit_report(path):
     return doc
 
 
-def check_archive(folder):
-    """Recalculate measurements from raw records in the optional evidence download."""
-    sums = (folder / "SHA256SUMS.txt").read_text(encoding="utf-8")
-    for line in sums.splitlines():
-        expected, relative = line.split("  ", 1)
-        path = (folder / relative).resolve()
-        assert path.is_relative_to(folder.resolve())
-        assert sha256(path.read_bytes()).hexdigest() == expected
-    with tempfile.TemporaryDirectory() as tmp:
-        fresh = Path(tmp) / "measurements.csv"
-        extract(folder / "held", fresh)
-        assert fresh.read_text() == (docs / "v26/measures.csv").read_text()
-
+def check_reviews(folder, version):
     review = folder / "review"
     prior = {}
-    for row in rows("v26/motion.csv"):
+    for row in rows(version + "/motion.csv"):
         suite, phase = row["suite"], row["phase"]
         doc = audit_report(review / suite / phase)
         assert (
@@ -213,6 +205,23 @@ def check_archive(folder):
                 fresh += 1
             prior[suite, name] = (current["key"], current["sha256"])
         assert fresh == int(row["measured"])
+
+
+def check_archive(folder):
+    """Recalculate measurements from raw records in the optional evidence download."""
+    sums = (folder / "SHA256SUMS.txt").read_text(encoding="utf-8")
+    for line in sums.splitlines():
+        expected, relative = line.split("  ", 1)
+        path = (folder / relative).resolve()
+        assert path.is_relative_to(folder.resolve())
+        assert sha256(path.read_bytes()).hexdigest() == expected
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = Path(tmp) / "measurements.csv"
+        extract(folder / "held", fresh)
+        assert fresh.read_text() == (docs / "v26/measures.csv").read_text()
+
+    check_reviews(folder, "v26")
+    review = folder / "review"
     stopped = audit_report(review / "stopped")
     override = audit_report(review / "override")
     assert not stopped["published"] and override["published"]

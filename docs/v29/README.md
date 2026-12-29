@@ -24,3 +24,32 @@ python tools/bglint_verify.py review --summarize --baseline last-success --out d
 [旧版复核样本](history)保留三代原始报告的字段与读数。2.6 使用 Bricks004 的手动回退记录，2.7 使用原版 CLI、工具和工作台重新测量 waves，2.8 使用三种设备对照材质的复核缓存。三份均由当前读入器复算。阅读历史报告不会重新生成或发布纹理。
 
 [烘焙表](imports.csv)覆盖两组各 50 种真实素材，均采用成对的 guarded 烘焙。冷导入、改一张、改十张分别重建 50、1、10 种。对照另外从零构建的最终版本和 11 种修改前的版本。旧文件没有被错用，没有遗漏和多建。故障阶段截断一份输入，核对上次成功输出未变。
+
+## 复现两套工作负载
+
+先按 [2.3 清单](../v23/README.md)准备本地素材。使用相同 CLI 和 HTML 跑完所有阶段，使用全新的工作目录。原始实测使用 2.9 的 CLI 和工作台。完整测量需 KTX 工具、Playwright 和 Chromium。单独汇总无需图形设备。
+
+```sh
+python bench/production.py build/bglint assets work --paired
+python bench/verify_imports.py work bGlint.html --chromium /path/to/chromium
+python bench/verify_delivery.py work bGlint.html ambient23 delivery-a --chromium /path/to/chromium
+python bench/verify_delivery.py work bGlint.html polyhaven23 delivery-b --chromium /path/to/chromium
+```
+
+交付验证会临时写出整批结果，逐项核对文件与布局清单，再对独立副本模拟一份缺失和一份损坏。最后保留报告和清单，释放临时纹理。这个命令复核既有两组已知样本，不用于放行其他项目。
+
+## 本轮复测
+
+[运动记录](motion.csv)中每组按 5 个阶段复核 50 种材质。下表均为两组合计，缓存复用时仍核对文件和原始测量摘要。每次新测量均独立重复两遍。
+
+| 阶段 | 重烘材质 | 新测量 | 复用测量 | 误用缓存 |
+|---|---:|---:|---:|---:|
+| 冷导入 | 100 | 100 | 0 | 0 |
+| 各改一张 | 2 | 2 | 98 | 0 |
+| 各改十张 | 20 | 20 | 80 | 0 |
+| 只改镜头 | 0 | 100 | 0 | 0 |
+| 热缓存 | 0 | 0 | 100 | 0 |
+
+222 次新检查共 444 次轨迹测量，另复用 278 次，500 条记录均有足够证据。修改镜头后，原选径向 29 种、候选超限 3 种、选中且超限 2 种，逐项匹配早期记录。Bricks004 在改动前已经超限且选用常规单层。PavingStones006 和 painted_brick 是新增的两种已选径向超限。
+
+[本地交付验证](delivery.csv)中两批最初均被严格模式阻断。逐个指定上述三种材质的单层选择，保留三项失败记录。发布到临时目录的 100 份 KTX2 共 27 份径向、73 份单层，逐项核对了文件摘要、容器、解码器和清单。在每批独立副本中模拟缺失和损坏，均返回 2，均未生成部分发布目录，上一次成功目录的内容摘要不变。这里的发布只指本地测试目录。
