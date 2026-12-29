@@ -1,6 +1,7 @@
 """Recheck public control rows without a renderer. Optional raw runs are verified by light_report.py."""
 
 import csv
+import json
 from pathlib import Path
 import sys
 from math import isclose
@@ -57,12 +58,6 @@ def check(name):
     return rows
 
 
-if __name__ == "__main__":
-    control()
-    assert len(check("primary.csv")) == 4
-    print("Verified the intervention directions and fixed length/direction controls")
-
-
 def filtering():
     with (root / "docs/v210/filter.csv").open() as f:
         rows = list(csv.DictReader(f))
@@ -86,5 +81,61 @@ def filtering():
         )
 
 
+def series():
+    rows = check("measurements.csv")
+    full = {(r["material"], r["track"]): r for r in rows}
+    assert len(full) == len(rows) == 72
+    for r in check("primary.csv"):
+        assert full[r["material"], r["track"]] == r
+    historical = json.loads((root / "docs/v25/ablations.json").read_bytes())
+    old = [r for r in rows if r["track"].startswith("old")]
+    assert len(old) == 9
+    for r in old:
+        (prior,) = [
+            q
+            for q in historical
+            if q["material"] == r["material"]
+            and "old" + str(q["track"]) == r["track"]
+            and q["samples_per_pixel"] == 64
+            and q["anisotropy"] == int(r["af"])
+        ]
+        assert r["status"] == "exceeded"
+        for suffix, key in [("h", "log_rmse"), ("t", "delta_log_rmse")]:
+            assert [float(r[k + "_" + suffix]) for k in ("single", "radial")] == prior[
+                key
+            ]
+    for kind, count in (
+        ("light-flat", 9),
+        ("isotropic", 6),
+        ("taps", 9),
+        ("sphere", 0),
+    ):
+        group = [r for r in rows if r["track"] == kind]
+        assert (
+            len(group) == 12 and sum(r["status"] == "exceeded" for r in group) == count
+        )
+        assert all(float(r["max_filtered_change"]) <= 1e-6 for r in group)
+    for material in ("forest_ground_05", "mixed_brick_wall", "coral_ground_02"):
+        reference = full[material, "light-flat"]
+        for k in ("single_h", "radial_h", "single_t", "radial_t"):
+            assert isclose(
+                float(reference[k]), float(full[material, "reverse"][k]), abs_tol=2e-11
+            )
+        for factor in (2, 4):
+            d = full[material, "dense" + str(factor)]
+            assert int(d["frames"]) == 11 * factor + 1
+            assert int(reference["overlap"]) * factor == int(d["overlap"])
+            assert (
+                int(reference["covered"]) * int(d["frames"]) == int(d["covered"]) * 12
+            )
+        assert full[material, "static"]["radial_t"] in ("0.0", "0")
+        assert full[material, "camera"]["status"] == "pass"
+
+
 if __name__ == "__main__":
+    control()
     filtering()
+    series()
+    print(
+        "Verified 72 light controls, including 9 historical replays, and 390 explicit footprints"
+    )
