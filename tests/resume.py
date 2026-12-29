@@ -55,7 +55,7 @@ def exercise(folder, stop=0, partial=False, plan=False):
             job = dict(
                 meta,
                 name=record["name"],
-                bake=dict(peak_source=meta["peak_source"], layout=meta["guarded"]),
+                bake={"peak_source": meta["peak_source"], "layout": meta["guarded"]},
             )
             t = doc["tracks"][0]
             with patch.object(v, "open_pair", return_value=meta["device"]):
@@ -80,7 +80,7 @@ def main(work):
         case = work / f"after-{k}-{int(partial)}"
         case.mkdir()
         proc = subprocess.run(
-            [sys.executable, __file__, case, str(k), str(int(partial))]
+            [sys.executable, __file__, case, str(k), str(int(partial))], check=False
         )
         assert proc.returncode == 42
         before = {p.name: v.content(p) for p in case.iterdir()}

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import hashlib
+import itertools
 import json
 import zlib
 from pathlib import Path
@@ -24,7 +25,7 @@ def close(a, b):
 def expanded(t, factor):
     poses = t["frames"]
     result = []
-    for a, b in zip(poses, poses[1:]):
+    for a, b in itertools.pairwise(poses):
         for i in range(factor):
             result.append([u + (v - u) * i / factor for u, v in zip(a, b)])
     return result + [poses[-1]]
@@ -100,19 +101,19 @@ def read(raw, name, t, factor, peak):
             [f["energy"][k] for k in ("cross", "squared", "difference")],
         )
         pairs.append(
-            dict(
-                material=name,
-                track=t["name"],
-                start=j,
-                end=j + 1,
-                angle_a=frames[j - 1]["light_degrees"],
-                angle_b=f["light_degrees"],
-                overlap=len(subset),
-                single_t=a,
-                radial_t=b,
-                cross=cross,
-                squared=sq,
-            )
+            {
+                "material": name,
+                "track": t["name"],
+                "start": j,
+                "end": j + 1,
+                "angle_a": frames[j - 1]["light_degrees"],
+                "angle_b": f["light_degrees"],
+                "overlap": len(subset),
+                "single_t": a,
+                "radial_t": b,
+                "cross": cross,
+                "squared": sq,
+            }
         )
     end = (
         max(
@@ -124,26 +125,26 @@ def read(raw, name, t, factor, peak):
     require(end == r["motion"]["worst_pair"]["frame"], key)
     bad = bool(h[1] > 1.01 * h[0] or dt[1] > 1.01 * dt[0])
     require(r["motion"]["status"] == ("exceeded" if bad else "pass"), key)
-    summary = dict(
-        material=name,
-        track=t["name"],
-        mesh=r["mesh"],
-        af=r["anisotropy"],
-        samples=r["samples_per_pixel"],
-        poses=len(frames),
-        covered=r["covered"],
-        overlap=r["overlap"],
-        worst_end=end,
-        single_h=h[0],
-        radial_h=h[1],
-        single_t=dt[0],
-        radial_t=dt[1],
-        mean_only_h="",
-        varying_only_h="",
-        direction="",
-        exceeded=int(bad),
-        raw_sha256=r["raw_sha256"],
-    )
+    summary = {
+        "material": name,
+        "track": t["name"],
+        "mesh": r["mesh"],
+        "af": r["anisotropy"],
+        "samples": r["samples_per_pixel"],
+        "poses": len(frames),
+        "covered": r["covered"],
+        "overlap": r["overlap"],
+        "worst_end": end,
+        "single_h": h[0],
+        "radial_h": h[1],
+        "single_t": dt[0],
+        "radial_t": dt[1],
+        "mean_only_h": "",
+        "varying_only_h": "",
+        "direction": "",
+        "exceeded": int(bad),
+        "raw_sha256": r["raw_sha256"],
+    }
     if r["path"] in ("light", "static"):
         require(
             (mask == mask[0]).all() and r["diagnosis"]["max_filtered_change"] <= 1e-6,
@@ -203,14 +204,14 @@ def process(raw, folder):
         require(scores(checks["static"])[2:] == [0, 0], name)
         by_density = [base["direction"], checks["taps"]["direction"]]
         directions.append(
-            dict(
-                cohort=row["cohort"],
-                material=name,
-                group=row["group"],
-                at64=by_density[0],
-                at256=by_density[1],
-                both=int(all(by_density)),
-            )
+            {
+                "cohort": row["cohort"],
+                "material": name,
+                "group": row["group"],
+                "at64": by_density[0],
+                "at256": by_density[1],
+                "both": int(all(by_density)),
+            }
         )
     old = next(
         x
@@ -219,16 +220,16 @@ def process(raw, folder):
         and x["samples_per_pixel"] == 64
         and x["anisotropy"] == 1
     )
-    old_t = dict(
-        name="old1",
-        mesh=old["mesh"],
-        repeat=old["repeat"],
-        af=1,
-        samples=64,
-        frames=[
+    old_t = {
+        "name": "old1",
+        "mesh": old["mesh"],
+        "repeat": old["repeat"],
+        "af": 1,
+        "samples": 64,
+        "frames": [
             [f[k] for k in ("yaw", "pitch", "light_degrees")] for f in old["frames"]
         ],
-    )
+    }
     summary, r = capture("wall_bricks_plaster", old_t, 1, "joint")
     close(scores(summary), [*old["log_rmse"], *old["delta_log_rmse"]])
     require(

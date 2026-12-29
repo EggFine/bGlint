@@ -186,15 +186,15 @@ def run(a):
             assert np.all(gpu[:, :, 3] == 1) and "SwiftShader" in renderer
             summaries = [summarize(c, g[:, :3]) for c, g in zip(cpu, gpu)]
             print(row["material"], max(max(s[:3]) for s in summaries), flush=True)
-            data = dict(
-                renderer=renderer,
-                chromium=browser.version,
-                material=row["material"],
-                shader=sha(SHADER),
-                program=sha(PROGRAM),
-                gpu=gpu[:, :, :3].tolist(),
-                cpu=np.array(cpu).tolist(),
-            )
+            data = {
+                "renderer": renderer,
+                "chromium": browser.version,
+                "material": row["material"],
+                "shader": sha(SHADER),
+                "program": sha(PROGRAM),
+                "gpu": gpu[:, :, :3].tolist(),
+                "cpu": np.array(cpu).tolist(),
+            }
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, allow_nan=False))
             tmp.replace(path)
@@ -205,7 +205,19 @@ def report(source, out):
     with out.open("x", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(
-            "material lod motion samples single_max radial_max reference_max single_h radial_h single_t radial_t".split()
+            [
+                "material",
+                "lod",
+                "motion",
+                "samples",
+                "single_max",
+                "radial_max",
+                "reference_max",
+                "single_h",
+                "radial_h",
+                "single_t",
+                "radial_t",
+            ]
         )
         for row in manifest():
             m = row["material"]

@@ -52,7 +52,7 @@ def report(work, studio, chromium, out):
         (pairs / "report.json").write_text(json.dumps(raw))
         paths = root / "paths.json"
         paths.write_text(
-            json.dumps(dict(schema="bglint-motion-1", tracks=[camera, pan]))
+            json.dumps({"schema": "bglint-motion-1", "tracks": [camera, pan]})
         )
         store = root / "saved"
         cmd = [
@@ -72,7 +72,9 @@ def report(work, studio, chromium, out):
         def execute(label, *args, expected=0):
             target = root / label
             proc = subprocess.run(
-                [*tool, *strict, "--out", target, *args], stdout=subprocess.PIPE
+                [*tool, *strict, "--out", target, *args],
+                stdout=subprocess.PIPE,
+                check=False,
             )
             assert proc.returncode == expected, (label, proc.stdout)
             doc = v.snapshot(target)
@@ -114,7 +116,8 @@ def report(work, studio, chromium, out):
                 "*",
                 "--out",
                 staged,
-            ]
+            ],
+            check=False,
         )
         assert (
             interruption.returncode == 42
@@ -152,21 +155,23 @@ def report(work, studio, chromium, out):
         assert [r[2:] for r in evidence(good)] == [r[2:] for r in evidence(resumed)]
         (pairs / "Wood001-second.ktx2").write_bytes(b"truncated")
         failed = root / "failed"
-        rc = subprocess.run([*tool, *strict, "--out", failed, *resume, "--single", "*"])
+        rc = subprocess.run(
+            [*tool, *strict, "--out", failed, *resume, "--single", "*"], check=False
+        )
         assert rc.returncode == 2 and not (failed / "release").exists()
         assert (
             v.snapshot(failed)["jobs"][1]["status"] == "inconclusive"
             and before == fingerprints()
         )
-        result = dict(
-            complete=changed(good),
-            saved_before_exit=2,
-            remeasured=changed(resumed),
-            remeasured_after_corruption=changed(recovered),
-            old_release=before,
-            blocked_after_resume=True,
-            blocked_after_damage=True,
-        )
+        result = {
+            "complete": changed(good),
+            "saved_before_exit": 2,
+            "remeasured": changed(resumed),
+            "remeasured_after_corruption": changed(recovered),
+            "old_release": before,
+            "blocked_after_resume": True,
+            "blocked_after_damage": True,
+        }
         (out / "audit.json").write_text(json.dumps(result, indent=2) + "\n")
         print(result)
 

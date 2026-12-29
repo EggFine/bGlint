@@ -167,16 +167,16 @@ def assess(folder):
     require(
         not (decisions or explicit or records or intervals), "Extra or unpaired records"
     )
-    return dict(
-        historical_failures=dict(triggered),
-        matched=dict(selected),
-        motivating_cases=exposed,
-        other_failures=sum(selected.values()) - exposed,
-        matched_controls=dict(controls),
-        exceeded_by_track=dict(actual_exceeded),
-        max_explicit_log_error=maximum,
-        solver_admitted=selected["2.6"] >= 7 and selected["2.11"] >= 5,
-    )
+    return {
+        "historical_failures": dict(triggered),
+        "matched": dict(selected),
+        "motivating_cases": exposed,
+        "other_failures": sum(selected.values()) - exposed,
+        "matched_controls": dict(controls),
+        "exceeded_by_track": dict(actual_exceeded),
+        "max_explicit_log_error": maximum,
+        "solver_admitted": selected["2.6"] >= 7 and selected["2.11"] >= 5,
+    }
 
 
 if __name__ == "__main__":

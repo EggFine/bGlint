@@ -1,12 +1,12 @@
 """Offline CLI / Studio agreement, repeat consistency, publication and rollback."""
 
 import argparse
-from copy import deepcopy
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "tools"))
@@ -30,32 +30,32 @@ def rules():
         invalid(bad)
     invalid(dict(data, tracks=data["tracks"] * 2))
     t = data["tracks"][0]
-    r = dict(
-        taa=False,
-        resolution=[192, 108],
-        mesh=t["mesh"],
-        repeat=t["repeat"],
-        anisotropy=t["af"],
-        samples_per_pixel=t["samples"],
-        track=t["name"],
-        frames=[],
-        covered=12 * 100,
-        overlap=11 * 100,
-        log_rmse=[1, 1.01],
-        delta_log_rmse=[0, 0],
-        motion=dict(status="pass"),
-    )
+    r = {
+        "taa": False,
+        "resolution": [192, 108],
+        "mesh": t["mesh"],
+        "repeat": t["repeat"],
+        "anisotropy": t["af"],
+        "samples_per_pixel": t["samples"],
+        "track": t["name"],
+        "frames": [],
+        "covered": 12 * 100,
+        "overlap": 11 * 100,
+        "log_rmse": [1, 1.01],
+        "delta_log_rmse": [0, 0],
+        "motion": {"status": "pass"},
+    }
     for i, (x, y, z) in enumerate(t["frames"]):
         r["frames"].append(
-            dict(
-                yaw=x,
-                pitch=y,
-                light_degrees=z,
-                pixels=100,
-                overlap=100 if i else 0,
-                rmse=[1, 1.01],
-                delta_rmse=[0, 0] if i else None,
-            )
+            {
+                "yaw": x,
+                "pitch": y,
+                "light_degrees": z,
+                "pixels": 100,
+                "overlap": 100 if i else 0,
+                "rmse": [1, 1.01],
+                "delta_rmse": [0, 0] if i else None,
+            }
         )
     assert verify.score(r, t) == "pass"
     assert verify.assess([r], t, 2)[0] == "inconclusive"
@@ -114,7 +114,7 @@ def integration(args, folder):
             args.chromium,
             *flags,
         ]
-        assert subprocess.run(cmd).returncode == code
+        assert subprocess.run(cmd, check=False).returncode == code
         assert "RMSE" in (out / "report.html").read_text(encoding="utf-8")
         return json.loads((out / "report.json").read_bytes())["jobs"][0]
 
@@ -206,7 +206,9 @@ def integration(args, folder):
         ]
         if baseline:
             cmd += ["--baseline", folder / baseline]
-        assert subprocess.run(cmd, capture_output=True).returncode == expected
+        assert (
+            subprocess.run(cmd, capture_output=True, check=False).returncode == expected
+        )
         assert not (folder / name / "release").exists()
         if expected:
             assert not (folder / name).exists()

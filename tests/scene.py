@@ -4,9 +4,9 @@ import csv
 import hashlib
 import json
 import math
-from pathlib import Path
 import shutil
 import statistics
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -324,7 +324,7 @@ def benchmark(page, root, out, screenshots):
         comp = data["compression"]
         writer.writerow([name, mesh, af, light, comp["format"] if comp else "rgba8",
                          comp["selected"] if comp else data["right"], data["covered"], data["overlap"],
-                         *("%.9f" % x for x in data["log_rmse"] + data["delta_log_rmse"])])
+                         *(f"{x:.9f}" for x in data["log_rmse"] + data["delta_log_rmse"])])
         out.flush()
         return data
 

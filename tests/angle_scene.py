@@ -46,14 +46,14 @@ def check(a):
                     page.locator("#scJumpPair").click()
                     assert int(page.locator("#scFrame").input_value()) == n * 11 + 1
                     result.append(
-                        dict(
-                            material=name,
-                            track=r["track"],
-                            frames=n * 11 + 1,
-                            mean_only_h=new["mean_only_h"],
-                            varying_only_h=new["varying_only_h"],
-                            worst_end=int(orig["worst_end"]),
-                        )
+                        {
+                            "material": name,
+                            "track": r["track"],
+                            "frames": n * 11 + 1,
+                            "mean_only_h": new["mean_only_h"],
+                            "varying_only_h": new["varying_only_h"],
+                            "worst_end": int(orig["worst_end"]),
+                        }
                     )
                     print(name, r["track"], new["poses"], flush=True)
         b.close()

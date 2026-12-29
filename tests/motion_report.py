@@ -1,8 +1,9 @@
 """Exercise every offline motion report filter and all 36 diagnostic plots."""
 
-from pathlib import Path
 import argparse
 import json
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 p = argparse.ArgumentParser(description=__doc__)

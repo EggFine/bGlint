@@ -2,8 +2,8 @@
 
 import csv
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
@@ -49,7 +49,7 @@ def render():
         "study": json.loads((DOCS / "v211/results.json").read_bytes()),
     }
     content = json.dumps(
-        dict(paths=paths, results=report, diagnostic=diagnostic, current=current),
+        {"paths": paths, "results": report, "diagnostic": diagnostic, "current": current},
         separators=(",", ":"),
         allow_nan=False,
     )

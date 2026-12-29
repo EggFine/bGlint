@@ -3,10 +3,10 @@
 import argparse
 import csv
 import json
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +23,7 @@ def run(a):
     with (a.work / "motion.csv").open("x", newline="", buffering=1) as out:
         w = csv.writer(out, lineterminator="\n")
         w.writerow(
-            "suite phase seconds rebaked measured reused wrong pass exceeded inconclusive".split()
+            ["suite", "phase", "seconds", "rebaked", "measured", "reused", "wrong", "pass", "exceeded", "inconclusive"]
         )
         for suite in ["ambient23", "polyhaven23"]:
             root = a.work / suite

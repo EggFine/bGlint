@@ -45,7 +45,7 @@ def main(a):
             executable_path=a.chromium,
             args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
         )
-        source = dict(studio_sha256=sha(a.html), chromium=browser.version)
+        source = {"studio_sha256": sha(a.html), "chromium": browser.version}
         page = browser.new_page(offline=True, viewport={"width": 1420, "height": 1200})
         page.set_content(a.html.read_text(encoding="utf-8"))
         page.locator("#one").click()
@@ -54,9 +54,7 @@ def main(a):
         for r in manifest():
             for k, p in zip(("auto", "radial"), files(r, a.bakes, a.paired)):
                 (folder / (k + ".ktx2")).write_bytes(p.read_bytes())
-            (folder / "guarded.json").write_text(
-                json.dumps(dict(peak_source=r["peak"]))
-            )
+            (folder / "guarded.json").write_text(json.dumps({"peak_source": r["peak"]}))
             for n, tracks in variants(r):
                 save(page, folder, a.output, r["material"], n, tracks, source)
         for name, old, n, tracks in schedule():
