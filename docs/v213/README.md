@@ -17,3 +17,13 @@ python tools/bglint_verify.py pairs --html bGlint.html --paths examples/motion.j
 ## 验证方法
 
 `python tests/resume.py` 启动子进程，以两份历史读数覆盖通过和超限，在四项检查的第 1、2、4 项落盘后和第 3 项写入中强制退出，验证恢复时只需 3、2、0、2 项。另改动设备、读数、重复、绑定与轨迹，损坏其中一条时只重测一条。使用实际浏览器运行 `tests/verify.py` 可检查计划、重测、严格导出和回退。使用 [两套项目批次](../v29/README.md) 运行 `bench/verify_imports.py` 时追加 `--checkpoint`，在空的复核目录中复现五轮工作负载。
+
+### 真实进程中断
+
+在两套 2.9 工作目录之一的冷批次上运行下列命令。脚本会复制两对材质到临时目录，所有中断、损坏与严格导出都在该副本内完成。
+
+```sh
+python bench/review_crash.py work bGlint.html crash-results --chromium /path/to/chromium
+```
+
+[实测结果](crash.json) 使用 2.12 Studio 与 2.13 复核工具，SwiftShader WebGL 2。Bricks004 和 Wood001 各两条相机轨迹、每条两次测量。先从零测量四条，显式回退两种材质，保存交付文件摘要。再启动新任务，第二条记录落盘后强制退出进程。离线计划显示需测 2 至 4 条，核对实际 WebGL 设备后为 2 条。取消手工回退再继续，Bricks004 的已保存超限记录拦住了整批。随后损坏一条缓存，显式回退重跑时只测一条，四份读数摘要、两份 KTX2 和清单与首次相同。最后截断 Wood001 的第二份纹理，即使指定回退也无法导出，上次成功目录保持不变。此处用历史材质复现故障，不能估计真实项目中断率。

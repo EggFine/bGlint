@@ -1,0 +1,13 @@
+{
+  "complete": 4,
+  "saved_before_exit": 2,
+  "remeasured": 2,
+  "remeasured_after_corruption": 1,
+  "old_release": {
+    "Bricks004.ktx2": "d72fe39ff368c2bf2dcfba52cb31e13f602d1dab768424c079f88cc56ec438fa",
+    "layouts.json": "2eefd1db56aacdbbda81cd1dc6cad534a5581245e344c101d7faeec7c28a2cc3",
+    "Wood001.ktx2": "9369309b90e68db584b2eaa958acb8cafb4724b5f6ce978ba7ae1f84b7004f23"
+  },
+  "blocked_after_resume": true,
+  "blocked_after_damage": true
+}
