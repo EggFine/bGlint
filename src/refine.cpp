@@ -1,5 +1,6 @@
-#include "sampling.hpp"
+#include "sweep_trial.hpp"
 #include <functional>
+#include <optional>
 #include <type_traits>
 #ifndef BGLINT_SERIAL
 #include <barrier>
@@ -166,7 +167,7 @@ void optimize(Texel& p, RGBA8 code, const Block& b) {
     p = output;
 }
 
-// One shared integral and one set of equations for all workers. Never
+// The workers share integral storage and a single set of equations. Never
 // start a partial team if a thread could not be created.
 template <class F> void parallel(unsigned threads, F task) {
 #ifndef BGLINT_SERIAL
@@ -221,10 +222,13 @@ void bands(const Packed& chain, unsigned phase, unsigned id, unsigned workers, F
     }
 }
 
-template <bool jointMode>
+template <bool jointMode, bool sweep = false>
 void solve(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint) {
     const auto base = chain.levels.front();
     Integral integral(base);
+    std::optional<Integral> adjacent;
+    if constexpr (sweep)
+        adjacent.emplace(base);
     using Equation = std::conditional_t<jointMode, Block, Step>;
     std::vector<Equation> blocks(chain.pixels.size() - chain.baseCount);
     parallel(chain.baseCount >= 4096 ? threads : 1, [&](unsigned id, unsigned workers, auto sync) {
@@ -233,6 +237,13 @@ void solve(const Packed& chain, std::span<Level> tail, unsigned threads, std::sp
             const auto view = j >= 16 ? 44. : 0.;
             const Light ray(view, 2 * tilts[j % 4] - view, 137.50776405 * j);
             integral.build(chain, ray, id, workers, sync);
+            Light next = ray;
+            if constexpr (sweep) {
+                if (j >= 16) {
+                    next = trial::adjacent(ray);
+                    adjacent->build(chain, next, id, workers, sync);
+                }
+            }
             const double dx = fraction(.5 + (j + 1) * .7548776662466927);
             const double dy = fraction(.5 + (j + 1) * .5698402909980532);
             const double f = .25 + .75 * fraction((j + 1) * .6180339887498949);
@@ -245,15 +256,29 @@ void solve(const Packed& chain, std::span<Level> tail, unsigned threads, std::sp
                             const double u = (x + dx) / coarse.w, v = (y + dy) / coarse.h;
                             const Filter filter(fine, coarse, f, u, v);
                             const double target = average(base, u, v, width, std::cref(integral));
-                            const auto g = gradient(sample(chain, filter), ray, target);
+                            const auto s = sample(chain, filter);
+                            const auto g = gradient(s, ray, target);
+                            Gradient angular;
+                            if constexpr (sweep) {
+                                if (j >= 16) {
+                                    const double second =
+                                        average(base, u, v, width, std::cref(*adjacent));
+                                    angular = trial::difference(s, ray, next, target, second, g);
+                                }
+                            }
                             for (auto t : filter.taps) {
                                 if (t.index < chain.baseCount)
                                     continue;
                                 auto& b = blocks[t.index - chain.baseCount];
                                 if constexpr (jointMode) {
                                     const auto i = t.index < coarse.offset ? l - 1 : l;
-                                    b.add(g, joint[i - 1].pixels[t.index - chain.levels[i].offset],
-                                          t.weight);
+                                    const auto& texel =
+                                        joint[i - 1].pixels[t.index - chain.levels[i].offset];
+                                    b.add(g, texel, t.weight);
+                                    if constexpr (sweep) {
+                                        if (j >= 16)
+                                            b.add(angular, texel, t.weight);
+                                    }
                                 } else {
                                     b.numerator += t.weight * (g.roughness * g.residual);
                                     b.denominator += t.weight * square(g.roughness);
@@ -281,9 +306,8 @@ void solve(const Packed& chain, std::span<Level> tail, unsigned threads, std::sp
         }
     });
 }
-} // namespace
-
-void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint) {
+template <bool sweep>
+void refineImpl(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint) {
     if (chain.levels.size() == 1)
         return;
     if (!joint.empty()) {
@@ -293,7 +317,7 @@ void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::s
             return std::equal(p.begin(), p.begin() + 3, first.begin());
         };
         if (!std::all_of(chain.pixels.begin(), chain.pixels.begin() + chain.baseCount, same)) {
-            solve<true>(chain, tail, threads, joint);
+            solve<true, sweep>(chain, tail, threads, joint);
             return;
         }
         solve<false>(chain, joint, threads, {});
@@ -302,4 +326,18 @@ void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::s
     } else
         solve<false>(chain, tail, threads, {});
 }
+} // namespace
+
+void refine(const Packed& chain, std::span<Level> tail, unsigned threads, std::span<Level> joint) {
+    refineImpl<false>(chain, tail, threads, joint);
+}
+
+#ifdef BGLINT_SWEEP_TRIAL
+void trial::apply(const Packed& chain, std::span<Level> tail, unsigned threads, bool enabled) {
+    if (enabled)
+        refineImpl<true>(chain, {}, threads, tail);
+    else
+        refineImpl<false>(chain, {}, threads, tail);
+}
+#endif
 } // namespace bglint::detail

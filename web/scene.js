@@ -1260,29 +1260,37 @@ const Scene = (() => {
         update();
         if (!run.disabled) measure(direction, null, Number(el("scDensity").value));
     }
+    async function checkPair(track, factor, slot) {
+        if (busy || !dialog.open || !extensions || track.frames.length !== frames ||
+            track.af > extensions.maxAF) throw new Error("轨迹或过滤倍率不可用。");
+        for (const [control, value] of [[mesh, track.mesh], [af, track.af],
+            [el("scRepeat"), track.repeat], [el("scSamples"), track.samples]]) {
+            control.value = value;
+            if (control.value !== String(value)) throw new Error("不支持的轨迹参数。");
+        }
+        taa.checked = false;
+        el("scBase").value = "single";
+        choice.value = slot;
+        reset();
+        update();
+        if (run.disabled) throw new Error(el("sceneAlert").textContent);
+        const result = await measure(0, track, factor);
+        if (!result) throw new Error("复核中断。");
+        return result;
+    }
     run.onclick = () => measure();
     return {
         device() {
             return { renderer: extensions.renderer, maxAF: extensions.maxAF,
                 version: gl.getParameter(gl.VERSION), shading: gl.getParameter(gl.SHADING_LANGUAGE_VERSION) };
         },
-        async check(track, factor = 1) {
-            if (busy || !dialog.open || !extensions || track.frames.length !== frames ||
-                track.af > extensions.maxAF) throw new Error("轨迹或过滤倍率不可用。");
-            for (const [control, value] of [[mesh, track.mesh], [af, track.af],
-                [el("scRepeat"), track.repeat], [el("scSamples"), track.samples]]) {
-                control.value = value;
-                if (control.value !== String(value)) throw new Error("不支持的轨迹参数。");
-            }
-            taa.checked = false;
-            el("scBase").value = "single";
-            choice.value = "radial";
-            reset();
-            update();
-            if (run.disabled) throw new Error(el("sceneAlert").textContent);
-            const result = await measure(0, track, factor);
-            if (!result) throw new Error("复核中断。");
-            return result;
+        check(track, factor = 1) {
+            return checkPair(track, factor, "radial");
+        },
+        // Research-only comparison. The harness installs a separate full
+        // conventional chain in this slot. The project gate never calls it.
+        checkConventional(track) {
+            return checkPair(track, 1, assessment.single === "joint" ? "refine" : "joint");
         },
         set(value) {
             maps = value;
