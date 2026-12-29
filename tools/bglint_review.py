@@ -65,6 +65,232 @@ def details(job):
     original = DECODERS[d["guarded"]] or "未知"
     manual = "常规单层" if d["manual"] else "无"
     final = DECODERS[d["selected"]] or "不可用"
-    return f"""<h2>{escape(job["name"])}　·　径向候选{label}</h2>
+    return f"""<h2 id="job-{escape(job["name"])}">{escape(job["name"])}　·　径向候选{label}</h2>
     <p>原选择 {original}　·　手动指定 {manual}　·　待导出 {final}<br>
     严格拦截原因　{BLOCK[d["blocked_by"]]}<br>整张回退参数 <code>--single {escape(job["name"])}</code></p>"""
+
+
+def changes(report, baseline):
+    """Compare by material and track identity. Never compare unrelated renders."""
+    old = {j["name"]: j for j in baseline["jobs"]} if baseline else {}
+    tracks = {t["name"]: t for t in report["tracks"]}
+    prev = {t["name"]: t for t in baseline["tracks"]} if baseline else {}
+    result = []
+    for job in report["jobs"]:
+        name = job["name"]
+        other = old.pop(name, None)
+        prior = {c["track"]: c for c in other["checks"]} if other else {}
+        for check in job["checks"]:
+            track = check["track"]
+            before = prior.pop(track, None)
+            causes, events = [], []
+            if other:
+                if job["layout"] != other["layout"]:
+                    events.append("layout")
+                if job["manual_single"] != other["manual_single"]:
+                    events.append("override")
+                for key in ("inputs", "options", "device", "peak_source", "guarded"):
+                    if (job["binding"] or {}).get(key) != (other["binding"] or {}).get(
+                        key
+                    ):
+                        causes.append(key)
+                for key in sorted(
+                    baseline["backend"].keys() | report["backend"].keys()
+                ):
+                    if baseline["backend"].get(key) != report["backend"].get(key):
+                        causes.append(key)
+            if not baseline:
+                causes.append("no_baseline")
+            elif not other:
+                events.append("new_material")
+            elif not before:
+                events.append("new_track")
+            elif track in prev:
+                for field in ("mesh", "af", "samples", "repeat", "frames"):
+                    if tracks[track][field] != prev[track][field]:
+                        causes.append(field)
+                if before["status"] != check["status"]:
+                    events.append(
+                        {
+                            "exceeded": "new_failure",
+                            "inconclusive": "lost",
+                            "pass": "recovered",
+                        }[check["status"]]
+                    )
+            delta = None
+            if (
+                before
+                and "inconclusive" not in (check["status"], before["status"])
+                and not causes
+            ):
+                a, b = before["runs"][0], check["runs"][0]
+                if any(
+                    a.get(k) != b.get(k)
+                    for k in (
+                        "resolution",
+                        "renderer",
+                        "distance",
+                        "lighting",
+                        "taa",
+                        "texture_size",
+                        "left",
+                        "right",
+                        "covered",
+                        "overlap",
+                    )
+                ):
+                    causes.append("conditions")
+                else:
+                    delta = {
+                        k: [v - u for u, v in zip(a[k], b[k])]
+                        for k in ("log_rmse", "delta_log_rmse")
+                    }
+            if (
+                check["status"] == "inconclusive"
+                or before
+                and before["status"] == "inconclusive"
+            ):
+                causes.append("evidence")
+            result.append(
+                dict(
+                    name=name,
+                    track=track,
+                    events=events,
+                    changed=causes,
+                    delta=delta,
+                    previous=before["status"] if before else None,
+                    current=check["status"],
+                    previous_layout=other["layout"] if other else None,
+                    layout=job["layout"],
+                )
+            )
+        for missing, c in prior.items():
+            result.append(
+                dict(
+                    name=name,
+                    track=missing,
+                    events=["removed_track"],
+                    changed=[],
+                    delta=None,
+                    previous=c["status"],
+                    current=None,
+                    previous_layout=other["layout"],
+                    layout=job["layout"],
+                )
+            )
+    for name, j in old.items():
+        result.append(
+            dict(
+                name=name,
+                track=None,
+                events=["removed_material"],
+                changed=[],
+                delta=None,
+                previous=j["status"],
+                current=None,
+                previous_layout=j["layout"],
+                layout=None,
+            )
+        )
+
+    def order(r):
+        if {"new_failure", "lost", "layout", "removed_track", "removed_material"} & set(
+            r["events"]
+        ):
+            return 0
+        if r["current"] in ("exceeded", "inconclusive"):
+            return 1
+        if r["events"] or r["changed"]:
+            return 2
+        return 3
+
+    report["comparison"] = dict(
+        baseline="published"
+        if baseline and baseline["published"]
+        else "report"
+        if baseline
+        else None,
+        rows=sorted(result, key=order),
+    )
+
+
+TEXT = {
+    "layout": "布局变化",
+    "override": "指定变化",
+    "new_material": "新材质",
+    "new_track": "新轨迹",
+    "new_failure": "新增超限",
+    "lost": "失去证据",
+    "recovered": "恢复通过",
+    "removed_track": "轨迹已移除",
+    "removed_material": "材质已移除",
+    "no_baseline": "无基线",
+    "evidence": "证据不足",
+    "inputs": "输入",
+    "options": "烘焙选项",
+    "device": "设备",
+    "guarded": "原选择",
+    "peak_source": "单层来源",
+    "cli": "烘焙器",
+    "validator": "复核器",
+    "studio": "工作台",
+    "shader": "着色器",
+    "browser": "浏览器",
+    "software_requested": "软件后端",
+    "repeats": "复测次数",
+    "api": "图形接口",
+    "mesh": "网格",
+    "frames": "镜头或光路",
+    "af": "过滤",
+    "samples": "采样",
+    "repeat": "平铺",
+    "conditions": "渲染条件",
+}
+
+
+def comparison_table(report):
+    comparison = report["comparison"]
+    base = {
+        None: "未指定基线",
+        "published": "对比已发布批次",
+        "report": "对比历史复核报告，未发布",
+    }[comparison["baseline"]]
+    head = f"""<h2>逐轨迹变化　·　{base}</h2>
+    <p>候选状态与最终选择分列。仅在条件一致时显示首轮径向 RMSE 相对上次的绝对差值。可点击材质名复现轨迹。</p>
+    <div><table><thead><tr><th>材质 / 轨迹</th><th>候选判断</th><th>解码器</th><th>事件 / 条件变化</th><th>高光 / 帧间</th></tr></thead><tbody>"""
+    body = []
+    for r in comparison["rows"]:
+        name = escape(r["name"])
+        track = escape(r["track"] or "—")
+        anchor = f'<a href="#job-{name}">{name}</a>' if r["current"] else name
+        delta = r["delta"]
+        diff = (
+            " / ".join(f"{delta[k][1]:+.4g}" for k in ("log_rmse", "delta_log_rmse"))
+            if delta
+            else "—"
+        )
+        events = (
+            "、".join(escape(TEXT.get(k, k)) for k in r["events"] + r["changed"]) or "—"
+        )
+        decision = " → ".join(
+            DECODERS[k] or "—" for k in (r["previous_layout"], r["layout"])
+        )
+        prev = LABEL.get(r["previous"], "—")
+        now = LABEL.get(r["current"], "—")
+        body.append(
+            f'<tr><td>{anchor}<br>{track}</td><td class="{r["current"]}">{prev} → {now}</td><td>{decision}</td><td>{events}</td><td>{diff}</td></tr>'
+        )
+    return head + "".join(body) + "</tbody></table></div>"
+
+
+def track_link(track):
+    import json
+    from base64 import b64encode
+
+    text = json.dumps(
+        dict(schema="bglint-motion-1", tracks=[track]),
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    url = "data:application/json;base64," + b64encode(text.encode()).decode()
+    return f'<br><a href="{url}" download="motion-{escape(track["name"])}.json">下载复现轨迹</a>'

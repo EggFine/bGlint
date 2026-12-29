@@ -148,7 +148,9 @@ def integration(args, folder):
     assert verify.content(safe) == picked["texture"]
     d["tracks"][0]["frames"][0][0] += 0.1
     paths.write_text(json.dumps(d))
-    fresh = check("changed", "--previous", folder / "review")
+    fresh = check(
+        "changed", "--previous", folder / "review", "--baseline", folder / "safe"
+    )
     assert (
         not fresh["checks"][0]["reused"]
         and first["checks"][0]["key"] != fresh["checks"][0]["key"]
@@ -156,6 +158,46 @@ def integration(args, folder):
     (batch / "waves-second.ktx2").write_bytes(b"broken")
     broken = check("bad", *prior, code=2)
     assert broken["status"] == "inconclusive" and not (folder / "bad/release").exists()
+    assert verify.content(safe) == picked["texture"]
+
+    def compare(name, current, baseline=None, expected=0):
+        cmd = [
+            sys.executable,
+            root / "tools/bglint_verify.py",
+            folder / current,
+            "--out",
+            folder / name,
+            "--summarize",
+        ]
+        if baseline:
+            cmd += ["--baseline", folder / baseline]
+        assert subprocess.run(cmd, capture_output=True).returncode == expected
+        assert not (folder / name / "release").exists()
+        if expected:
+            assert not (folder / name).exists()
+            return
+        copy = verify.snapshot(folder / name)
+        assert copy["offline_summary"] and not copy["published"]
+        assert (
+            json.loads((folder / name / "motion.json").read_bytes())["tracks"]
+            == copy["tracks"]
+        )
+        assert "data:application/json;base64," in (
+            folder / name / "report.html"
+        ).read_text(encoding="utf-8")
+        return copy["comparison"]
+
+    assert compare("plain", "review")["baseline"] is None
+    same = compare("comparison", "review", "safe")
+    assert same["baseline"] == "published" and "override" in same["rows"][0]["events"]
+    assert same["rows"][0]["delta"]["log_rmse"] == [0, 0]
+    changed = compare("compare-edits", "changed", "review")["rows"][0]
+    assert "frames" in changed["changed"] and changed["delta"] is None
+    lost = compare("loss", "bad", "review")["rows"][0]
+    assert "lost" in lost["events"] and lost["delta"] is None
+    previous["jobs"][0]["checks"][0]["runs"][0]["frames"][0]["pixels"] += 1
+    (folder / "damaged.json").write_text(json.dumps(previous))
+    compare("invalid", "review", "damaged.json", 1)
     assert verify.content(safe) == picked["texture"]
 
 

@@ -70,3 +70,61 @@ def history():
 if __name__ == "__main__":
     history()
     print("Verified three failed comparisons and two selected radial failures")
+
+
+def conditions():
+    from copy import deepcopy
+
+    run = dict(log_rmse=[1, 2], delta_log_rmse=[3, 4])
+    job = dict(
+        name="sample",
+        checks=[dict(track="a", status="pass", runs=[run])],
+        binding={
+            "inputs": {},
+            "device": {},
+            "peak_source": "fit",
+            "guarded": report.SINGLE,
+        },
+        layout=report.SINGLE,
+        manual_single=False,
+        status="pass",
+    )
+    data = dict(
+        tracks=[dict(name="a", mesh="plane", af=4, repeat=2, samples=64, frames=[])],
+        backend=dict(cli="a"),
+        jobs=[job],
+        published=True,
+    )
+    for section, fields in [
+        ("backend", ("cli", "studio", "shader", "repeats", "validator", "browser")),
+        ("tracks", ("mesh", "af", "repeat", "samples", "frames")),
+        ("binding", ("device", "inputs", "options", "peak_source", "guarded")),
+    ]:
+        for field in fields:
+            changed = deepcopy(data)
+            part = {
+                "backend": changed["backend"],
+                "tracks": changed["tracks"][0],
+                "binding": changed["jobs"][0]["binding"],
+            }[section]
+            part[field] = "changed"
+            report.changes(changed, data)
+            row = changed["comparison"]["rows"][0]
+            assert row["changed"] == [field] and row["delta"] is None
+    fresh = deepcopy(data)
+    fresh["jobs"][0]["checks"][0].update(status="exceeded")
+    fresh["jobs"][0]["checks"][0]["runs"][0]["log_rmse"][1] += 1
+    report.changes(fresh, data)
+    row = fresh["comparison"]["rows"][0]
+    assert row["events"] == ["new_failure"] and row["delta"]["log_rmse"] == [0, 1]
+    old = deepcopy(data)
+    old["jobs"][0]["name"] = "removed"
+    report.changes(fresh, old)
+    assert [r["events"] for r in fresh["comparison"]["rows"]] == [
+        ["removed_material"],
+        ["new_material"],
+    ]
+
+
+if __name__ == "__main__":
+    conditions()

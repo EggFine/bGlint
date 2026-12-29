@@ -382,6 +382,7 @@ def table(report):
         percent = f"{100 * (b / a - 1):+.2f}%" if a else "—"
         return f"{a:.6g} → {b:.6g}<br><small>{b - a:+.3g} · {percent}</small>"
 
+    tracks = {t["name"]: t for t in report["tracks"]}
     state = {"pass": "未超限", "exceeded": "超限", "inconclusive": "证据不足"}
     body = []
     esc = html.escape
@@ -394,7 +395,7 @@ def table(report):
             r = c["runs"][0] if c["runs"] else None
             cells = ["—"] * 4
             name = esc(c["track"])
-            if r:
+            if r and c["status"] != "inconclusive":
                 name += " · " + esc(r["path"])
                 m = r["motion"]
                 end = m["worst_pair"]["frame"]
@@ -404,6 +405,7 @@ def table(report):
                     pair_text(r["delta_log_rmse"]),
                     f"{m['worst_frame']['frame']} / {end - 1} → {end}",
                 ]
+            name += review_report.track_link(tracks[c["track"]])
             body.append(
                 "<tr><td>"
                 + "</td><td>".join([name, *cells])
@@ -416,7 +418,7 @@ def table(report):
         body.append("</tbody></table></div>")
     return (
         """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>bGlint · 运动复核</title><style>body{color:#eaeff0;background:#101618;max-width:1120px;margin:5vh auto;padding:16px;font:15px/1.6 system-ui}h1{font-size:32px}h2{margin-top:38px;font-size:19px}div{overflow:auto}table{width:100%;min-width:810px;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:12px;background:#1c2529;border-bottom:1px solid #36474e}small,th,p{color:#adbfc4}.pass,code{color:#c6ed87}.exceeded{color:#ff9e62}.inconclusive{color:#ffdc73}</style>
+<title>bGlint · 运动复核</title><style>body{color:#eaeff0;background:#101618;max-width:1120px;margin:5vh auto;padding:16px;font:15px/1.6 system-ui}h1{font-size:32px}h2{margin-top:38px;font-size:19px}div{overflow:auto}table{width:100%;min-width:810px;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:12px;background:#1c2529;border-bottom:1px solid #36474e}small,th,p{color:#adbfc4}.pass,code{color:#c6ed87}a{color:#81dbd6;text-underline-offset:4px}h2{overflow-wrap:anywhere}section{border-left:4px solid #c6ed87;padding:16px 20px;margin:28px 0;background:#1c2529}.exceeded{color:#ff9e62}.inconclusive{color:#ffdc73}</style>
 <main><h1>bGlint　运动复核</h1><p>常规单层 → 径向　·　下行是误差差值和相对变化。零基准不显示比例。最差位置按绝对增量选取。</p>
 <p>每项显示首轮。结论要求重复测量一致，任一整条轨迹的高光或帧间误差上升超过 1% 即标记。单次未超限仅适用于该轨迹。</p>"""
         + (
@@ -425,6 +427,7 @@ def table(report):
             else "<strong>未生成发布目录</strong>"
         )
         + review_report.summary(report)
+        + review_report.comparison_table(report)
         + "".join(body)
         + "</main></html>"
     )
@@ -444,9 +447,110 @@ def load_cache(previous):
     return {}
 
 
+def snapshot(path):
+    """Read a 2.6+ review without trusting stored verdicts or cached digests."""
+    if not path:
+        return None
+    doc = json.loads((path / "report.json" if path.is_dir() else path).read_bytes())
+    require(doc["schema"] == VERSION and doc["jobs"], "Expected a verification report")
+    require(
+        type(doc["published"]) is bool and doc["policy"] in ("block", "report"),
+        "Invalid policy",
+    )
+    tracks = protocol(dict(schema="bglint-motion-1", tracks=doc["tracks"]))
+    names = set()
+    settings = doc["backend"]
+    require(
+        type(settings["repeats"]) is int and 2 <= settings["repeats"] <= 8,
+        "Invalid repeats",
+    )
+    for job in doc["jobs"]:
+        name = job["name"]
+        require(
+            re.fullmatch(NAME, name) and name.lower() not in names,
+            "Invalid or duplicate material",
+        )
+        names.add(name.lower())
+        binding = job["binding"]
+        require(type(job["manual_single"]) is bool, "Invalid manual selection")
+        if binding is not None:
+            require(binding["guarded"] in (SINGLE, RADIAL), "Invalid original layout")
+        layout = (
+            (SINGLE if job["manual_single"] else binding["guarded"])
+            if binding
+            else None
+        )
+        require(
+            job["layout"] == layout
+            and job["decoder"] == review_report.DECODERS[layout],
+            "Inconsistent published layout",
+        )
+        statuses = set()
+        for c, t in zip(job["checks"], tracks, strict=True):
+            require(c["track"] == t["name"], "Track mismatch")
+            if binding is not None:
+                require(
+                    c["key"] == digest([settings, binding, t])
+                    and c["sha256"] == digest(c["runs"]),
+                    "Damaged historical check",
+                )
+            else:
+                require(not c["runs"], "Unbound evidence")
+            result, _ = assess(c["runs"], t, settings["repeats"])
+            require(result == c["status"], "Damaged historical status")
+            statuses.add(result)
+        status = next(v for v in ("inconclusive", "exceeded", "pass") if v in statuses)
+        require(status == job["status"], "Damaged historical verdict")
+        if doc["published"]:
+            require(
+                doc["policy"] == "block"
+                and layout
+                and not review_report.decision(job)["blocked_by"],
+                "Inconsistent historical publication",
+            )
+            suffix = ".ktx2" if layout == binding["guarded"] else "-second.ktx2"
+            require(
+                job["texture"] == binding["outputs"][name + suffix],
+                "Invalid published texture",
+            )
+    return doc
+
+
+def write_review(doc, folder):
+    (folder / "report.json").write_text(
+        json.dumps(doc, indent=2, allow_nan=False) + "\n"
+    )
+    (folder / "report.html").write_text(table(doc), encoding="utf-8")
+    (folder / "motion.json").write_text(
+        json.dumps(dict(schema="bglint-motion-1", tracks=doc["tracks"]), indent=2)
+        + "\n"
+    )
+
+
+def summarize(args):
+    require(not os.path.lexists(args.out), "Choose a new report directory")
+    doc = snapshot(args.batch)
+    original_publication = doc["published"]
+    review_report.annotate(doc)
+    review_report.changes(doc, snapshot(args.baseline))
+    doc["source_published"] = original_publication
+    doc["published"] = False
+    doc["offline_summary"] = True
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out.parent, prefix=".summary-") as tmp:
+        folder = Path(tmp) / "result"
+        folder.mkdir()
+        write_review(doc, folder)
+        require(not os.path.lexists(args.out), "Output exists")
+        folder.rename(args.out)
+    print(json.dumps(doc["summary"]))
+    return 0
+
+
 def run(args):
     from playwright.sync_api import Error, sync_playwright
 
+    baseline = snapshot(args.baseline)
     args.browser_error = Error
     require(not os.path.lexists(args.out), "Choose a new report directory")
     require(2 <= args.repeats <= 8, "Expected 2 to 8 repeats")
@@ -546,6 +650,7 @@ def run(args):
     publish = args.policy == "block" and len(exports) == len(names)
     report["published"] = publish
     review_report.annotate(report)
+    review_report.changes(report, baseline)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent, prefix=".review-") as tmp:
         stage = Path(tmp) / "result"
@@ -564,10 +669,7 @@ def run(args):
                     k: r[k] for k in ("decoder", "layout", "texture", "manual_single")
                 }
             (release / "layouts.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        (stage / "report.json").write_text(
-            json.dumps(report, indent=2, allow_nan=False) + "\n"
-        )
-        (stage / "report.html").write_text(table(report), encoding="utf-8")
+        write_review(report, stage)
         require(not os.path.lexists(args.out), "Output exists")
         stage.rename(args.out)
     return 2 if args.policy == "block" and not publish else 0
@@ -576,8 +678,19 @@ def run(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("batch", type=Path)
-    for k in ("html", "paths", "out"):
-        p.add_argument("--" + k, type=Path, required=True)
+    p.add_argument("--html", type=Path)
+    p.add_argument("--paths", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument(
+        "--baseline",
+        type=Path,
+        help="Explicit comparison report or directory, independent of --previous",
+    )
+    p.add_argument(
+        "--summarize",
+        action="store_true",
+        help="Read the positional verification report offline and never publish",
+    )
     p.add_argument(
         "--previous", type=Path, help="Previous verification, not a bake folder"
     )
@@ -594,8 +707,32 @@ def main():
         help="Select the conventional file for this entire material, or '*' for all",
     )
     try:
-        return run(p.parse_args())
-    except (ImportError, KeyError, TypeError, OSError, ValueError) as e:
+        args = p.parse_args()
+        if args.summarize:
+            if (
+                args.policy != "report"
+                or args.single
+                or args.previous
+                or args.html
+                or args.paths
+                or args.software
+                or args.chromium
+            ):
+                p.error("Offline summaries accept only a report, --baseline and --out")
+            return summarize(args)
+        if not args.html or not args.paths:
+            p.error("Rendering requires --paths and --html")
+        return run(args)
+    except (
+        ImportError,
+        KeyError,
+        TypeError,
+        OSError,
+        ValueError,
+        AttributeError,
+        IndexError,
+        ArithmeticError,
+    ) as e:
         p.exit(1, f"bglint_verify: {e}\n")
 
 
