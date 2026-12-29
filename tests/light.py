@@ -81,10 +81,60 @@ def filtering():
         )
 
 
+def pairs(full):
+    with (root / "docs/v210/frame_pairs.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 924
+    for key, record in full.items():
+        group = [r for r in rows if (r["material"], r["track"]) == key]
+        assert len(group) == int(record["frames"]) - 1
+        assert sum(int(r["overlap"]) for r in group) == int(record["overlap"])
+        for i, r in enumerate(group):
+            assert int(r["start"]) == i + 1 and int(r["end"]) == i + 2
+            if i:
+                assert r["from_deg"] == group[i - 1]["to_deg"]
+            c, q, d = map(float, (r["cross"], r["squared"], r["difference"]))
+            assert abs(c + q - d) < 2e-10
+            assert (
+                abs(
+                    (float(r["radial_t"]) ** 2 - float(r["single_t"]) ** 2)
+                    * int(r["overlap"])
+                    - d
+                )
+                < 2e-10
+            )
+        for field in ("cross", "squared", "difference"):
+            assert isclose(
+                sum(float(r[field]) for r in group), float(record[field]), abs_tol=2e-10
+            )
+        (worst,) = [r for r in group if r["x"]]
+        assert 0 <= int(worst["x"]) < 192 and 0 <= int(worst["y"]) < 108
+        for side in ("a", "b"):
+            assert (
+                float(worst["gpu_reference_" + side]) >= 0
+                and float(worst["gpu_radial_" + side]) >= 0
+            )
+            for field in ("base_roughness", "off_peak", "confidence"):
+                assert 0 <= float(worst[field + "_" + side]) <= 1
+        if record["track"] in (
+            "light-flat",
+            "taps",
+            "isotropic",
+            "sphere",
+            "dense2",
+            "dense4",
+            "static",
+            "reverse",
+        ):
+            for field in ("normal_length", "base_roughness"):
+                assert worst[field + "_a"] == worst[field + "_b"]
+
+
 def series():
     rows = check("measurements.csv")
     full = {(r["material"], r["track"]): r for r in rows}
     assert len(full) == len(rows) == 72
+    pairs(full)
     for r in check("primary.csv"):
         assert full[r["material"], r["track"]] == r
     historical = json.loads((root / "docs/v25/ablations.json").read_bytes())

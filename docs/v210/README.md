@@ -33,7 +33,7 @@
 
 ```sh
 python bench/light_study.py bGlint.html bakes26 bakes25 raw --chromium /path/to/chromium
-python bench/light_report.py raw measurements.csv
+python bench/light_report.py raw measurements.csv --pairs frame_pairs.csv
 python bench/filter_terms.py bakes26 raw directional filter.csv --cli build/bglint --inputs inputs
 python tests/light.py
 ```
@@ -56,3 +56,5 @@ python tests/light.py
 三种重点材质反向扫光的两项结果与正向一致，静止时帧间误差均为零。只移镜头时三种均通过。23 和 45 帧保留全部原始关键姿态。coral_ground_02 的帧间误差增幅依次为 1.072%、0.817% 和 0.678%，其余两种加密后仍超限。
 
 按 2.5 设置复测的九条旧失败路径中，四个绝对 RMSE 均与历史记录逐项一致。其中 wall_bricks_plaster 的 old1 在半量、原量和 1.5 倍下的帧间误差相同，仍然超限。单靠缩短量无法解释这次失败。后续[候选试验](../v211/protocol.md)只检验一个有限的假设。
+
+[逐帧对记录](frame_pairs.csv)列出 924 对相邻姿态。每行给出起止光照角度、重叠像素数、绝对帧间误差和两项贡献。每条轨迹的最差帧对额外保存相同像素的两次参考、径向读数、基础粗糙度、向量长度、离峰与视线权重。像素坐标从左下角零起算，帧号从 1 开始。离线报告的「扫光对照」可以按材质、控制条件和帧对查看这张表。

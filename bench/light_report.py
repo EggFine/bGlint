@@ -132,6 +132,39 @@ def eligible(rows):
     )
 
 
+def pairs(src, out):
+    """Expose every adjacent pair, plus both same-pixel samples at the worst pair."""
+    columns = "material track start end from_deg to_deg overlap single_t radial_t cross squared difference x y".split()
+    features = "gpu_reference gpu_radial base_roughness normal_length off_peak confidence".split()
+    columns += [k + suffix for suffix in ("_a", "_b") for k in features]
+    total = 0
+    with out.open("x", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(columns)
+        for path in sorted(src.glob("*.json")):
+            r = json.loads(path.read_bytes())
+            verify(r)
+            d = r["diagnosis"]
+            for i, (a, b) in enumerate(zip(r["frames"], r["frames"][1:]), start=1):
+                row = [
+                    r["material"],
+                    r["track"],
+                    i,
+                    i + 1,
+                    a["light_degrees"],
+                    b["light_degrees"],
+                    b["overlap"],
+                    *b["delta_rmse"],
+                ]
+                row += [b["energy"][k] for k in ("cross", "squared", "difference")]
+                if d["pair"] == [i, i + 1]:
+                    row += d["pixel_bottom_left"]
+                    row += [point[k] for point in d["footprints"] for k in features]
+                w.writerow(row + [""] * (len(columns) - len(row)))
+                total += 1
+    print(total, "unique adjacent pairs")
+
+
 def run(src, out, primary):
     records = defaultdict(dict)
     written = []
@@ -181,5 +214,12 @@ if __name__ == "__main__":
     p.add_argument("source", type=Path)
     p.add_argument("csv", type=Path)
     p.add_argument("--primary", action="store_true")
+    p.add_argument(
+        "--pairs", type=Path, help="Also export the full set of adjacent pairs"
+    )
     a = p.parse_args()
+    if a.primary and a.pairs:
+        p.error("--pairs needs all control cases")
     run(a.source, a.csv, a.primary)
+    if a.pairs:
+        pairs(a.source, a.pairs)
