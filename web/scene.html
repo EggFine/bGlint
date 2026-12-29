@@ -24,6 +24,10 @@
             </div>
             <div class="scTransport">
                 <input type="file" accept=".json" id="scFile" hidden>
+                <label for="scDensity">运动采样</label>
+                <select id="scDensity" title="对项目轨迹或径向测试的相邻姿态线性插值。保存时保留原 12 个关键帧。">
+                    <option value="1">12 帧</option><option value="2">23 帧</option><option value="4">45 帧</option>
+                </select>
                 <button id="scImport">载入项目轨迹</button>
                 <select id="scProject" aria-label="项目轨迹" hidden></select>
                 <button id="scReview" hidden>复核此轨迹</button>

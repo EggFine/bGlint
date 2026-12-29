@@ -31,6 +31,22 @@ const Motion = (() => {
             (highlight.above_limit || temporal.above_limit) ? "exceeded" : "pass";
         return { status, highlight, temporal, worst_frame: worst("rmse"), worst_pair: worst("delta_rmse") };
     }
+    // Adjacent 12-pose chunks share one endpoint. The continuous pass
+    // visits that pose once and retains its pixels for the following step.
+    function expand(poses, factor) {
+        if (poses.length !== 12 || ![1,2,4].includes(factor))
+            throw new Error("运动采样应为 12、23 或 45 帧。");
+        const path = [];
+        for (let i=0; i<11; i++) {
+            const a=poses[i], b=poses[i+1];
+            path.push(a);
+            for (let j=1; j<factor; j++)
+                path.push(a.map((x,k)=>x+(b[k]-x)*j/factor));
+        }
+        path.push(poses[11]);
+        return path;
+    }
+
     class Controls {
         sums = [0, 0, 0, 0];
         deltas = [0, 0, 0, 0];
@@ -48,8 +64,8 @@ const Motion = (() => {
             this.last = values;
             this.points.push(point);
         }
-        results(pixels, overlap) {
-            return ["base_direction", "no_loss", "off_peak_one", "confidence_one"].map((name, j) => ({
+        results(pixels, overlap, names=["base_direction", "no_loss", "off_peak_one", "confidence_one"]) {
+            return names.map((name, j) => ({
                 name, log_rmse: Math.sqrt(this.sums[j] / pixels),
                 delta_log_rmse: Math.sqrt(this.deltas[j] / overlap),
             }));
@@ -99,6 +115,7 @@ const Motion = (() => {
         const rho = d => Math.hypot(d[0]*w,d[1]*height);
         const lod = clamp(Math.log2(Math.max(rho(dx),rho(dy))),0,Math.floor(Math.log2(Math.max(w,height))));
         return { uv, dx, dy, view:v, light:l, sample, isotropic_lod_estimate:lod,
+            base_roughness:sample[3], normal_length:Math.sqrt(dot(raw,raw)),
             loss, off_peak:offPeak, confidence, cpu_reference:sum/taps, gpu_reference:gpuTruth,
             cpu_radial:radial, gpu_radial:gpuRadial };
     }
@@ -148,6 +165,11 @@ const Motion = (() => {
             "末帧局部像素（左下原点）" + d.pixel_bottom_left.join(", ") +
             "　UV " + p.uv.map(x=>x.toFixed(4)).join(", ") +
             "　各向同性 LOD 估计 " + p.isotropic_lod_estimate.toFixed(2),
+            r.frames.length+" 帧　·　保存轨迹保留 12 个关键帧，复现时请选择相同帧数。",
+            "帧间平方误差增量 "+fmt(d.energy.difference)+"　交叉项 "+fmt(d.energy.cross)+
+                "　修正项平方 "+fmt(d.energy.squared),
+            ...d.gains.map((a,i)=>["半量修正","原量复算","1.5 倍修正"][i]+
+                "　帧间 RMSE "+fmt(a.delta_log_rmse)),
             "以下为实验减原径向的误差变化，负数表示改善。分项之间可能有交互。",
             ...d.variants.map((a,i)=>names[i]+"　高光 "+fmt(a.log_rmse-r.log_rmse[1])+
                 "　帧间 "+fmt(a.delta_log_rmse-r.delta_log_rmse[1]))
@@ -163,7 +185,7 @@ const Motion = (() => {
         ], {type:"text/plain"}));
         el("scShader").href = shaderURL;
         // The portable path schema uses the reset distance for each mesh.
-        const poses = r.frames.map(f=>[f.yaw,f.pitch,f.light_degrees]);
+        const poses = r.frames.filter((_,i)=>i%(r.sampling_factor||1)===0).map(f=>[f.yaw,f.pitch,f.light_degrees]);
         const canSave = r.distance === (r.mesh === "plane" ? 3.3 : 3.45) &&
             kind(poses) !== "static" && poses.every(p=>Math.abs(p[0])<=Math.PI*2);
         el("scPath").hidden = !canSave;
@@ -176,5 +198,5 @@ const Motion = (() => {
             el("scPath").href = pathURL;
         }
     }
-    return { kind, compare, Controls, reference, display, parse, clear };
+    return { kind, compare, expand, Controls, reference, display, parse, clear };
 })();

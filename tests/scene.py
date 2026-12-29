@@ -236,6 +236,25 @@ def smoke(page, screenshots):
     page.wait_for_function("!el('scMesh').disabled", timeout=120000)
     custom = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
     assert custom["motion"] == data["motion"]
+    assert loc("#scMotion").get_attribute("aria-pressed") == "true"
+    assert int(loc("#scFrame").input_value()) == custom["motion"]["worst_pair"]["frame"]
+    assert custom["diagnosis"]["max_filtered_change"] <= 1e-6
+    for factor in (2,4):
+        loc("#scDensity").select_option(str(factor))
+        loc("#scReview").click()
+        page.wait_for_function("!el('scMesh').disabled", timeout=120000)
+        dense = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")
+        assert dense["sampling_factor"]==factor and len(dense["frames"])==1+11*factor
+        assert sum(f["overlap"] for f in dense["frames"])==dense["overlap"]==factor*custom["overlap"]
+        for a,b in zip(custom["frames"],dense["frames"][::factor],strict=True):
+            assert a["rmse"]==b["rmse"] and a["light_degrees"]==b["light_degrees"]
+        for f in dense["frames"][1:]:
+            e=f["energy"]
+            assert math.isclose(e["cross"]+e["squared"],e["difference"],rel_tol=1e-7,abs_tol=1e-10)
+        with page.expect_download() as resaved:
+            loc("#scPath").click()
+        assert json.loads(resaved.value.path().read_bytes())==project
+    loc("#scDensity").select_option("1")
     loc("#scReverse").click()
     page.wait_for_function("!el('scMesh').disabled", timeout=120000)
     reverse = page.evaluate("async()=>await (await fetch(el('scExport').href)).json()")

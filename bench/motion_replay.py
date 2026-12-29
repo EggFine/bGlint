@@ -7,11 +7,24 @@ from playwright.sync_api import sync_playwright
 from radial import load_pair, ROOT
 
 
-def measure(page, folder, tracks):
+def subdivide(poses, factor):
+    """12 key poses, 11 edges per chunk and one common boundary."""
+    if len(poses) != 12 or factor not in (1, 2, 4):
+        raise ValueError("Expected 12 key poses and factor 1, 2 or 4")
+    result = []
+    for a, b in zip(poses, poses[1:]):
+        result.append(a)
+        for j in range(1, factor):
+            result.append([x + (y - x) * j / factor for x, y in zip(a, b)])
+    result.append(poses[-1])
+    return result
+
+
+def measure(page, folder, tracks, factor=1):
     peak = load_pair(page, folder, "radial")
     try:
         for t in tracks:
-            r = page.evaluate("t=>Scene.check(t)", t)
+            r = page.evaluate("([t,n])=>Scene.check(t,n)", [t, factor])
             assert r["peak_source"] == peak == r["left"] and r["right"] == "radial"
             assert r["taa"] is False and r["track"] == t["name"]
             assert [
@@ -22,7 +35,7 @@ def measure(page, folder, tracks):
             ] == [t["mesh"], t["af"], t["repeat"], t["samples"]]
             assert [
                 [f["yaw"], f["pitch"], f["light_degrees"]] for f in r["frames"]
-            ] == t["frames"]
+            ] == subdivide(t["frames"], factor)
             for field in (
                 "inputs",
                 "preview",
@@ -42,6 +55,7 @@ def main():
     for name in ("html", "bakes", "out"):
         p.add_argument(name, type=Path)
     p.add_argument("--chromium")
+    p.add_argument("--factor", type=int, choices=(1, 2, 4), default=1)
     args = p.parse_args()
     args.out.mkdir(parents=True)
     materials = [
@@ -66,7 +80,7 @@ def main():
                 output = args.out / (name + "-" + stage + ".json")
                 folder = args.bakes / name
                 d = json.loads((folder / "guarded.json").read_bytes())
-                results = list(measure(page, folder, tracks))
+                results = list(measure(page, folder, tracks, args.factor))
                 result = dict(
                     material=name, guarded=d["inspection"]["use_radial"], paths=results
                 )

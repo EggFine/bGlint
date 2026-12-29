@@ -117,6 +117,7 @@ jobs:
       - run: python bench/track_totals.py
       - run: python tests/diagnose.py
       - run: python tests/evidence28.py
+      - run: python tests/light.py
       - run: python bench/motion_report.py
       - run: python tests/verify.py
 

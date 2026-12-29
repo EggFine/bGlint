@@ -57,10 +57,8 @@ const Scene = (() => {
         layout(location=0) out uvec4 metrics;
         #ifdef RADIAL
         layout(location=1) out uvec4 controls;
-        #ifdef CAPTURE
         layout(location=2) out uvec4 lighting;
         layout(location=3) out uvec4 filtered;
-        #endif
         #endif
         #else
         layout(location=0) out vec4 color;
@@ -159,6 +157,13 @@ const Scene = (() => {
             float tail=min(a.a,.85*loss);
             float offPeak=1.-smoothstep(.7071067812,.8660254038,dot(n,h));
             float confidence=smoothstep(.5,.8660254038,dot(v,l));
+            // Probe attachments only. The production shader stays unchanged.
+            float change=tail*offPeak*confidence;
+            lighting=floatBitsToUint(vec4(
+                glintGGX(n,max(0.,a.a-.5*change),v,l,h),
+                glintGGX(n,a.a-change,v,l,h),
+                glintGGX(n,max(0.,a.a-1.5*change),v,l,h),0.));
+            filtered=floatBitsToUint(a);
             controls=floatBitsToUint(vec4(
                 glintGGX(baseN,glintRadialRoughness(a,baseN,h,dot(v,l)),v,l,h),
                 glintGGX(n,a.a,v,l,h),
@@ -497,7 +502,7 @@ const Scene = (() => {
         gl.enable(gl.DEPTH_TEST);
         gl.clear(gl.DEPTH_BUFFER_BIT);
         if (test) {
-            const count = test === "capture" ? 4 : kind === "radial" ? 2 : 1;
+            const count = test === "capture" || kind === "radial" ? 4 : 1;
             gl.drawBuffers(probe.colors.map((_, i) => i < count ? gl.COLOR_ATTACHMENT0 + i : gl.NONE));
             gl.readBuffer(gl.COLOR_ATTACHMENT0);
             gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array(4));
@@ -867,7 +872,7 @@ const Scene = (() => {
             gl.readBuffer(gl.COLOR_ATTACHMENT0);
         }
     }
-    async function measure(sweep = false, track = null) {
+    async function measure(sweep = false, track = null, factor = 1) {
         if (busy) {
             cancel();
             note("已取消测量。");
@@ -884,18 +889,25 @@ const Scene = (() => {
             w = probeW,
             h = probeH;
         const controls = right === "radial" ? new Motion.Controls() : null;
+        const gains = controls && new Motion.Controls();
+        let maxDrift = 0;
         const sums = [0, 0],
             deltas = [0, 0];
         let count = 0,
             pairs = 0,
             prior = null;
         try {
-            for (let i = 0; i < frames; ++i) {
-                note("测量直射高光　" + (i + 1) + " / " + frames);
+            const poses = track ? track.frames : Array.from({length: frames}, (_,i) => {
+                const angles = sweep && sweep !== 2 ? [yaw,pitch] : pose(i,frames);
+                const light = sweep ? (sweep<0 ? -148+180*i/(frames-1) : 32-180*i/(frames-1)) : Number(el("scLight").value);
+                return [...angles,light];
+            });
+            const samples=Motion.expand(poses,factor);
+            for (let i = 0; i < samples.length; ++i) {
+                note("测量直射高光　" + (i + 1) + " / " + samples.length);
                 await new Promise(requestAnimationFrame);
                 if (job !== ticket || !dialog.open) return;
-                const [theta, phi] = track ? track.frames[i] : sweep && sweep !== 2 ? [yaw, pitch] : pose(i, frames);
-                const degrees = track ? track.frames[i][2] : sweep ? (sweep < 0 ? -148 + (180*i)/(frames-1) : 32 - (180*i)/(frames-1)) : Number(el("scLight").value);
+                const [theta, phi, degrees] = samples[i];
                 const map = new Float32Array(w * h);
                 heat.push(map);
                 const changes = new Float32Array(w*h);
@@ -906,13 +918,30 @@ const Scene = (() => {
                 gl.readPixels(0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
                 if (gl.getError() !== gl.NO_ERROR) throw new Error("当前设备不支持整数读回。");
                 const variants = controls && readProbe(1, 0, 0, w, h);
+                const weights = controls && readProbe(2, 0, 0, w, h);
+                const filtered = controls && readProbe(3, 0, 0, w, h);
+                let cross = 0, squared = 0;
                 let pixels = 0, worst = -Infinity, point = null;
                 const per = [0, 0], motion = [0, 0], previousPairs = pairs;
                 for (let k = 0; k < raw.length; k += 4) {
                     if (raw[k + 3] !== 1) continue;
                     pixels++;
                     const target = Math.log1p(values[k + 2]);
-                    if (controls) controls.add(variants, k, target, prior?.raw[k + 3] === 1);
+                    const overlap = prior?.raw[k+3] === 1;
+                    if (controls) {
+                        controls.add(variants,k,target,overlap);
+                        gains.add(weights,k,target,overlap);
+                        if (overlap) {
+                            for (let j=0; j<4; j++)
+                                maxDrift=Math.max(maxDrift,Math.abs(filtered[k+j]-prior.filtered[k+j]));
+                            const x=prior.values;
+                            const ds=Math.log1p(values[k])-Math.log1p(x[k]);
+                            const de=ds-(target-Math.log1p(x[k+2]));
+                            const dc=Math.log1p(values[k+1])-Math.log1p(x[k+1])-ds;
+                            cross+=2*de*dc;
+                            squared+=dc*dc;
+                        }
+                    }
                     for (let j = 0; j < 2; ++j) {
                         const e = Math.log1p(values[k + j]) - target;
                         if (!Number.isFinite(e)) throw new Error("高光读回无效。");
@@ -942,10 +971,13 @@ const Scene = (() => {
                     pixels,
                     rmse: per.map((x) => Math.sqrt(x / pixels)),
                     overlap: pairs - previousPairs,
+                    energy: controls && pairs > previousPairs
+                        ? {cross, squared, difference:motion[1]-motion[0]} : null,
                     delta_rmse: pairs > previousPairs ? motion.map((x) => Math.sqrt(x / (pairs - previousPairs))) : null,
                 });
                 if (controls) controls.finish(variants, point);
-                prior = { raw, values };
+                if (gains) gains.finish(weights,null);
+                prior = { raw, values, filtered };
             }
             if (!pairs) throw new Error("相邻帧没有重叠覆盖。");
             const rms = sums.map((v) => Math.sqrt(v / count)),
@@ -989,7 +1021,7 @@ const Scene = (() => {
                 log_rmse: rms,
                 delta_log_rmse: delta,
                 path: track ? Motion.kind(track.frames) : sweep === 2 ? "joint" : sweep < 0 ? "reverse" : sweep ? "light" : "camera",
-                frames: path,
+                frames: path, sampling_factor: factor,
             };
             if (track) {
                 report.track = track.name;
@@ -1001,6 +1033,13 @@ const Scene = (() => {
                 const { pixel, increase, samples } = controls.points[end-1];
                 report.diagnosis = {
                     variants: controls.results(count, pairs),
+                    gains: gains.results(count,pairs,["half","unit","increased"]),
+                    max_filtered_change: maxDrift,
+                    energy: {
+                        cross:path.reduce((s,f)=>s+(f.energy?.cross||0),0),
+                        squared:path.reduce((s,f)=>s+(f.energy?.squared||0),0),
+                        difference:deltas[1]-deltas[0],
+                    },
                     pair: [end-1, end],
                     pixel_bottom_left: [pixel % w, Math.floor(pixel / w)],
                     change_in_absolute_error: increase,
@@ -1168,6 +1207,7 @@ const Scene = (() => {
     };
     el("scTimePath").oninput = clearCost;
     timingButton.onclick = profile;
+    el("scDensity").onchange = clearMetrics;
     el("scImport").onclick = () => el("scFile").click();
     let project = [];
     const projectStatus = (s) => el("scFileStatus").textContent = s;
@@ -1191,7 +1231,8 @@ const Scene = (() => {
         try {
             const track = project[Number(el("scProject").value)];
             projectStatus(track.name);
-            await Scene.check(track);
+            await Scene.check(track, Number(el("scDensity").value));
+            if (el("scMotion").getAttribute("aria-pressed") === "false") el("scMotion").click();
         } catch (e) {
             projectStatus(e.message);
         }
@@ -1204,7 +1245,7 @@ const Scene = (() => {
         el("scBase").value = "single";
         choice.value = "radial";
         update();
-        if (!run.disabled) measure(direction);
+        if (!run.disabled) measure(direction, null, Number(el("scDensity").value));
     }
     run.onclick = () => measure();
     return {
@@ -1212,7 +1253,7 @@ const Scene = (() => {
             return { renderer: extensions.renderer, maxAF: extensions.maxAF,
                 version: gl.getParameter(gl.VERSION), shading: gl.getParameter(gl.SHADING_LANGUAGE_VERSION) };
         },
-        async check(track) {
+        async check(track, factor = 1) {
             if (busy || !dialog.open || !extensions || track.frames.length !== frames ||
                 track.af > extensions.maxAF) throw new Error("轨迹或过滤倍率不可用。");
             for (const [control, value] of [[mesh, track.mesh], [af, track.af],
@@ -1226,7 +1267,7 @@ const Scene = (() => {
             reset();
             update();
             if (run.disabled) throw new Error(el("sceneAlert").textContent);
-            const result = await measure(0, track);
+            const result = await measure(0, track, factor);
             if (!result) throw new Error("复核中断。");
             return result;
         },
