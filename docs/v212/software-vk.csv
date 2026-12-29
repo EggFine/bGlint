@@ -1,0 +1,11 @@
+backend,method,size,levels,device,software,driver,host_bake_ms,dispatch_ms,wait_ms,submissions,elapsed_s,peak_rss_kib,storage_bytes,device_local_bytes,bytes
+cpu,box,4096,13,4 CPU threads,,,1764.10892,,,,8.284,397484,,,89478996
+vulkan,box,4096,13,SwiftShader Device (Subzero),True,20971520,3041.11,1981.04,1874.78,30,6.959,460192,25165824,25165824,89478996
+cpu,vmf,4096,13,4 CPU threads,,,1567.85377,,,,4.763,391856,,,89478996
+vulkan,vmf,4096,13,SwiftShader Device (Subzero),True,20971520,4087.74,2461.93,2638.17,30,8.816,460108,25165824,25165824,89478996
+vulkan,hierarchical,4096,13,SwiftShader Device (Subzero),True,20971520,7848.24,6769.92,6886.36,30,13.715,460148,25165824,25165824,89478996
+cpu,box,8192,14,4 CPU threads,,,8371.83945,,,,22.785,1597924,,,357914476
+vulkan,box,8192,14,SwiftShader Device (Subzero),True,20971520,12956,9049.38,9223.33,94,28.186,1750040,25165824,25165824,357914476
+cpu,vmf,8192,14,4 CPU threads,,,7561.54566,,,,27.249,1591616,,,357914476
+vulkan,vmf,8192,14,SwiftShader Device (Subzero),True,20971520,12990.6,9639.13,9398.78,94,36.153,1750020,25165824,25165824,357914476
+vulkan,hierarchical,8192,14,SwiftShader Device (Subzero),True,20971520,38663.2,34448.5,34241.2,94,58.777,1749976,25165824,25165824,357914476

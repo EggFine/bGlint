@@ -10,15 +10,26 @@ import csv
 import json
 import subprocess
 import time
-import psutil
 from PIL import Image
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("vk", type=Path)
+parser.add_argument("vk", type=Path, nargs="?")
 parser.add_argument("output", type=Path)
 parser.add_argument("--cpu", type=Path, help="also run matched CPU box and vMF")
 parser.add_argument("--device", type=int, help="Vulkan device index")
+parser.add_argument(
+    "--discard-after-validation",
+    action="store_true",
+    help="Keep the cost rows and PNG inputs only, deleting each new KTX after validation",
+)
+parser.add_argument(
+    "--inputs-only",
+    action="store_true",
+    help="Create the PNG workloads without running any bake",
+)
 args = parser.parse_args()
+if not args.inputs_only and args.vk is None:
+    parser.error("Specify the Vulkan CLI or choose --inputs-only")
 out = args.output
 out.mkdir(parents=True)
 N = 1024
@@ -78,7 +89,13 @@ for size in (4096, 8192):
             del bitmap
 
 
+if args.inputs_only:
+    raise SystemExit(0)
+
+
 def run(cmd):
+    import psutil
+
     start = time.monotonic()
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as p:
         obj = psutil.Process(p.pid)
@@ -153,4 +170,6 @@ with (out / "vk.csv").open("x", newline="", buffering=1) as f:
                         target.stat().st_size,
                     ]
                 )
+                if args.discard_after_validation:
+                    target.unlink()
                 print(size, backend, mode, delta, flush=True)

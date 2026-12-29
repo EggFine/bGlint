@@ -275,6 +275,15 @@ def summarize(records, verified):
     )
 
 
+def reviewed_teams(path):
+    ids = path.read_text(encoding="utf-8").splitlines() if path else []
+    if len(ids) != len(set(ids)) or any(
+        not re.fullmatch("[0-9a-f]{32}", x) for x in ids
+    ):
+        raise ValueError("Expected unique team tokens")
+    return set(ids)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     actions = p.add_subparsers(dest="action", required=True)
@@ -324,12 +333,8 @@ def main():
         if args.action == "export":
             export(args)
         else:
-            ids = args.reviewed.read_text().splitlines() if args.reviewed else []
-            if len(ids) != len(set(ids)) or any(
-                not re.fullmatch("[0-9a-f]{32}", x) for x in ids
-            ):
-                raise ValueError("Expected unique team tokens")
-            print(json.dumps(summarize(map(load, args.records), set(ids)), indent=2))
+            ids = reviewed_teams(args.reviewed)
+            print(json.dumps(summarize(map(load, args.records), ids), indent=2))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         p.error(str(error))
 

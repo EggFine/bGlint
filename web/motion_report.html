@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>bGlint 2.8 · 运动复核</title>
+<title>bGlint 2.12 · 运动复核</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111619;color:#ecf0ea;font:15px/1.65 system-ui,sans-serif;--lime:#c8ed84;--muted:#afbec0;--orange:#ffa269;--line:#324146}
 main{max-width:1192px;margin:auto;padding:32px 32px 70px}nav,header,.tools,.steps{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:34px}
@@ -19,10 +19,64 @@ td,th{padding:11px 10px;border-bottom:1px solid var(--line);font-weight:400}td:f
 #trace{display:block;width:100%;height:auto;min-width:610px}#cost{padding-top:10px}#detail{display:block;margin-top:12px;color:var(--muted)}#material{max-width:min(306px,75vw)}#count{margin-left:auto}
 footer{border-top:1px solid var(--line);padding-top:18px;margin-top:25px}
 @media(max-width:680px){main{padding:18px 14px 40px}.steps{grid-template-columns:1fr;gap:8px}article{padding:12px 16px}article strong{font-size:24px}button{font-size:13px}.panel{padding:10px}#count{margin-left:0}table{font-size:13px}}
+#heldMaterial,#focusMaterial,#termCase,#edge{max-width:min(300px,73vw)}
+.excess{background:#352924}.focused{box-shadow:inset 3px 0 var(--lime)}.focused td:first-child{padding-left:10px}
+tr.excess td:last-child{font-weight:700}.steps>article{min-width:0;overflow-wrap:anywhere}
+td:first-child{white-space:nowrap}
 </style>
 <main>
-<nav><b><i>b</i>Glint　<small>2.8</small></b><span>材质验证　/　直射 GGX　/　SwiftShader · WebGL 2</span></nav>
-<header><div><h1>移镜通过，扫光仍可能超限</h1><p>24 种新材质，各 12 条独立验收轨迹。比较常规单层与径向解码的高光和帧间误差。</p></div></header>
+<nav><b><i>b</i>Glint　<small>2.12</small></b><span>材质验证　/　直射 GGX　/　SwiftShader · WebGL 2</span></nav>
+<div class="tools" role="group" aria-label="切换实验">
+<button data-view="holdout" aria-pressed="true">2.11　独立验收</button>
+<button data-view="controls" aria-pressed="false">2.10　扫光对照</button>
+<button data-view="history" aria-pressed="false">2.5–2.8　历史轨迹</button>
+</div>
+<div id="holdout">
+<header><div><h1 id="decision"></h1><p>24 种独立材质，每种 12 条新轨迹。限制烘焙时的法线缩短量，保留 2.8 的布局选择与解码器。</p></div></header>
+<div class="steps">
+<article><h3>2.8 与试验组采用径向</h3><strong id="adopt"></strong><small id="fallback"></small></article>
+<article><h3>试验组超限轨迹</h3><strong id="failed"></strong><small>相对单层，高光或帧间误差增幅超过 1%</small></article>
+<article><h3>相对 2.8 的高光误差变化</h3><strong id="change"></strong><small id="ci"></small></article>
+</div>
+<section>
+<h2>四种交付选择</h2>
+<div class="tools" role="group" aria-label="按运动筛选">
+<button data-motion="all" aria-pressed="true">全部轨迹</button>
+<button data-motion="camera">仅移镜</button><button data-motion="light">仅扫光</button><button data-motion="joint">移镜＋扫光</button>
+<small id="holdCount"></small></div>
+<div class="panel scroll"><table><thead><tr><th>整张选择</th><th>高光 RMSE</th><th>帧间 RMSE</th><th>最差高光增幅</th><th>最差帧间增幅</th><th>超限轨迹</th></tr></thead><tbody id="holdSummary"></tbody></table></div>
+<p>误差为逐轨迹 RMSE 的均值。最差增幅与常规单层逐条比较。项目回退在验收前用另一条独立扫光轨迹确定，整张材质始终使用相同布局。</p>
+<p id="holdLimits"></p>
+</section>
+<section>
+<h2>逐材质复核</h2>
+<div class="tools"><label>材质<select id="heldMaterial"></select></label><button id="jumpWorst">定位试验组最差轨迹</button><small id="heldRoute"></small></div>
+<div class="panel scroll"><table><thead><tr><th>轨迹</th><th>常规单层</th><th>2.8 guarded</th><th>限制缩短量</th><th>项目回退</th><th>试验组最大增幅</th></tr></thead><tbody id="heldRows"></tbody></table></div>
+<p>每格从左至右为高光、帧间绝对误差。单击轨迹名下载 12 个姿态，在 Studio 中载入以复核自己的素材。限制缩短量只在研究脚本中提供。</p>
+</section>
+</div>
+<div id="controls" hidden>
+<header><div><h1>同一条光路，改动一项会怎样</h1><p>12 种材质的平面、曲面和过滤对照。另含三组加密复测与九条早期失败轨迹，共 72 次测量。</p></div></header>
+<div class="tools"><label>对象<select id="focusMaterial"></select></label><small>半量、原量和 1.5 倍只改变粗糙度修正量</small></div>
+<div class="panel scroll"><table><thead><tr><th>对照条件</th><th>姿态数</th><th>单层帧间</th><th>半量</th><th>原量</th><th>1.5 倍</th><th>原量高光变化</th><th>原量帧间变化</th></tr></thead><tbody id="controlled"></tbody></table></div>
+<section><h2>哪些项增加了帧间误差</h2>
+<div class="tools"><label>对照条件<select id="termCase"></select></label><label>帧与光照角度<select id="edge"></select></label><small id="condition"></small></div>
+<div class="steps">
+<article><h3>交叉项　2·Δe·Δc</h3><strong id="cross"></strong><small>正值表示修正与原误差同向变化</small></article>
+<article><h3>修正项　(Δc)²</h3><strong id="squared"></strong><small>修正变化自身的能量</small></article>
+<article><h3>两项合计</h3><strong id="difference"></strong><small>径向减单层的帧间平方误差总和</small></article>
+</div>
+<p>e 为单层相对参考的对数亮度残差，c 为径向与单层的对数亮度差。Δ 比较前后帧同一像素。仅在相邻帧重叠区域求和，覆盖量不同的轨迹不能直接比较总量。</p>
+</section><section>
+<h2>最差帧对的同一像素</h2>
+<p id="pixel"></p>
+<div class="panel scroll"><table><thead><tr><th>帧</th><th>参考值</th><th>径向值</th><th>基础粗糙度</th><th>向量长度</th><th>离峰权重</th><th>视线权重</th></tr></thead><tbody id="weights"></tbody></table></div>
+<p>上表固定显示当前对照轨迹中帧间误差增量最大的帧对。角度选择器仅切换上方整幅画面的分项统计。</p>
+<p>原生各向异性过滤的权重未知。历史失败样例的选择和参考设置不同，请分别解读。加密轨迹沿用全部关键姿态，不计入独立验收。</p>
+</section>
+</div>
+<div id="history" hidden>
+<header><div><h1>移镜通过，扫光仍可能超限</h1><p>2.6 历史样本共 24 种材质，各 12 条独立验收轨迹。比较常规单层与径向解码的高光和帧间误差。</p></div></header>
 <div class="steps">
 <article><h3>原 guarded 选用径向</h3><strong>9 / 24</strong><small>合并高光误差降低 1.87%</small></article>
 <article><h3>超过 1% 的轨迹</h3><strong class="over">9 / 288</strong><small>全部来自固定镜头扫光</small></article>
@@ -50,10 +104,11 @@ footer{border-top:1px solid var(--line);padding-top:18px;margin-top:25px}
 </div>
 <p>每次只替换一项。负值表示该项误差降低。分项之间可能相互影响，原因仍未确定。若项目镜头超限，可在 Studio 导出常规单层并绑定 glintSingle。</p>
 </section>
-<footer>相邻帧只比较重叠像素，关闭时序抗锯齿。误差按直接光照响应的 log1p 计算，不能直接换算为肉眼可见的闪烁强度。预设复核另用 72 条轨迹，未用于验收统计。软件渲染不能代表物理显卡性能。</footer>
+</div>
+<footer>相邻帧只比较重叠像素，关闭时序抗锯齿。误差按直接光照响应的 log1p 计算，不能直接换算为肉眼可见的闪烁强度。历史预设复核另用 72 条轨迹，未用于验收统计。软件渲染不能代表物理显卡性能。</footer>
 </main>
 <script>
-const {paths,diagnostic,results}=@@records@@;
+const {paths,diagnostic,results,current}=@@records@@;
 const el=id=>document.getElementById(id);
 const fmt=v=>Number(v).toFixed(6);
 const pct=v=>(v>0?"+":"")+v.toFixed(2)+"%";
@@ -110,4 +165,90 @@ function diagnose(){
 }
 for(const id of ["case","af","samples"])el(id).onchange=diagnose;
 update();diagnose();
+const {held,controls,study,tracks:locked}=current;
+const all=study.by_motion.all.bounded;
+const asChange=gain=>pct(-gain);
+const range=metric=>study.gain_interval_percent["bounded_vs_guarded_"+metric].slice().reverse().map(asChange).join(" 至 ");
+el("decision").textContent={"insufficient":"径向样本不足，保留原策略","experiment only":"限制缩短量未通过验收","opt-in review":"达到试验门槛，待显式启用评审"}[study.decision];
+el("adopt").textContent=study.radial+" / "+study.materials;
+el("fallback").textContent="项目对照额外回退 "+study.overrides+" 种材质";
+el("failed").textContent=all.exceeded+" / "+study.paths;
+el("failed").className=all.exceeded?"over":"good";
+el("change").textContent=asChange(all.h.gain_vs_guarded);
+el("ci").textContent="95% 区间 "+range("h");
+el("holdLimits").textContent="全部轨迹相对 2.8 的帧间误差变化 "+asChange(all.t.gain_vs_guarded)+"，95% 区间 "+range("t")+"。区间按整种材质重采样 10,000 次。要求高光至少降低 1%，帧间不增加，区间支持两项判断，至少 6 种选用径向且没有任何超限轨迹。";
+const arms={single:"常规单层",guarded:"2.8 guarded",bounded:"限制缩短量",project:"项目回退"};
+let filter="all";
+function subset(){return held.filter(r=>filter==="all"||r.motion===filter)}
+function increase(r){return Math.max(r.bounded_h/r.single_h,r.bounded_t/r.single_t)-1}
+const download=new Map(locked.map(t=>[t.name,"data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify({schema:"bglint-motion-1",tracks:[t]}))]));
+function breakdown(){
+ const list=subset().filter(r=>r.material===el("heldMaterial").value);
+ const first=list[0];
+ el("heldRoute").textContent=first.radial==="0"?"原选单层 · 沿用":first.override==="1"?"原选径向 · 项目回退至单层":"原选径向 · 项目保留径向";
+ rows("heldRows",list.map(r=>[r.track,...Object.keys(arms).map(k=>fmt(r[k+"_h"])+" / "+fmt(r[k+"_t"])),pct(100*increase(r))]));
+ for(const [i,r] of list.entries()){
+   const row=el("heldRows").rows[i],a=document.createElement("a");
+   a.href=download.get(r.track);a.download=r.track+".json";a.textContent=r.track;
+   row.cells[0].replaceChildren(a);
+   if(increase(r)>.01)row.classList.add("excess");
+ }
+}
+function worst(){
+ const r=subset().reduce((a,b)=>increase(a)>=increase(b)?a:b);
+ el("heldMaterial").value=r.material;
+ breakdown();
+ for(const row of el("heldRows").rows)if(row.cells[0].textContent===r.track)row.classList.add("focused");
+}
+function compare(){
+ for(const b of document.querySelectorAll("[data-motion]"))b.setAttribute("aria-pressed",String(filter===b.dataset.motion));
+ el("holdCount").textContent=subset().length+" 条独立轨迹";
+ rows("holdSummary",Object.entries(study.by_motion[filter]).map(([k,r])=>[arms[k],fmt(r.h.mean_rmse),fmt(r.t.mean_rmse),pct(r.h.worst.increase),pct(r.t.worst.increase),r.exceeded]));
+ breakdown();
+}
+for(const name of new Set(held.map(r=>r.material)))el("heldMaterial").add(new Option(name,name));
+for(const b of document.querySelectorAll("[data-motion]"))b.onclick=()=>{filter=b.dataset.motion;compare()};
+el("jumpWorst").onclick=worst;
+el("heldMaterial").onchange=breakdown;
+compare();worst();
+
+const kinds={"light-flat":"平面 · 4× AF · 64 点",taps:"仅改为 256 点",isotropic:"仅改为 1× AF",sphere:"仅改为球面",dense2:"加密 2 倍",dense4:"加密 4 倍",camera:"移镜对照",reverse:"反向扫光",static:"静止对照"};
+const label=t=>kinds[t]||"旧轨迹 "+t.slice(3);
+const selected=()=>controls.filter(r=>r.material===el("focusMaterial").value);
+const casePairs=()=>current.edges.filter(e=>e.material===el("focusMaterial").value&&e.track===el("termCase").value);
+function edgeDetails(){
+ const data=casePairs(),k=el("edge").value;
+ const r=k?data[+k-1]:selected().find(v=>v.track===el("termCase").value);
+ const meta=selected().find(v=>v.track===el("termCase").value);
+ el("condition").textContent=r.overlap+" 个重叠像素 · "+meta.af+"× AF · "+meta.samples+" 点参考";
+ for(const key of ["cross","squared","difference"]){
+   el(key).textContent=fmt(r[key]);
+   el(key).className=key==="squared"?"":+r[key]>0?"over":+r[key]<0?"good":"";
+ }
+ const worst=data.find(v=>v.x!=="");
+ el("pixel").textContent="最差帧对　"+worst.start+" → "+worst.end+"　·　像素 ("+worst.x+", "+worst.y+")，左下角为原点";
+ rows("weights",["a","b"].map((side,i)=>[i?worst.end:worst.start,...["gpu_reference","gpu_radial","base_roughness","normal_length","off_peak","confidence"].map(key=>fmt(worst[key+"_"+side]))]));
+}
+function terms(){
+ const list=casePairs();
+ el("edge").replaceChildren(new Option("整条轨迹",""),...list.map(d=>new Option(
+ d.start+" → "+d.end+"　"+Number(d.from_deg).toFixed(1)+"° → "+Number(d.to_deg).toFixed(1)+"°"+(d.x!==""?" · 最差帧对":""),d.start)));
+ edgeDetails();
+}
+el("edge").onchange=edgeDetails;
+function lightStudy(){
+ const order=Object.keys(kinds),list=selected().sort((a,b)=>order.indexOf(a.track)-order.indexOf(b.track));
+ rows("controlled",list.map(r=>[label(r.track),r.frames,fmt(r.single_t),fmt(r.half_t),fmt(r.radial_t),fmt(r.increased_t),delta(+r.radial_h,+r.single_h),delta(+r.radial_t,+r.single_t)]));
+ el("termCase").replaceChildren(...list.map(r=>new Option(label(r.track),r.track)));
+ terms();
+}
+for(const name of new Set(controls.map(r=>r.material)))el("focusMaterial").add(new Option(name,name));
+el("focusMaterial").value="forest_ground_05";
+el("focusMaterial").onchange=lightStudy;el("termCase").onchange=terms;lightStudy();
+for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>{
+ for(const item of document.querySelectorAll("[data-view]")){
+   item.setAttribute("aria-pressed",String(item===b));
+   el(item.dataset.view).hidden=item!==b;
+ }
+};
 </script></html>

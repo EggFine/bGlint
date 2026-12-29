@@ -1,0 +1,85 @@
+{
+  "version": "2.12.0",
+  "compatibility": {
+    "materials": 27,
+    "mip_levels": 297,
+    "configurations": 18,
+    "outputs": 22,
+    "baselines": [
+      "2.0.0",
+      "2.8.0"
+    ]
+  },
+  "studies": {
+    "batch": {
+      "materials": 100,
+      "guarded_radial": 29,
+      "candidate_exceeded": 3,
+      "selected_exceeded_before_override": 2,
+      "manual_overrides": 3,
+      "new_checks": 222,
+      "reused_checks": 278
+    },
+    "light": {
+      "controls": 72,
+      "adjacent_pairs": 924
+    },
+    "bounded": {
+      "decision": "experiment only",
+      "gates": {
+        "enough_selected": true,
+        "per_path": false,
+        "pooled_highlight": false,
+        "pooled_temporal": false,
+        "interval_highlight": false,
+        "interval_temporal": false
+      },
+      "materials": 24,
+      "paths": 288,
+      "radial": 6,
+      "overrides": 6
+    },
+    "defaults_changed": false
+  },
+  "software": {
+    "chart_checks": 352,
+    "native_checks": 144,
+    "max_lod": 4,
+    "vulkan_cases": 6,
+    "historical_timing_version": "2.7.0",
+    "historical_pairs_excluded": 648,
+    "physical_pairs": 0
+  },
+  "hardware": {
+    "status": "pending",
+    "tested_meshes": [],
+    "devices": {
+      "integrated": {
+        "status": "pending"
+      },
+      "discrete": {
+        "status": "pending"
+      }
+    }
+  },
+  "usage": {
+    "reviewed_teams": 0,
+    "first_batch_users": 0,
+    "voluntary_returning": 0,
+    "unverified_events": 0,
+    "outcomes": {},
+    "obstacles": {},
+    "affected_teams": {},
+    "first_result_minutes_median": null,
+    "first_result_teams": 0,
+    "manual_fallbacks": null,
+    "fallback_reports": 0,
+    "import_failures": null,
+    "import_reports": 0,
+    "teams_observed_14_days": 0,
+    "confirmed_different_returns": 0,
+    "target_met": false
+  },
+  "usage_status": "pending",
+  "eligible_for_owner_review": false
+}

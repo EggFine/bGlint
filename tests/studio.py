@@ -85,6 +85,14 @@ def test(page, html, native, folder, screenshots, url=None):
 
     loc("#validation").click()
     study = page.frame_locator("#studyFrame")
+    study.locator("#holdSummary tr").first.wait_for()
+    assert study.locator("#heldRows tr").count() == 12
+    with page.expect_download() as saved:
+        study.locator("#heldRows a").first.click()
+    assert len(json.loads(Path(saved.value.path()).read_bytes())["tracks"]) == 1
+    if screenshots:
+        loc("#study").screenshot(path=screenshots / "holdout.png")
+    study.locator("[data-view=history]").click()
     study.locator("#trace circle").first.wait_for()
     assert study.locator("#summary tr").count() == 4
     assert "10 → 11" in study.locator("#pair").text_content()

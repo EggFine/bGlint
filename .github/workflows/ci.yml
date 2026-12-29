@@ -55,6 +55,9 @@ jobs:
           prefix/bin/bglint_bench --check
           cp -R docs examples bench tools tests shaders README.md README.zh-CN.md THIRD_PARTY.md prefix/
           if [ -f LICENSE ]; then cp LICENSE prefix/; fi
+          python prefix/tests/evidence212.py
+          python prefix/bin/bglint_verify.py prefix/docs/v29/history/2.6.0.json --summarize --out history
+          test -s history/report.html && test ! -d history/release
           mkdir -p prefix/web
           cp web/NOTICES.md prefix/web/
           if [ "$RUNNER_OS" = Linux ]; then tar -C prefix -czf sdk.tar.gz .; fi
@@ -118,6 +121,8 @@ jobs:
       - run: python tests/diagnose.py
       - run: python tests/evidence28.py
       - run: python tests/light.py
+      - run: python tests/holdout_checks.py
+      - run: python tests/evidence212.py
       - run: python bench/motion_report.py
       - run: python tests/verify.py
 
@@ -163,9 +168,12 @@ jobs:
           cp web/open_studio.py THIRD_PARTY.md out/
           cp tools/bglint_trial.py out/
           mkdir -p out/tools
-          cp tools/bglint_{verify,review,batch}.py out/tools/
+          cp tools/bglint_{verify,review,batch,trial}.py out/tools/
+          mkdir -p out/tests
+          cp tests/{evidence212,evidence28,review,holdout_checks,light,runtime}.py tests/{islands,dual_lod}.js out/tests/
           if [ -f LICENSE ]; then cp LICENSE out/; fi
           cp -R shaders docs bench examples out/
+          python out/tests/evidence212.py
           mkdir -p out/web
           cp web/NOTICES.md out/web/
           rm out/query.json
