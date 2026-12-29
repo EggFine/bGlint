@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import math
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -34,6 +36,15 @@ def timed(args):
 def summarize(rows):
     if len(rows) != 13:
         raise ValueError("Incomplete paired measurements")
+    if any(
+        not math.isfinite(r["seconds"])
+        or r["seconds"] <= 0
+        or type(r["peak_kib"]) is not int
+        or r["peak_kib"] <= 0
+        or not re.fullmatch("[0-9a-f]{64}", r["sha256"])
+        for r in rows
+    ):
+        raise ValueError("Invalid timing or missing payload hash")
     for i in range(6):
         group = rows[2 * i : 2 * i + 2]
         if [r["arm"] for r in group] != (
