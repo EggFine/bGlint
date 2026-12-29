@@ -1,0 +1,20 @@
+{
+  "1024": {
+    "threads": 1,
+    "count": 24,
+    "median_bake_ms": 25739.4,
+    "median_job_ms": 26391.434999999998,
+    "median_additional_ms": 151.71075800003564,
+    "median_job_plus_post_ms": 26533.003376999997,
+    "changed_texels": 935728
+  },
+  "4096": {
+    "threads": 2,
+    "count": 1,
+    "median_bake_ms": 246654,
+    "median_job_ms": 252076.66,
+    "median_additional_ms": 2470.991735000098,
+    "median_job_plus_post_ms": 254547.6517350001,
+    "changed_texels": 235472
+  }
+}

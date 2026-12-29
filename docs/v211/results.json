@@ -1,0 +1,550 @@
+{
+  "materials": 24,
+  "paths": 288,
+  "radial": 6,
+  "overrides": 6,
+  "project_radial": 0,
+  "seed": 2026112,
+  "draws": 10000,
+  "gain_interval_percent": {
+    "bounded_vs_guarded_h": [
+      -1.3271566826486803,
+      -0.15136928158768168
+    ],
+    "bounded_vs_guarded_t": [
+      -0.2699449486048233,
+      -0.03056751552789506
+    ],
+    "bounded_vs_single_h": [
+      0.44953975682834046,
+      2.066223226588832
+    ],
+    "bounded_vs_single_t": [
+      0.09608845753799639,
+      0.6834124911714513
+    ],
+    "guarded_vs_single_h": [
+      0.6283220183356975,
+      3.2565688377975652
+    ],
+    "guarded_vs_single_t": [
+      0.13598190173997715,
+      0.9433479963214464
+    ],
+    "project_vs_single_h": [
+      0.0,
+      0.0
+    ],
+    "project_vs_single_t": [
+      0.0,
+      0.0
+    ],
+    "project_vs_guarded_h": [
+      -3.366191170524907,
+      -0.6322948662111234
+    ],
+    "project_vs_guarded_t": [
+      -0.952331799268249,
+      -0.13616706430503392
+    ]
+  },
+  "by_motion": {
+    "all": {
+      "single": {
+        "h": {
+          "mean_rmse": 0.011086500067040261,
+          "gain_vs_guarded": -1.923628949816436,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.007260811689253504,
+            "actual": 0.007260811689253504
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.00841278008145408,
+          "gain_vs_guarded": -0.48679350551779077,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.006299686818359775,
+            "actual": 0.006299686818359775
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "guarded": {
+        "h": {
+          "mean_rmse": 0.010877261908030041,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 1.8873238420146432,
+          "worst": {
+            "material": "pebbles",
+            "track": "camera-hoop",
+            "increase": 0.01871851062051899,
+            "single": 0.010479798897757972,
+            "actual": 0.010481760560027658
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.008372025604530937,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 0.48443530591016914,
+          "worst": {
+            "material": "pebbles",
+            "track": "light-slab",
+            "increase": 70.45077073145907,
+            "single": 0.0015062665150338147,
+            "actual": 0.002567442884145026
+          },
+          "over": 6
+        },
+        "exceeded": 6,
+        "affected_materials": 6
+      },
+      "bounded": {
+        "h": {
+          "mean_rmse": 0.010949853237177657,
+          "gain_vs_guarded": -0.6673676680895912,
+          "gain_vs_single": 1.2325515630388195,
+          "worst": {
+            "material": "castle_brick_broken_06",
+            "track": "camera-vessel",
+            "increase": 0.18835395373015817,
+            "single": 0.0148535989411569,
+            "actual": 0.014881576282033791
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.008383700445713904,
+          "gain_vs_guarded": -0.13945061487448118,
+          "gain_vs_single": 0.3456602390484509,
+          "worst": {
+            "material": "pebbles",
+            "track": "light-slab",
+            "increase": 30.78231315840998,
+            "single": 0.0015062665150338147,
+            "actual": 0.001969930190691792
+          },
+          "over": 6
+        },
+        "exceeded": 6,
+        "affected_materials": 6
+      },
+      "project": {
+        "h": {
+          "mean_rmse": 0.011086500067040261,
+          "gain_vs_guarded": -1.923628949816436,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.007260811689253504,
+            "actual": 0.007260811689253504
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.00841278008145408,
+          "gain_vs_guarded": -0.48679350551779077,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.006299686818359775,
+            "actual": 0.006299686818359775
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      }
+    },
+    "camera": {
+      "single": {
+        "h": {
+          "mean_rmse": 0.01015843566739232,
+          "gain_vs_guarded": -3.0674490950681754,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.007260811689253504,
+            "actual": 0.007260811689253504
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.007990920426289539,
+          "gain_vs_guarded": -0.9330842465041567,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.006299686818359775,
+            "actual": 0.006299686818359775
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "guarded": {
+        "h": {
+          "mean_rmse": 0.009856104673767857,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 2.9761569942793553,
+          "worst": {
+            "material": "pebbles",
+            "track": "camera-hoop",
+            "increase": 0.01871851062051899,
+            "single": 0.010479798897757972,
+            "actual": 0.010481760560027658
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.007917047701399558,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 0.924458272002604,
+          "worst": {
+            "material": "castle_brick_broken_06",
+            "track": "camera-vessel",
+            "increase": 0.9551086261627706,
+            "single": 0.012055710224126548,
+            "actual": 0.012170855352422367
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "bounded": {
+        "h": {
+          "mean_rmse": 0.009962316154412261,
+          "gain_vs_guarded": -1.0776212729060042,
+          "gain_vs_single": 1.93060742225879,
+          "worst": {
+            "material": "castle_brick_broken_06",
+            "track": "camera-vessel",
+            "increase": 0.18835395373015817,
+            "single": 0.0148535989411569,
+            "actual": 0.014881576282033791
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.007947771970577847,
+          "gain_vs_guarded": -0.3880773532898729,
+          "gain_vs_single": 0.5399685319069869,
+          "worst": {
+            "material": "forest_leaves_03",
+            "track": "camera-vessel",
+            "increase": 0.296545771789436,
+            "single": 0.01745332696621306,
+            "actual": 0.01750508406936795
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "project": {
+        "h": {
+          "mean_rmse": 0.01015843566739232,
+          "gain_vs_guarded": -3.0674490950681754,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.007260811689253504,
+            "actual": 0.007260811689253504
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.007990920426289539,
+          "gain_vs_guarded": -0.9330842465041567,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "camera-slab",
+            "increase": 0.0,
+            "single": 0.006299686818359775,
+            "actual": 0.006299686818359775
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      }
+    },
+    "light": {
+      "single": {
+        "h": {
+          "mean_rmse": 0.011138496599805632,
+          "gain_vs_guarded": -1.8065461488456558,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03451833752339892,
+            "actual": 0.03451833752339892
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.005290718553738514,
+          "gain_vs_guarded": -0.06163941658530181,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03184478542365687,
+            "actual": 0.03184478542365687
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "guarded": {
+        "h": {
+          "mean_rmse": 0.010940845182509833,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 1.77448918285118,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03451833752339892,
+            "actual": 0.03451833752339892
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.005287459394615488,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 0.061601445813497246,
+          "worst": {
+            "material": "pebbles",
+            "track": "light-slab",
+            "increase": 70.45077073145907,
+            "single": 0.0015062665150338147,
+            "actual": 0.002567442884145026
+          },
+          "over": 6
+        },
+        "exceeded": 6,
+        "affected_materials": 6
+      },
+      "bounded": {
+        "h": {
+          "mean_rmse": 0.011005696518813586,
+          "gain_vs_guarded": -0.5927452150353618,
+          "gain_vs_single": 1.1922621675384937,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03451833752339892,
+            "actual": 0.03451833752339892
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.005276666175802778,
+          "gain_vs_guarded": 0.2041286373508977,
+          "gain_vs_single": 0.2656043369724692,
+          "worst": {
+            "material": "pebbles",
+            "track": "light-slab",
+            "increase": 30.78231315840998,
+            "single": 0.0015062665150338147,
+            "actual": 0.001969930190691792
+          },
+          "over": 6
+        },
+        "exceeded": 6,
+        "affected_materials": 6
+      },
+      "project": {
+        "h": {
+          "mean_rmse": 0.011138496599805632,
+          "gain_vs_guarded": -1.8065461488456558,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03451833752339892,
+            "actual": 0.03451833752339892
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.005290718553738514,
+          "gain_vs_guarded": -0.06163941658530181,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "light-slab",
+            "increase": 0.0,
+            "single": 0.03184478542365687,
+            "actual": 0.03184478542365687
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      }
+    },
+    "joint": {
+      "single": {
+        "h": {
+          "mean_rmse": 0.01196256793392283,
+          "gain_vs_guarded": -1.0792888683635482,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.04419640345847021,
+            "actual": 0.04419640345847021
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.011956701264334185,
+          "gain_vs_guarded": -0.3788883230882556,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.057608197123730505,
+            "actual": 0.057608197123730505
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "guarded": {
+        "h": {
+          "mean_rmse": 0.011834835867812435,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 1.0677646038538269,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.04419640345847021,
+            "actual": 0.04419640345847021
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.011911569717577765,
+          "gain_vs_guarded": 0.0,
+          "gain_vs_single": 0.3774581781267994,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.057608197123730505,
+            "actual": 0.057608197123730505
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "bounded": {
+        "h": {
+          "mean_rmse": 0.011881547038307122,
+          "gain_vs_guarded": -0.3946921699330863,
+          "gain_vs_single": 0.6772868172054691,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.04419640345847021,
+            "actual": 0.04419640345847021
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.01192666319076109,
+          "gain_vs_guarded": -0.12671271327950873,
+          "gain_vs_single": 0.2512237523462746,
+          "worst": {
+            "material": "castle_brick_broken_06",
+            "track": "joint-vessel",
+            "increase": 0.13468542229002622,
+            "single": 0.015153613383944355,
+            "actual": 0.015174023092122717
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      },
+      "project": {
+        "h": {
+          "mean_rmse": 0.01196256793392283,
+          "gain_vs_guarded": -1.0792888683635482,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.04419640345847021,
+            "actual": 0.04419640345847021
+          },
+          "over": 0
+        },
+        "t": {
+          "mean_rmse": 0.011956701264334185,
+          "gain_vs_guarded": -0.3788883230882556,
+          "gain_vs_single": 0.0,
+          "worst": {
+            "material": "bamboo_wall_02",
+            "track": "joint-slab",
+            "increase": 0.0,
+            "single": 0.057608197123730505,
+            "actual": 0.057608197123730505
+          },
+          "over": 0
+        },
+        "exceeded": 0,
+        "affected_materials": 0
+      }
+    }
+  },
+  "gates": {
+    "enough_selected": true,
+    "per_path": false,
+    "pooled_highlight": false,
+    "pooled_temporal": false,
+    "interval_highlight": false,
+    "interval_temporal": false
+  },
+  "decision": "experiment only"
+}
