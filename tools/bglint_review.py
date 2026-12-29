@@ -248,6 +248,31 @@ TEXT = {
 }
 
 
+def attention(r):
+    """Separate actionable decisions from routine recaptures of unchanged passes."""
+    return bool(r["events"]) or r["current"] in ("exceeded", "inconclusive")
+
+
+def action_list(report):
+    """Export a small review queue, with no material inputs, paths or release authority."""
+    jobs = {j["name"]: j["decision"] for j in report["jobs"]}
+    rows = [r for r in report["comparison"]["rows"] if attention(r)]
+    return {
+        "schema": "bglint-attention-1",
+        "baseline": report["comparison"]["baseline"],
+        "materials": sorted({r["name"] for r in rows}),
+        "rows": [dict(r, decision=jobs.get(r["name"])) for r in rows],
+    }
+
+
+def download(data):
+    import json
+    from base64 import b64encode
+
+    text = json.dumps(data, separators=(",", ":"), allow_nan=False)
+    return "data:application/json;base64," + b64encode(text.encode()).decode()
+
+
 def comparison_table(report):
     comparison = report["comparison"]
     base = {
@@ -255,9 +280,22 @@ def comparison_table(report):
         "published": "对比已发布批次",
         "report": "对比历史复核报告，未发布",
     }[comparison["baseline"]]
+    queue = action_list(report)
     head = f"""<h2>逐轨迹变化　·　{base}</h2>
     <p>候选状态与最终选择分列。仅在条件一致时显示首轮径向 RMSE 相对上次的绝对差值。可点击材质名复现轨迹。</p>
-    <div><table><thead><tr><th>材质 / 轨迹</th><th>候选判断</th><th>解码器</th><th>事件 / 条件变化</th><th>高光 / 帧间</th></tr></thead><tbody>"""
+    <style>
+    #focus:checked ~ .matrix .routine{{display:none}}
+    #focus{{margin:1em .5em 1em 0;accent-color:#c6ed87}}
+    #focus+label{{margin-right:1.5em;cursor:pointer}}
+    .matrix tr:hover td{{background:#26353a}}
+    .matrix .urgent td:first-child{{border-left:3px solid #ff9e62}}
+    h2:target{{color:#c6ed87}}
+    code{{overflow-wrap:anywhere}}
+    </style>
+    <input id="focus" type="checkbox"><label for="focus">只看重点　{len(queue["materials"])} 种材质 · {len(queue["rows"])} 条记录</label>
+    <a download="attention.json" href="{download(queue)}">下载重点清单</a>
+    <p>重点包含超限、证据不足及状态、选择或清单发生变化的记录。仅测量条件有变化且仍通过的记录保留在完整表中。</p>
+    <div class="matrix"><table><thead><tr><th>材质 / 轨迹</th><th>候选判断</th><th>解码器</th><th>事件 / 条件变化</th><th>高光 / 帧间</th></tr></thead><tbody>"""
     body = []
     for r in comparison["rows"]:
         name = escape(r["name"])
@@ -277,20 +315,13 @@ def comparison_table(report):
         )
         prev = LABEL.get(r["previous"], "—")
         now = LABEL.get(r["current"], "—")
+        kind = "urgent" if attention(r) else "routine"
         body.append(
-            f'<tr><td>{anchor}<br>{track}</td><td class="{r["current"]}">{prev} → {now}</td><td>{decision}</td><td>{events}</td><td>{diff}</td></tr>'
+            f'<tr class="{kind}"><td>{anchor}<br>{track}</td><td class="{r["current"]}">{prev} → {now}</td><td>{decision}</td><td>{events}</td><td>{diff}</td></tr>'
         )
     return head + "".join(body) + "</tbody></table></div>"
 
 
 def track_link(track):
-    import json
-    from base64 import b64encode
-
-    text = json.dumps(
-        dict(schema="bglint-motion-1", tracks=[track]),
-        separators=(",", ":"),
-        allow_nan=False,
-    )
-    url = "data:application/json;base64," + b64encode(text.encode()).decode()
+    url = download({"schema": "bglint-motion-1", "tracks": [track]})
     return f'<br><a href="{url}" download="motion-{escape(track["name"])}.json">下载复现轨迹</a>'

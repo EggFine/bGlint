@@ -67,11 +67,6 @@ def history():
     )
 
 
-if __name__ == "__main__":
-    history()
-    print("Verified three failed comparisons and two selected radial failures")
-
-
 def conditions():
     from copy import deepcopy
 
@@ -126,5 +121,75 @@ def conditions():
     ]
 
 
+def focus():
+    from base64 import b64decode
+    import json
+    from copy import deepcopy
+
+    job = dict(
+        name="unchanged",
+        layout=report.SINGLE,
+        binding=dict(guarded=report.SINGLE),
+        status="pass",
+        manual_single=False,
+        checks=[dict(track="pan", status="pass", runs=[])],
+    )
+    base = dict(
+        tracks=[dict(name="pan", af=1, mesh="plane", repeat=1, samples=64, frames=[])],
+        backend={},
+        published=False,
+        jobs=[
+            job,
+            dict(deepcopy(job), name="fail"),
+            dict(deepcopy(job), name="missing"),
+            dict(deepcopy(job), name="removed"),
+        ],
+    )
+    now = deepcopy(base)
+    now["tracks"][0]["af"] = 4
+    now["jobs"].pop()
+    for j, value in zip(now["jobs"][1:], ["exceeded", "inconclusive"]):
+        j["checks"][0]["status"] = j["status"] = value
+    report.annotate(now)
+    report.changes(now, base)
+    queue = report.action_list(now)
+    assert queue["materials"] == ["fail", "missing", "removed"]
+    assert {r["name"] for r in queue["rows"]} == set(queue["materials"])
+    assert all(r["delta"] is None for r in queue["rows"])
+    assert queue["rows"][-1]["decision"] is None
+    result = report.comparison_table(now)
+    assert result.count('class="urgent"') == 3 and result.count('class="routine"') == 1
+    encoded = result.split(
+        'download="attention.json" href="data:application/json;base64,'
+    )[1].split('"')[0]
+    assert json.loads(b64decode(encoded)) == queue
+    assert "runs" not in json.dumps(queue)
+    report.changes(now, None)
+    assert report.action_list(now)["materials"] == ["fail", "missing"]
+
+
+def legacy():
+    import bglint_verify as verify
+
+    previous = None
+    for n, size in ((6, 1), (7, 1), (8, 3)):
+        version = f"2.{n}.0"
+        doc = verify.snapshot(root / "docs/v29/history" / (version + ".json"))
+        assert len(doc["jobs"]) == size
+        for j in doc["jobs"]:
+            assert all(x["version"] == version for c in j["checks"] for x in c["runs"])
+        report.annotate(doc)
+        report.changes(doc, previous)
+        html = verify.table(doc)
+        assert "attention.json" in html and "下载复现轨迹" in html
+        previous = doc
+
+
 if __name__ == "__main__":
+    history()
     conditions()
+    focus()
+    legacy()
+    print(
+        "Verified candidate vs selected failures, comparability and the offline action list"
+    )

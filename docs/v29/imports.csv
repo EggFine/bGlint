@@ -1,0 +1,9 @@
+collection,phase,seconds,expected,rebuilt,missed,excess,wrong
+ambient23,cold,134.927,50,50,0,0,0
+ambient23,one,8.201,1,1,0,0,0
+ambient23,ten,43.088,10,10,0,0,0
+ambient23,rollback,2.755,0,0,0,0,0
+polyhaven23,cold,267.551,50,50,0,0,0
+polyhaven23,one,22.636,1,1,0,0,0
+polyhaven23,ten,87.569,10,10,0,0,0
+polyhaven23,rollback,1.504,0,0,0,0,0
