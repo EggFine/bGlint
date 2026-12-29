@@ -1,0 +1,219 @@
+{
+  "version": "2.16.0",
+  "compatibility": {
+    "materials": 27,
+    "mip_levels": 297,
+    "configurations": 18,
+    "outputs": 22,
+    "baselines": [
+      "2.0.0",
+      "2.8.0"
+    ]
+  },
+  "studies": {
+    "batch": {
+      "checks": 500,
+      "measured": 222,
+      "reused": 278,
+      "recovered": 2,
+      "damaged_remeasured": 1
+    },
+    "sweep": {
+      "historical_failures": {
+        "2.6": 9,
+        "2.11": 6
+      },
+      "matched": {
+        "2.6": 9,
+        "2.11": 6
+      },
+      "motivating_cases": 2,
+      "other_failures": 13,
+      "matched_controls": {
+        "2.6": 5,
+        "2.11": 1
+      },
+      "exceeded_by_track": {
+        "light-flat": 9,
+        "taps": 16,
+        "light-slab": 6
+      },
+      "max_explicit_log_error": 3.285190487423151e-07,
+      "solver_admitted": true
+    },
+    "trial": {
+      "quality": {
+        "materials": 24,
+        "paths": 288,
+        "violations": 4,
+        "safe_materials": 22,
+        "bound_adoptions": 13,
+        "sums": {
+          "single": {
+            "h": 3.4174366387097557,
+            "t": 2.783627166233808
+          },
+          "guarded": {
+            "h": 3.3536627652666566,
+            "t": 2.7692304223072526
+          },
+          "trial": {
+            "h": 3.408564944829423,
+            "t": 2.7698092475931633
+          },
+          "bound": {
+            "h": 3.415185105715619,
+            "t": 2.781277262613888
+          }
+        },
+        "gain_pct": {
+          "trial_vs_single": {
+            "h": 0.25960083004442636,
+            "t": 0.4963997624487959
+          },
+          "trial_vs_guarded": {
+            "h": -1.6370811081954706,
+            "t": -0.020902026832003706
+          },
+          "bound_vs_single": {
+            "h": 0.06588367926513294,
+            "t": 0.08441876298754813
+          },
+          "bound_vs_guarded": {
+            "h": -1.8344820202597312,
+            "t": -0.43502484334974056
+          }
+        },
+        "required_h_gain_vs_single_pct": 2.8474705278663137,
+        "upper_bound_clears_target": false,
+        "worst": {
+          "h": {
+            "material": "romantic_veneer",
+            "track": "joint-flat",
+            "single": 0.0023170220677197566,
+            "trial": 0.003070525068364883,
+            "increase_pct": 32.520320420886996
+          },
+          "t": {
+            "material": "romantic_veneer",
+            "track": "joint-bottle",
+            "single": 0.007951050451286698,
+            "trial": 0.008923393498736847,
+            "increase_pct": 12.229114296373211
+          }
+        }
+      },
+      "cost": {
+        "1024": {
+          "joint": {
+            "median_seconds": 2.1666817599998467,
+            "peak_kib": 53924,
+            "count": 5
+          },
+          "angular": {
+            "median_seconds": 2.322115083999961,
+            "peak_kib": 62208,
+            "count": 5
+          },
+          "guarded": {
+            "median_seconds": 3.125850383999932,
+            "peak_kib": 84324,
+            "count": 1
+          },
+          "time_ratio": 1.0717379574931785,
+          "memory_ratio": 1.1536236184259328,
+          "within_budget": true
+        },
+        "4096": {
+          "joint": {
+            "median_seconds": 38.465237056998376,
+            "peak_kib": 832276,
+            "count": 5
+          },
+          "angular": {
+            "median_seconds": 40.53960273199846,
+            "peak_kib": 963468,
+            "count": 5
+          },
+          "guarded": {
+            "median_seconds": 49.25629632900018,
+            "peak_kib": 1269132,
+            "count": 1
+          },
+          "time_ratio": 1.0539283216148194,
+          "memory_ratio": 1.157630401453364,
+          "within_budget": true
+        }
+      }
+    },
+    "upgrade": {
+      "previous": {
+        "layouts.json": {
+          "bytes": 244,
+          "sha256": "2feee9a01c08091c010c0229e794e5157e163faf9e10999bc9e2165871ae0324"
+        },
+        "waves.ktx2": {
+          "bytes": 87772,
+          "sha256": "47e5ff8ca7bfeff9e5081354bb1798b3f8ab8e4070b56dedfa307c9b0eaba0ed"
+        }
+      },
+      "restored": true,
+      "blocked": true,
+      "unchanged": true,
+      "plan": [
+        3,
+        3
+      ],
+      "remeasured": 3,
+      "cross_read": true,
+      "versions": [
+        "2.12.0",
+        "2.16.0"
+      ]
+    },
+    "independent_trial": "not opened",
+    "defaults_changed": false
+  },
+  "software": {
+    "chart_checks": 352,
+    "native_checks": 144,
+    "max_lod": 4,
+    "vulkan_cases": 6,
+    "cpu_cases": 4,
+    "historical_timing_version": "2.7.0",
+    "historical_pairs_excluded": 648,
+    "physical_pairs": 0
+  },
+  "hardware": {
+    "status": "pending",
+    "tested_meshes": [],
+    "devices": {
+      "integrated": {
+        "status": "pending"
+      },
+      "discrete": {
+        "status": "pending"
+      }
+    }
+  },
+  "usage": {
+    "reviewed_teams": 0,
+    "first_batch_users": 0,
+    "voluntary_returning": 0,
+    "unverified_events": 0,
+    "outcomes": {},
+    "obstacles": {},
+    "affected_teams": {},
+    "first_result_minutes_median": null,
+    "first_result_teams": 0,
+    "manual_fallbacks": null,
+    "fallback_reports": 0,
+    "import_failures": null,
+    "import_reports": 0,
+    "teams_observed_14_days": 0,
+    "confirmed_different_returns": 0,
+    "target_met": false
+  },
+  "usage_status": "pending",
+  "eligible_for_owner_review": false
+}

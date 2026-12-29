@@ -1,0 +1,25 @@
+{
+  "previous": {
+    "layouts.json": {
+      "bytes": 244,
+      "sha256": "2feee9a01c08091c010c0229e794e5157e163faf9e10999bc9e2165871ae0324"
+    },
+    "waves.ktx2": {
+      "bytes": 87772,
+      "sha256": "47e5ff8ca7bfeff9e5081354bb1798b3f8ab8e4070b56dedfa307c9b0eaba0ed"
+    }
+  },
+  "restored": true,
+  "blocked": true,
+  "unchanged": true,
+  "plan": [
+    3,
+    3
+  ],
+  "remeasured": 3,
+  "cross_read": true,
+  "versions": [
+    "2.12.0",
+    "2.16.0"
+  ]
+}

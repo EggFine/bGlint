@@ -1,4 +1,4 @@
-"""Recompute the 2.12 local readiness record. No publishing or network calls."""
+"""Recompute the selected local readiness record. No publishing or network calls."""
 
 import argparse
 import csv
@@ -14,6 +14,7 @@ from timing_report import SOFTWARE
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 VERSION = "2.12.0"
+SERIES = {VERSION: "v212", "2.16.0": "v216"}
 KINDS = ("integrated", "discrete")
 sys.path.insert(0, str(ROOT / "tools"))
 import bglint_trial as trial
@@ -24,8 +25,9 @@ def table(path):
         return list(csv.DictReader(f))
 
 
-def compatibility():
-    replay = table("v212/replay.csv")
+def compatibility(version=VERSION):
+    series = SERIES[version]
+    replay = table(series + "/replay.csv")
     require(
         len(replay) == 27
         and replay == table("v28/replay.csv")
@@ -41,9 +43,9 @@ def compatibility():
         "Invalid legacy reference",
     )
     for file, previous in [("compatibility.csv", "2.0.0"), ("since28.csv", "2.8.0")]:
-        data = table("v212/" + file)
+        data = table(series + "/" + file)
         require(
-            data == [dict(r, old=previous, new=VERSION) for r in reference],
+            data == [dict(r, old=previous, new=version) for r in reference],
             "Legacy payload changed",
         )
     return {
@@ -121,8 +123,73 @@ def experiments():
     }
 
 
-def software():
-    uv = json.loads((DOCS / "v212/software-uv.json").read_bytes())
+def review216():
+    from sweep_decision import assess
+    from sweep_result import audit
+
+    study = assess(DOCS / "v214")
+    require(
+        study == json.loads((DOCS / "v214/decision.json").read_bytes()),
+        "Changed sweep result",
+    )
+    rows = table("v213/motion.csv")
+    history = table("v29/motion.csv")
+    require(len(rows) == len(history) == 10, "Incomplete checkpoint replay")
+    for row, baseline in zip(rows, history):
+        require(
+            all(row[k] == v for k, v in baseline.items() if k != "seconds"),
+            "Changed review coverage or verdicts",
+        )
+    recover = json.loads((DOCS / "v213/crash.json").read_bytes())
+    require(
+        [
+            recover[k]
+            for k in (
+                "complete",
+                "saved_before_exit",
+                "remeasured",
+                "remeasured_after_corruption",
+            )
+        ]
+        == [4, 2, 2, 1]
+        and recover["blocked_after_resume"]
+        and recover["blocked_after_damage"]
+        and len(recover["old_release"]) == 3,
+        "Invalid interruption or rollback",
+    )
+    trial_result = audit()
+    require(
+        study["solver_admitted"]
+        and not trial_result["quality"]["upper_bound_clears_target"],
+        "Revisit trial decision",
+    )
+    rollback = json.loads((DOCS / "v216/upgrade.json").read_bytes())
+    require(
+        rollback["versions"] == ["2.12.0", "2.16.0"]
+        and all(rollback[k] for k in ("blocked", "unchanged", "restored", "cross_read"))
+        and rollback["plan"] == [3, 3]
+        and rollback["remeasured"] == 3,
+        "Upgrade test incomplete",
+    )
+    return {
+        "batch": {
+            "checks": sum(int(r["measured"]) + int(r["reused"]) for r in rows),
+            "measured": sum(int(r["measured"]) for r in rows),
+            "reused": sum(int(r["reused"]) for r in rows),
+            "recovered": recover["saved_before_exit"],
+            "damaged_remeasured": recover["remeasured_after_corruption"],
+        },
+        "sweep": study,
+        "trial": trial_result,
+        "upgrade": rollback,
+        "independent_trial": "not opened",
+        "defaults_changed": False,
+    }
+
+
+def software(version=VERSION):
+    series = SERIES[version]
+    uv = json.loads((DOCS / series / "software-uv.json").read_bytes())
     require(
         uv["device_class"] == "software"
         and SOFTWARE.search(uv["renderer"])
@@ -134,7 +201,7 @@ def software():
         and uv["native_checks"] == 144,
         "Missing software chart coverage",
     )
-    vk = compute(DOCS / "v212/software-vk.csv", True)
+    vk = compute(DOCS / series / "software-vk.csv", True)
     for r in vk:
         size = int(r["size"])
         require(
@@ -143,6 +210,23 @@ def software():
             and int(r["submissions"]) > 0,
             "Incomplete Vulkan chain",
         )
+    if version == "2.16.0":
+        data = table(series + "/software-vk.csv")
+        cpu = [r for r in data if r["backend"] == "cpu"]
+        require(
+            len(data) == 10
+            and len(cpu) == 4
+            and {(int(r["size"]), r["method"]) for r in cpu}
+            == {(size, mode) for size in (4096, 8192) for mode in ("box", "vmf")},
+            "Missing CPU format control",
+        )
+        for size in (4096, 8192):
+            sample = [r for r in data if int(r["size"]) == size]
+            require(
+                len({int(r["bytes"]) for r in sample}) == 1
+                and all(int(r["levels"]) == size.bit_length() for r in sample),
+                "Different texture budgets",
+            )
     historical = DOCS / "v27"
     archived = collect(
         historical / "software",
@@ -160,13 +244,14 @@ def software():
         "native_checks": uv["native_checks"],
         "max_lod": uv["max_lod"],
         "vulkan_cases": len(vk),
+        **({"cpu_cases": len(cpu)} if version == "2.16.0" else {}),
         "historical_timing_version": "2.7.0",
         "historical_pairs_excluded": archived["measurements"],
         "physical_pairs": 0,
     }
 
 
-def device(folder, kind, meshes, studio):
+def device(folder, kind, meshes, studio, version=VERSION):
     """Require the operator's matched WebGL and Vulkan paths, not a summary verdict."""
     raw = folder / "matrix"
     data = collect(raw, folder / "islands.json", folder / "cost/vk.csv", kind, meshes)
@@ -178,7 +263,7 @@ def device(folder, kind, meshes, studio):
             continue
         run = json.loads(path.read_bytes())
         require(
-            run["version"] == VERSION and run["studio_sha256"] == digest,
+            run["version"] == version and run["studio_sha256"] == digest,
             "Wrong Studio build",
         )
         runs.add(run["launch"])
@@ -196,7 +281,7 @@ def device(folder, kind, meshes, studio):
     )
 
 
-def hardware(folders, meshes, studio, confirmed):
+def hardware(folders, meshes, studio, confirmed, version=VERSION):
     require(
         meshes and set(meshes) <= set(MESHES) and len(meshes) == len(set(meshes)),
         "Choose distinct meshes",
@@ -211,7 +296,7 @@ def hardware(folders, meshes, studio, confirmed):
     adapters = set()
     devices = {kind: {"status": "pending"} for kind in KINDS}
     for kind, folder in folders.items():
-        devices[kind], runs, identity = device(folder, kind, meshes, studio)
+        devices[kind], runs, identity = device(folder, kind, meshes, studio, version)
         require(
             not seen.intersection(runs) and identity not in adapters,
             "Repeated adapter or shared launches across GPU classes",
@@ -233,17 +318,17 @@ def hardware(folders, meshes, studio, confirmed):
     }
 
 
-def evaluate(folders, meshes, studio, confirmed, records, reviewed):
-    tests = hardware(folders, meshes, studio, confirmed)
+def evaluate(folders, meshes, studio, confirmed, records, reviewed, version=VERSION):
+    tests = hardware(folders, meshes, studio, confirmed, version)
     events = [trial.load(p) for p in records]
     require(not events or reviewed, "Independent team review is required")
-    require(all(e["version"] == VERSION for e in events), "Do not mix trial versions")
+    require(all(e["version"] == version for e in events), "Do not mix trial versions")
     use = trial.summarize(events, trial.reviewed_teams(reviewed))
     return {
-        "version": VERSION,
-        "compatibility": compatibility(),
-        "studies": experiments(),
-        "software": software(),
+        "version": version,
+        "compatibility": compatibility(version),
+        "studies": experiments() if version == VERSION else review216(),
+        "software": software(version),
         "hardware": tests,
         "usage": use,
         "usage_status": "target met"
@@ -259,6 +344,12 @@ def evaluate(folders, meshes, studio, confirmed, records, reviewed):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
+    p.add_argument(
+        "--version",
+        choices=tuple(SERIES),
+        default=VERSION,
+        help="Audit a specific evidence directory (default 2.12.0)",
+    )
     for kind in KINDS:
         p.add_argument(
             "--" + kind,
@@ -285,6 +376,7 @@ if __name__ == "__main__":
             a.same_adapter,
             a.record,
             a.reviewed,
+            a.version,
         )
         with a.out.open("x", encoding="utf-8") as f:
             f.write(json.dumps(results, indent=2, allow_nan=False) + "\n")
