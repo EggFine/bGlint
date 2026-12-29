@@ -1,0 +1,61 @@
+{
+  "materials": 24,
+  "paths": 288,
+  "violations": 4,
+  "safe_materials": 22,
+  "bound_adoptions": 13,
+  "sums": {
+    "single": {
+      "h": 3.4174366387097557,
+      "t": 2.783627166233808
+    },
+    "guarded": {
+      "h": 3.3536627652666566,
+      "t": 2.7692304223072526
+    },
+    "trial": {
+      "h": 3.408564944829423,
+      "t": 2.7698092475931633
+    },
+    "bound": {
+      "h": 3.415185105715619,
+      "t": 2.781277262613888
+    }
+  },
+  "gain_pct": {
+    "trial_vs_single": {
+      "h": 0.25960083004442636,
+      "t": 0.4963997624487959
+    },
+    "trial_vs_guarded": {
+      "h": -1.6370811081954706,
+      "t": -0.020902026832003706
+    },
+    "bound_vs_single": {
+      "h": 0.06588367926513294,
+      "t": 0.08441876298754813
+    },
+    "bound_vs_guarded": {
+      "h": -1.8344820202597312,
+      "t": -0.43502484334974056
+    }
+  },
+  "required_h_gain_vs_single_pct": 2.8474705278663137,
+  "upper_bound_clears_target": false,
+  "worst": {
+    "h": {
+      "material": "romantic_veneer",
+      "track": "joint-flat",
+      "single": 0.0023170220677197566,
+      "trial": 0.003070525068364883,
+      "increase_pct": 32.520320420886996
+    },
+    "t": {
+      "material": "romantic_veneer",
+      "track": "joint-bottle",
+      "single": 0.007951050451286698,
+      "trial": 0.008923393498736847,
+      "increase_pct": 12.229114296373211
+    }
+  }
+}
