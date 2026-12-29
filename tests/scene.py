@@ -220,6 +220,17 @@ def smoke(page, screenshots):
     assert int(loc("#scFrame").input_value()) == data["motion"]["worst_pair"]["frame"]
     assert data["diagnosis"]["pair"][1] == data["motion"]["worst_pair"]["frame"]
     loc("#scMotion").click()
+    angular=data["diagnosis"]["angular"]
+    assert angular["pixels"]*12==data["covered"] and angular["poses"]==12
+    assert abs(angular["mean_only_h"]**2+angular["varying_only_h"]**2-
+               sum(h*h for h in data["log_rmse"]))<1e-12
+    assert loc("#scAngular").is_visible() and loc("#scAngles option").count()==11
+    assert int(loc("#scAngles").input_value())==data["motion"]["worst_pair"]["frame"]
+    loc("#scAngles").select_option("3")
+    loc("#scJumpPair").click()
+    assert loc("#scMotion").get_attribute("aria-pressed")=="true"
+    assert loc("#scFrame").input_value()=="3" and "2 → 3" in loc("#scDetail").text_content()
+    loc("#scMotion").click()
     loc("#scFrame").fill("1")
     first = loc("#scMap").evaluate("e=>e.toDataURL()")
     loc("#scFrame").fill("12")

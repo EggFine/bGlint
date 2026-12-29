@@ -719,6 +719,15 @@ const Scene = (() => {
         slider.oninput();
         el("scHeat").hidden = false;
     }
+    el("scJumpPair").onclick = () => {
+        const target = el("scAngles").value;
+        if (!target || el("scHeat").hidden) return;
+        if (el("scMotion").getAttribute("aria-pressed") !== "true") el("scMotion").click();
+        const slider = el("scFrame");
+        slider.value = target;
+        slider.oninput();
+        el("scHeat").scrollIntoView({block:"nearest"});
+    };
     function clearMetrics() {
         el("scHeat").hidden = true;
         el("scVerdict").hidden = true;
@@ -903,6 +912,8 @@ const Scene = (() => {
                 return [...angles,light];
             });
             const samples=Motion.expand(poses,factor);
+            const angular = controls && Motion.kind(samples) === "light" && left === assessment.single
+                ? new Motion.Angular(w*h) : null;
             for (let i = 0; i < samples.length; ++i) {
                 note("测量直射高光　" + (i + 1) + " / " + samples.length);
                 await new Promise(requestAnimationFrame);
@@ -929,6 +940,7 @@ const Scene = (() => {
                     const target = Math.log1p(values[k + 2]);
                     const overlap = prior?.raw[k+3] === 1;
                     if (controls) {
+                        if (angular) angular.add(k/4, values[k], values[k+1], target);
                         controls.add(variants,k,target,overlap);
                         gains.add(weights,k,target,overlap);
                         if (overlap) {
@@ -1032,6 +1044,7 @@ const Scene = (() => {
                 const end = report.motion.worst_pair.frame;
                 const { pixel, increase, samples } = controls.points[end-1];
                 report.diagnosis = {
+                    angular: angular?.finish(path.length, sums, count, maxDrift) ?? null,
                     variants: controls.results(count, pairs),
                     gains: gains.results(count,pairs,["half","unit","increased"]),
                     max_filtered_change: maxDrift,

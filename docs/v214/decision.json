@@ -1,0 +1,23 @@
+{
+  "historical_failures": {
+    "2.6": 9,
+    "2.11": 6
+  },
+  "matched": {
+    "2.6": 9,
+    "2.11": 6
+  },
+  "motivating_cases": 2,
+  "other_failures": 13,
+  "matched_controls": {
+    "2.6": 5,
+    "2.11": 1
+  },
+  "exceeded_by_track": {
+    "light-flat": 9,
+    "taps": 16,
+    "light-slab": 6
+  },
+  "max_explicit_log_error": 3.285190487423151e-07,
+  "solver_admitted": true
+}

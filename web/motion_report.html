@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>bGlint 2.12 · 运动复核</title>
+<title>bGlint 2.14 · 运动复核</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111619;color:#ecf0ea;font:15px/1.65 system-ui,sans-serif;--lime:#c8ed84;--muted:#afbec0;--orange:#ffa269;--line:#324146}
 main{max-width:1192px;margin:auto;padding:32px 32px 70px}nav,header,.tools,.steps{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:34px}
@@ -25,11 +25,25 @@ tr.excess td:last-child{font-weight:700}.steps>article{min-width:0;overflow-wrap
 td:first-child{white-space:nowrap}
 </style>
 <main>
-<nav><b><i>b</i>Glint　<small>2.12</small></b><span>材质验证　/　直射 GGX　/　SwiftShader · WebGL 2</span></nav>
+<nav><b><i>b</i>Glint　<small>2.14</small></b><span>材质验证　/　直射 GGX　/　SwiftShader · WebGL 2</span></nav>
 <div class="tools" role="group" aria-label="切换实验">
+<button data-view="angular" aria-pressed="false">2.14　固定镜头扫光</button>
 <button data-view="holdout" aria-pressed="true">2.11　独立验收</button>
 <button data-view="controls" aria-pressed="false">2.10　扫光对照</button>
 <button data-view="history" aria-pressed="false">2.5–2.8　历史轨迹</button>
+</div>
+<div id="angular" hidden>
+<header><div><h1>光源转过哪个角度时误差最大？</h1>
+<p>两组历史材质，固定镜头。按像素把径向相对单层的对数亮度差拆成均值与随角度变化的部分，用整段轨迹计算。后两项仅供诊断。</p></div></header>
+<div class="panel scroll"><table><thead><tr><th>历史组</th><th>两档方向一致</th><th>仅 64 点符合</th><th>仅 256 点符合</th><th>两档均不符合</th></tr></thead><tbody id="splitGroups"></tbody></table></div>
+<p>符合指只留均值时高光误差下降，只留变化时上升，且原径向帧间误差增加。通过对照也可能符合。该现象不能单独判定超限。</p>
+<div class="tools"><label>材质<select id="splitMaterial"></select></label><label>条件<select id="splitTrack"></select></label>
+<a id="splitPath" download>下载 12 帧轨迹</a></div>
+<div class="panel scroll"><table><thead><tr><th>高光 RMSE</th><th>常规单层</th><th>实际径向</th><th>只留均值</th><th>只留变化</th><th>实际帧间变化</th></tr></thead><tbody id="splitTable"></tbody></table></div>
+<div class="tools"><label>相邻帧与光照角度<select id="splitPair"></select></label><button id="splitJump">定位最差帧对</button></div>
+<p id="splitReadout"></p>
+<div class="panel scroll"><svg id="splitPlot" viewBox="0 0 900 185" role="img" aria-label="相邻帧间误差，绿色单层，橙色径向"></svg></div>
+<p id="splitNote"></p>
 </div>
 <div id="holdout">
 <header><div><h1 id="decision"></h1><p>24 种独立材质，每种 12 条新轨迹。限制烘焙时的法线缩短量，保留 2.8 的布局选择与解码器。</p></div></header>
@@ -245,6 +259,74 @@ function lightStudy(){
 for(const name of new Set(controls.map(r=>r.material)))el("focusMaterial").add(new Option(name,name));
 el("focusMaterial").value="forest_ground_05";
 el("focusMaterial").onchange=lightStudy;el("termCase").onchange=terms;lightStudy();
+const splitCases=current.directions;
+const groups=[
+ ["提出假设的两例",r=>r.group==="primary"],
+ ["2.6 其他超限",r=>r.cohort==="2.6"&&r.group==="failure"],
+ ["2.11 超限",r=>r.cohort==="2.11"&&r.group==="failure"],
+ ["全部通过对照",r=>r.group==="control"]
+];
+rows("splitGroups",groups.map(([label,include])=>{
+ const cases=splitCases.filter(include);
+ const count=key=>cases.filter(r=>r.at64+r.at256===key).length;
+ return [label,count("11")+" / "+cases.length,count("10"),count("01"),count("00")];
+}));
+for(const r of splitCases)el("splitMaterial").add(new Option(r.material,r.material));
+let active,segments;
+function selectAngle(){
+ const i=Number(el("splitPair").value)-2;
+ const e=segments[i];
+ el("splitReadout").textContent="第 "+(i+1)+" → "+(i+2)+" 帧　单层 "+fmt(e[5])+
+     "　径向 "+fmt(e[6])+"　变化 "+delta(+e[6],+e[5]);
+ const high=Math.max(1e-12,...segments.flatMap(a=>[+a[5],+a[6]]));
+ const x=j=>48+j*805/(segments.length-1);
+ const svg=el("splitPlot");
+ const line=(k,c)=>'<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+
+    segments.map((p,j)=>x(j)+','+(149-122*(+p[k])/high)).join(" ")+'"/>';
+ svg.innerHTML='<path stroke="#415152" d="M48 149H853 M48 88H853 M48 27H853"/>'+
+   '<path stroke="#d8e6df" stroke-dasharray="5 4" d="M'+x(i)+' 17V155"/>'+
+   line(5,"#b4dc8d")+line(6,"#ff9858")+
+   '<g fill="#bccbc6" font-size="13"><text x="48" y="15">'+fmt(high)+'</text>'+
+   '<text x="48" y="172">1 → 2</text><text x="853" y="172" text-anchor="end">'+segments.length+" → "+(segments.length+1)+'</text></g>';
+}
+function jumpAngle(){
+ el("splitPair").value=active.worst_end;
+ selectAngle();
+}
+function showCondition(){
+ const m=el("splitMaterial").value,t=el("splitTrack").value;
+ active=current.sweeps.find(r=>r.material===m&&r.track===t);
+ const r=active;
+ const match=splitCases.find(a=>a.material===m);
+ rows("splitTable",[[match.cohort+" · "+r.poses+" 帧",fmt(r.single_h),fmt(r.radial_h),
+     fmt(r.mean_only_h),fmt(r.varying_only_h),delta(+r.radial_t,+r.single_t)]]);
+ segments=current.intervals.filter(p=>p[0]===m&&p[1]===t);
+ el("splitPair").replaceChildren(...segments.map(([,,end,a,b])=>new Option(
+    (end-1)+" → "+end+"　"+Number(a).toFixed(1)+"° → "+Number(b).toFixed(1)+"°",end)));
+ const base=match.cohort==="2.6"?current.flat:locked.find(v=>v.name==="light-slab");
+ const path={...base,af:+r.af,mesh:r.mesh,samples:+r.samples,name:t,
+    frames:t==="reverse"?base.frames.slice().reverse():base.frames};
+ const link=el("splitPath");
+ link.hidden=t==="static";
+ if(link.hidden)link.removeAttribute("href");
+ else link.href="data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify({schema:"bglint-motion-1",tracks:[path]}));
+ link.download=t+".json";
+ el("splitNote").textContent="绿色为单层，橙色为径向。虚线标记所选帧对。"+
+     (link.hidden?"静止仅作零变化对照。":"在 Studio 中载入轨迹，选择 "+r.poses+" 帧复核。");
+ jumpAngle();
+}
+function chooseSplit(){
+ const m=el("splitMaterial").value;
+ el("splitTrack").replaceChildren(...current.sweeps.filter(r=>r.material===m).map(
+    r=>new Option(r.track==="light-slab"?"平面 · 4× AF · 64 点":label(r.track),r.track)));
+ showCondition();
+}
+el("splitMaterial").onchange=chooseSplit;
+el("splitTrack").onchange=showCondition;
+el("splitPair").onchange=selectAngle;
+el("splitJump").onclick=jumpAngle;
+el("splitMaterial").value="pebbles";
+chooseSplit();
 for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>{
  for(const item of document.querySelectorAll("[data-view]")){
    item.setAttribute("aria-pressed",String(item===b));

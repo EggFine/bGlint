@@ -20,6 +20,28 @@ def render():
             return list(csv.DictReader(f))
 
     current = {
+        "sweeps": table("v214/sweeps.csv"),
+        "directions": table("v214/directions.csv"),
+        "intervals": [
+            [
+                r[k]
+                for k in (
+                    "material",
+                    "track",
+                    "end",
+                    "angle_a",
+                    "angle_b",
+                    "single_t",
+                    "radial_t",
+                )
+            ]
+            for r in table("v214/intervals.csv")
+        ],
+        "flat": next(
+            t
+            for t in json.loads((DOCS / "v26/paths.json").read_bytes())["tracks"]
+            if t["name"] == "light-flat"
+        ),
         "held": table("v211/measures.csv"),
         "controls": table("v210/measurements.csv"),
         "edges": table("v210/frame_pairs.csv"),

@@ -47,6 +47,39 @@ const Motion = (() => {
         return path;
     }
 
+    // Accumulate only two sums and a count per pixel. A mean over the entire
+    // angle sequence is a diagnostic counterfactual, never a shader input.
+    class Angular {
+        constructor(size) {
+            this.e = new Float64Array(size);
+            this.c = new Float64Array(size);
+            this.n = new Uint16Array(size);
+        }
+        add(i, left, right, ref) {
+            const e = Math.log1p(left);
+            this.e[i] += e - ref;
+            this.c[i] += Math.log1p(right) - e;
+            this.n[i]++;
+        }
+        finish(poses, sums, covered, drift) {
+            if (drift > 1e-6 || !covered) return null;
+            let pixels = 0, shift = 0;
+            for (let i = 0; i < this.n.length; i++) {
+                if (!this.n[i]) continue;
+                if (this.n[i] !== poses) return null;
+                const c = this.c[i];
+                shift += c * (2 * this.e[i] + c) / poses;
+                pixels++;
+            }
+            if (poses * pixels !== covered) return null;
+            // Orthogonality holds for squared norms, not for RMSE ratios.
+            const rms = v => Math.sqrt(Math.max(0, v) / covered);
+            return { pixels, poses, mean_only_h: rms(sums[0] + shift),
+                varying_only_h: rms(sums[1] - shift), mean_energy: shift,
+                varying_energy: sums[1] - sums[0] - shift };
+        }
+    }
+
     class Controls {
         sums = [0, 0, 0, 0];
         deltas = [0, 0, 0, 0];
@@ -159,6 +192,28 @@ const Motion = (() => {
         el("scStatus").textContent = labels[r.path] + "　" + states[status];
         el("scStatus").classList.toggle("worse", status !== "pass");
         el("scWorst").textContent = "最大增量　高光第 " + worst_frame.frame + " 帧　帧间 " + d.pair.join(" → ");
+        const angular = d.angular;
+        el("scAngular").hidden = !angular;
+        if (angular) {
+            const precise = v => v.toPrecision(5);
+            el("scAngularText").textContent = (r.track || labels[r.path]) + "　·　" +
+                angular.poses + " 个姿态，" + angular.pixels.toLocaleString("zh-CN") + " 个共同像素。高光 RMSE　常规 " +
+                precise(r.log_rmse[0]) + "　径向 " + precise(r.log_rmse[1]) +
+                "　只留均值 " + precise(angular.mean_only_h) +
+                "　只留角度变化 " + precise(angular.varying_only_h) +
+                "。后两项用整段扫光拆分，仅供分析。";
+            const pairs = el("scAngles");
+            pairs.replaceChildren();
+            r.frames.slice(1).forEach((f,i) => {
+                const [a,b] = f.delta_rmse;
+                const degrees = j => r.frames[j].light_degrees.toFixed(1) + "°";
+                const marker = i+2 === d.pair[1] ? "最差　" : "";
+                const name = marker + (i+1) + " → " + (i+2) + "　" + degrees(i) +
+                    " → " + degrees(i+1) + "　" + fmt(b-a);
+                pairs.add(new Option(name, String(i+2)));
+            });
+            pairs.value = String(d.pair[1]);
+        }
         const names = ["使用常规方向", "关闭长度亏损", "离峰权重固定为 1", "视线权重固定为 1"];
         el("scAblation").textContent = [
             "径向减常规　高光 " + fmt(highlight.difference) + "　帧间 " + fmt(temporal.difference),
@@ -198,5 +253,5 @@ const Motion = (() => {
             el("scPath").href = pathURL;
         }
     }
-    return { kind, compare, expand, Controls, reference, display, parse, clear };
+    return { kind, compare, expand, Angular, Controls, reference, display, parse, clear };
 })();

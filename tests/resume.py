@@ -1,12 +1,12 @@
 """Kill a real subprocess at checkpoints. Replay recorded readings without a browser."""
 
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 

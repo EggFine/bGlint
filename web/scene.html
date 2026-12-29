@@ -64,6 +64,14 @@
     <section id="scVerdict" hidden>
         <b id="scStatus"></b>
         <span id="scWorst"></span>
+        <section id="scAngular" hidden>
+            <strong>固定镜头扫光</strong>
+            <p id="scAngularText"></p>
+            <label>相邻光照角度与帧间误差增量
+                <select id="scAngles" style="max-width:100%;width:auto"></select>
+            </label>
+            <button id="scJumpPair">定位帧间误差图</button>
+        </section>
         <details><summary>检查最差帧对与分项对照</summary><div id="scAblation"></div></details>
         <div class="scTransport">
             <a id="scFallback" download>导出常规单层</a>

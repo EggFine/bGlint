@@ -44,6 +44,25 @@ with sync_playwright() as pw:
         page.set_viewport_size({"width": 1160, "height": 980})
 
     narrow()
+    page.locator("[data-view=angular]").click()
+    assert page.locator("#splitMaterial option").count() == 31
+    assert page.locator("#splitGroups tr").count() == 4
+    assert page.locator("#splitPlot polyline").count() == 2
+    page.locator("#splitTrack").select_option("static")
+    assert page.locator("#splitPath").is_hidden()
+    page.locator("#splitMaterial").select_option("mixed_brick_wall")
+    page.locator("#splitTrack").select_option("dense4")
+    assert page.locator("#splitPair option").count() == 44
+    worst = page.locator("#splitPair").input_value()
+    page.locator("#splitPair").select_option("45")
+    assert "44 → 45" in page.locator("#splitReadout").inner_text()
+    page.locator("#splitJump").click()
+    assert page.locator("#splitPair").input_value() == worst
+    with page.expect_download() as download:
+        page.locator("#splitPath").click()
+    track = json.loads(Path(download.value.path()).read_bytes())["tracks"][0]
+    assert len(track["frames"]) == 12 and track["frames"][0][2] == -148
+    narrow()
     page.locator("[data-view=controls]").click()
     total = 0
     edges = 0
