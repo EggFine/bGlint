@@ -162,7 +162,7 @@ jobs:
           cp web/open_studio.py THIRD_PARTY.md out/
           cp tools/bglint_trial.py out/
           mkdir -p out/tools
-          cp tools/bglint_{verify,batch}.py out/tools/
+          cp tools/bglint_{verify,review,batch}.py out/tools/
           if [ -f LICENSE ]; then cp LICENSE out/; fi
           cp -R shaders docs bench examples out/
           mkdir -p out/web

@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from bglint_batch import content, digest_file
+import bglint_review as review_report
 
 SINGLE = "single-xyz-r-v1"
 RADIAL = "radial-xyz-peak-v1"
@@ -385,10 +386,7 @@ def table(report):
     body = []
     esc = html.escape
     for j in report["jobs"]:
-        body.append(f"<h2>{esc(j['name'])} · {state[j['status']]}</h2>")
-        body.append(
-            f"<p>整张材质 · {esc(j['decoder'] or '未选择')}　手动回退参数 <code>--single {esc(j['name'])}</code></p>"
-        )
+        body.append(review_report.details(j))
         body.append(
             "<div><table><thead><tr><th>轨迹 / 类型</th><th>AF / 采样</th><th>高光 RMSE</th><th>帧间 RMSE</th><th>最差帧 / 帧对</th><th>判断</th></tr></thead><tbody>"
         )
@@ -426,6 +424,7 @@ def table(report):
             if report["published"]
             else "<strong>未生成发布目录</strong>"
         )
+        + review_report.summary(report)
         + "".join(body)
         + "</main></html>"
     )
@@ -546,6 +545,7 @@ def run(args):
         browser.close()
     publish = args.policy == "block" and len(exports) == len(names)
     report["published"] = publish
+    review_report.annotate(report)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.out.parent, prefix=".review-") as tmp:
         stage = Path(tmp) / "result"
