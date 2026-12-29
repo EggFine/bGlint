@@ -1,0 +1,19 @@
+# 2.13 · 可恢复的项目复核
+
+以 [成对烘焙](../v26/README.md) 得到的 pairs 为例。请为检查点和每次正式输出各准备独立目录。在安装包中用 bin 替换 tools。只在可信的本地工作区读写缓存。
+
+```sh
+python tools/bglint_verify.py pairs --html bGlint.html --paths examples/motion.json --resume checks --plan --offline
+python tools/bglint_verify.py pairs --html bGlint.html --paths examples/motion.json --resume checks --plan --chromium /path/to/chromium
+python tools/bglint_verify.py pairs --html bGlint.html --paths examples/motion.json --resume checks --out review --chromium /path/to/chromium
+```
+
+计划模式只向标准输出打印 JSON，不创建缓存、报告或发布文件。measure 表示要测，reuse 表示读数和当前 WebGL 设备已经核对，confirm_device 表示需要确认浏览器与设备，invalid 表示须先修复输入。measurements 为最少与最多需要实测的轨迹数，每条仍要求完整重复。发现损坏输入时计划返回 1。离线模式仅需 Python 3.10+ 和本地文件，无法确定设备时不承诺命中。软件测试须在各次调用中一致使用 `--software`。
+
+每完成一条轨迹的全部重复，工具把临时文件刷新后原子改名。中断后使用同一条命令继续。若正式输出已存在，请另选新输出目录。每次都会检查两份 KTX2、输入摘要与设置、完整轨迹、烘焙器、复核脚本、Studio 与着色器、浏览器、实际 WebGL 设备及重复次数。损坏记录、半写文件、重复不稳定或证据不足的轨迹不复用。上次超限的记录继续超限。中断遗留的 .measuring- 临时文件可在任务结束后清理。无需保留检查点时可删除独立缓存目录。
+
+`--previous` 继续接受完整报告并可与检查点并用。`--baseline` 只比较结果。严格交付仍须显式传递 `--policy block` 和必要的整材质 `--single NAME`。恢复流程没有选用或放行权限。保留上次成功目录，在新目录核对 release/layouts.json、KTX2 与解码器再切换引用。
+
+## 验证方法
+
+`python tests/resume.py` 启动子进程，以两份历史读数覆盖通过和超限，在四项检查的第 1、2、4 项落盘后和第 3 项写入中强制退出，验证恢复时只需 3、2、0、2 项。另改动设备、读数、重复、绑定与轨迹，损坏其中一条时只重测一条。使用实际浏览器运行 `tests/verify.py` 可检查计划、重测、严格导出和回退。使用 [两套项目批次](../v29/README.md) 运行 `bench/verify_imports.py` 时追加 `--checkpoint`，在空的复核目录中复现五轮工作负载。

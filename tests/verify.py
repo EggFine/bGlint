@@ -118,7 +118,42 @@ def integration(args, folder):
         assert "RMSE" in (out / "report.html").read_text(encoding="utf-8")
         return json.loads((out / "report.json").read_bytes())["jobs"][0]
 
-    first = check("review")
+    store = folder / "progress"
+
+    def plan(*options):
+        cmd = [
+            sys.executable,
+            root / "tools/bglint_verify.py",
+            batch,
+            "--html",
+            args.html,
+            "--paths",
+            paths,
+            "--software",
+            "--chromium",
+            args.chromium,
+            "--resume",
+            store,
+            "--plan",
+            *options,
+        ]
+        before = {f: verify.content(f) for f in store.glob("*")}
+        result = json.loads(subprocess.check_output(cmd))
+        assert before == {f: verify.content(f) for f in store.glob("*")}
+        return result
+
+    assert plan("--offline")["measurements"] == [1, 1] and not store.exists()
+    first = check("review", "--resume", store)
+    assert plan("--offline")["measurements"] == [0, 1]
+    assert plan("--offline", "--repeats", "3")["measurements"] == [1, 1]
+    assert plan()["counts"]["reuse"] == 1
+    restored = check("restored", "--resume", store)
+    assert restored["checks"][0]["reused"]
+    assert not restored["manual_single"]
+    next(store.glob("*.json")).write_bytes(b"[")
+    recovered = check("recovered", "--resume", store)
+    assert not recovered["checks"][0]["reused"]
+    assert recovered["checks"][0]["sha256"] == first["checks"][0]["sha256"]
     assert first["status"] in ("pass", "exceeded")
     assert not (folder / "review/release").exists() and not first["checks"][0]["reused"]
 

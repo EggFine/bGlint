@@ -13,8 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from bglint_batch import content, digest_file
 import bglint_review as review_report
+from bglint_batch import content, digest_file
 
 SINGLE = "single-xyz-r-v1"
 RADIAL = "radial-xyz-peak-v1"
@@ -310,6 +310,174 @@ def close_pair(page):
     }""")
 
 
+def binding_for(job, device):
+    return {
+        "key": job["key"],
+        "inputs": job["inputs"],
+        "options": job["options"],
+        "outputs": job["outputs"],
+        "peak_source": job["bake"]["peak_source"],
+        "guarded": job["bake"]["layout"],
+        "device": device,
+    }
+
+
+def verified(entry, key, track, binding, repeats):
+    """Recompute the verdict from bound repeat data, never trust a cached decision."""
+    try:
+        runs = entry["runs"]
+        if (
+            entry["key"] != key
+            or entry["track"] != track["name"]
+            or not isinstance(runs, list)
+            or digest(runs) != entry["sha256"]
+            or any(
+                r["renderer"] != binding["device"]["renderer"]
+                or not (r["left"] == r["peak_source"] == binding["peak_source"])
+                or r["right"] != "radial"
+                for r in runs
+            )
+        ):
+            return None
+        status, _ = assess(runs, track, repeats)
+        if status != "inconclusive":
+            return runs, status
+    except (
+        KeyError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        ArithmeticError,
+        RecursionError,
+    ):
+        pass
+    return None
+
+
+def checkpoint(directory, key, backend, binding, track, check):
+    """Persist only measurement inputs and complete readings. A crash cannot approve a batch."""
+    if not directory or check["status"] == "inconclusive":
+        return
+    data = {
+        "backend": backend,
+        "binding": binding,
+        "track": track,
+        "check": {f: check[f] for f in ("key", "track", "runs", "sha256")},
+    }
+    data["checksum"] = digest(data)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", dir=directory, prefix=".measuring-", delete=False
+        ) as f:
+            tmp = Path(f.name)
+            json.dump(data, f, allow_nan=False, separators=(",", ":"))
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(directory / (key + ".json"))
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+
+
+def records(path):
+    """Ignore partial writes, moved entries and individual corruptions."""
+    if not path or not path.exists():
+        return
+    require(path.is_dir() and not path.is_symlink(), "Invalid checkpoint directory")
+    for f in path.glob("*.json"):
+        if (
+            f.is_symlink()
+            or not f.is_file()
+            or not re.fullmatch("[0-9a-f]{64}", f.stem)
+        ):
+            continue
+        try:
+            data = json.loads(f.read_bytes())
+            if not isinstance(data, dict) or data.pop("checksum", None) != digest(data):
+                continue
+            b, d, t, c = (data[k] for k in ("backend", "binding", "track", "check"))
+            if digest([b, d, t]) == f.stem == c["key"] and all(
+                isinstance(v, dict) for v in (b, d, t, c)
+            ):
+                yield b, d, t, c
+        except (
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            RecursionError,
+            ArithmeticError,
+        ):
+            continue
+
+
+def calculate_plan(rows):
+    totals = {
+        s: sum(r["action"] == s for r in rows)
+        for s in ("measure", "reuse", "confirm_device", "invalid")
+    }
+    return {
+        "schema": "bglint-plan-1",
+        "counts": totals,
+        "measurements": [
+            totals["measure"],
+            totals["measure"] + totals["confirm_device"],
+        ],
+        "checks": rows,
+    }
+
+
+def planned(name, t, action, reason):
+    return {"name": name, "track": t["name"], "action": action, "reason": reason}
+
+
+def backend_for(args, raw):
+    return {
+        "cli": raw["cli_sha256"],
+        "validator": digest_file(Path(__file__)),
+        "studio": digest_file(args.html),
+        "software_requested": args.software,
+        "repeats": args.repeats,
+        "api": "WebGL2",
+    }
+
+
+def offline_plan(args, raw, tracks, entries):
+    potential = set()
+    known = backend_for(args, raw)
+    for b, d, t, c in entries:
+        try:
+            if all(b[k] == v for k, v in known.items()) and verified(
+                c, c["key"], t, d, args.repeats
+            ):
+                potential.add(digest([dict(d, device=None), t]))
+        except (KeyError, ValueError, TypeError, ArithmeticError):
+            continue
+    rows = []
+    for job in raw["jobs"]:
+        try:
+            pair(args.batch, job)
+            binding = binding_for(job, None)
+        except (OSError, KeyError, TypeError, ValueError, struct.error) as exc:
+            rows.extend(planned(job["name"], t, "invalid", str(exc)) for t in tracks)
+            continue
+        for t in tracks:
+            hit = digest([binding, t]) in potential
+            rows.append(
+                planned(
+                    job["name"],
+                    t,
+                    "confirm_device" if hit else "measure",
+                    "browser and WebGL device not checked"
+                    if hit
+                    else "no matching complete readings",
+                )
+            )
+    print(json.dumps(calculate_plan(rows), indent=2))
+    return int(any(r["action"] == "invalid" for r in rows))
+
+
 def review(page, backend, args, job, tracks, cache, initialized=False):
     # Verify both files on every hit. Query the live context, but avoid
     # transferring mip chains to Chromium if every path can be reused.
@@ -321,29 +489,29 @@ def review(page, backend, args, job, tracks, cache, initialized=False):
         else page.evaluate("Scene.device()")
     )
     require(device.get("version") and device.get("renderer"), "Missing WebGL device")
-    binding = {
-        "key": job["key"],
-        "inputs": job["inputs"],
-        "options": job["options"],
-        "outputs": job["outputs"],
-        "peak_source": job["bake"]["peak_source"],
-        "guarded": job["bake"]["layout"],
-        "device": device,
-    }
+    binding = binding_for(job, device)
     checks = []
     for t in tracks:
         key = digest([backend, binding, t])
-        prev = cache.get(key, {})
-        reused = False
-        if (
-            isinstance(prev, dict)
-            and prev.get("runs")
-            and digest(prev["runs"]) == prev.get("sha256")
-        ):
-            status, reason = assess(prev["runs"], t, args.repeats)
-            if status != "inconclusive":
-                runs = prev["runs"]
-                reused = True
+        hit = verified(cache.get(key), key, t, binding, args.repeats)
+        if getattr(args, "plan", False):
+            checks.append(
+                planned(
+                    job["name"],
+                    t,
+                    "reuse" if hit else "measure",
+                    "complete readings and device verified"
+                    if hit
+                    else "invalid readings"
+                    if key in cache
+                    else "no matching measurement key",
+                )
+            )
+            continue
+        reused = hit is not None
+        if reused:
+            runs, status = hit
+            reason = None
         if not reused:
             if not opened:
                 actual = open_pair(page, paths, job["bake"])
@@ -371,6 +539,10 @@ def review(page, backend, args, job, tracks, cache, initialized=False):
                 "sha256": digest(runs),
             }
         )
+        if not reused:
+            checkpoint(
+                getattr(args, "resume", None), key, backend, binding, t, checks[-1]
+            )
     if opened:
         close_pair(page)
     return binding, checks, paths
@@ -433,18 +605,30 @@ def table(report):
     )
 
 
-def load_cache(previous):
+def previous_entries(previous):
     if not previous:
-        return {}
+        return
     try:
         old = json.loads((previous / "report.json").read_bytes())
-        if old["schema"] == VERSION:
-            return {
-                c["key"]: c for j in old["jobs"] for c in j["checks"] if c.get("key")
-            }
-    except (KeyError, TypeError, ValueError, OSError, AttributeError):
-        pass
-    return {}
+        if old["schema"] != VERSION:
+            return
+        backend = old["backend"]
+        tracks = {t["name"]: t for t in old["tracks"]}
+        for job in old["jobs"]:
+            for c in job["checks"]:
+                try:
+                    binding = job["binding"]
+                    t = tracks[c["track"]]
+                    if binding and c["key"] == digest([backend, binding, t]):
+                        yield backend, binding, t, c
+                except (KeyError, TypeError, ValueError, ArithmeticError):
+                    continue
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        return
+
+
+def load_cache(previous):
+    return {c["key"]: c for _, _, _, c in previous_entries(previous)}
 
 
 def snapshot(path):
@@ -457,7 +641,7 @@ def snapshot(path):
         type(doc["published"]) is bool and doc["policy"] in ("block", "report"),
         "Invalid policy",
     )
-    tracks = protocol(dict(schema="bglint-motion-1", tracks=doc["tracks"]))
+    tracks = protocol({"schema": "bglint-motion-1", "tracks": doc["tracks"]})
     names = set()
     settings = doc["backend"]
     require(
@@ -522,7 +706,7 @@ def write_review(doc, folder):
     )
     (folder / "report.html").write_text(table(doc), encoding="utf-8")
     (folder / "motion.json").write_text(
-        json.dumps(dict(schema="bglint-motion-1", tracks=doc["tracks"]), indent=2)
+        json.dumps({"schema": "bglint-motion-1", "tracks": doc["tracks"]}, indent=2)
         + "\n"
     )
 
@@ -548,11 +732,20 @@ def summarize(args):
 
 
 def run(args):
-    from playwright.sync_api import Error, sync_playwright
-
     baseline = snapshot(args.baseline)
-    args.browser_error = Error
-    require(not os.path.lexists(args.out), "Choose a new report directory")
+    if not args.plan:
+        require(not os.path.lexists(args.out), "Choose a new report directory")
+        if args.resume:
+            require(
+                not args.resume.resolve().is_relative_to(args.out.resolve()),
+                "Keep checkpoints outside the final output",
+            )
+            require(
+                not args.resume.is_symlink()
+                and not (args.resume / "report.json").exists(),
+                "Use a separate checkpoint directory",
+            )
+            args.resume.mkdir(exist_ok=True, parents=True)
     require(2 <= args.repeats <= 8, "Expected 2 to 8 repeats")
     tracks = protocol(json.loads(args.paths.read_bytes()))
     raw = json.loads((args.batch / "report.json").read_bytes())
@@ -564,7 +757,14 @@ def run(args):
         "Invalid batch names",
     )
     require(set(args.single) <= set(names) | {"*"}, "Unknown manual fallback")
-    cache = load_cache(args.previous)
+    entries = [*previous_entries(args.previous), *records(args.resume)]
+    if args.offline:
+        return offline_plan(args, raw, tracks, entries)
+    from playwright.sync_api import Error, sync_playwright
+
+    args.browser_error = Error
+    cache = {c["key"]: c for _, _, _, c in entries}
+    plans = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=args.chromium,
@@ -576,16 +776,12 @@ def run(args):
         studio = args.html.read_bytes()
         page.set_content(studio.decode("utf-8"))
         page.locator("#one").click()
-        backend = {
-            "cli": raw["cli_sha256"],
-            "validator": digest_file(Path(__file__)),
-            "studio": hashlib.sha256(studio).hexdigest(),
-            "shader": digest(page.locator("#glint-glsl").text_content()),
-            "browser": browser.version,
-            "software_requested": args.software,
-            "repeats": args.repeats,
-            "api": "WebGL2",
-        }
+        backend = backend_for(args, raw)
+        backend.update(
+            studio=hashlib.sha256(studio).hexdigest(),
+            shader=digest(page.locator("#glint-glsl").text_content()),
+            browser=browser.version,
+        )
         report = {
             "schema": VERSION,
             "policy": args.policy,
@@ -625,6 +821,14 @@ def run(args):
                 ]
                 page.evaluate("el('pairInput')?.remove()")
                 close_pair(page)
+            if args.plan:
+                if binding:
+                    plans.extend(checks)
+                else:
+                    plans.extend(
+                        planned(name, t, "invalid", checks[0]["reason"]) for t in tracks
+                    )
+                continue
             statuses = {c["status"] for c in checks}
             status = next(
                 v for v in ("inconclusive", "exceeded", "pass") if v in statuses
@@ -647,6 +851,9 @@ def run(args):
             report["jobs"].append(record)
             print(name, status, flush=True)
         browser.close()
+    if args.plan:
+        print(json.dumps(calculate_plan(plans), indent=2))
+        return int(any(r["action"] == "invalid" for r in plans))
     publish = args.policy == "block" and len(exports) == len(names)
     report["published"] = publish
     review_report.annotate(report)
@@ -680,7 +887,22 @@ def main():
     p.add_argument("batch", type=Path)
     p.add_argument("--html", type=Path)
     p.add_argument("--paths", type=Path)
-    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--out", type=Path)
+    p.add_argument(
+        "--resume",
+        type=Path,
+        help="Read and atomically save complete checks in a separate directory",
+    )
+    p.add_argument(
+        "--plan",
+        action="store_true",
+        help="Print a read-only JSON work plan instead of measuring",
+    )
+    p.add_argument(
+        "--offline",
+        action="store_true",
+        help="With --plan, show a range without starting a browser",
+    )
     p.add_argument(
         "--baseline",
         type=Path,
@@ -708,10 +930,26 @@ def main():
     )
     try:
         args = p.parse_args()
+        if args.offline and not args.plan:
+            p.error("--offline requires --plan")
+        if args.plan:
+            if (
+                args.out
+                or args.policy != "report"
+                or args.single
+                or args.baseline
+                or args.summarize
+            ):
+                p.error(
+                    "--plan prints to stdout and cannot publish, compare or summarize"
+                )
+        elif not args.out:
+            p.error("--out is required unless planning")
         if args.summarize:
             if (
                 args.policy != "report"
                 or args.single
+                or args.resume
                 or args.previous
                 or args.html
                 or args.paths

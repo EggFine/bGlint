@@ -59,6 +59,8 @@ def run(a):
                     target,
                     "--software",
                 ]
+                if a.checkpoint:
+                    cmd.extend(["--resume", root / "checkpoints"])
                 if a.chromium:
                     cmd += ["--chromium", a.chromium]
                 if previous:
@@ -121,5 +123,10 @@ if __name__ == "__main__":
     p.add_argument("work", type=Path)
     p.add_argument("html", type=Path)
     p.add_argument("--chromium")
+    p.add_argument(
+        "--checkpoint",
+        action="store_true",
+        help="Exercise per-trajectory checkpoints alongside previous reports",
+    )
     p.add_argument("--wait", action="store_true")
     run(p.parse_args())
